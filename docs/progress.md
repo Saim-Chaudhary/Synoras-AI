@@ -119,8 +119,17 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [ ] Password reset (needs an email service; not in version 1.0)
 - [ ] Testing the memory conflict detector (target 85% precision, 80% recall) and routing savings (target 30%)
 
+## Knowledge Base redesign in seven stages (started 2026-12-05)
+- [x] **1. Collections, limits, duplicate files, safe delete** (A41): backend and migration 0008; 313 tests. No screens yet.
+- [ ] 2. Graph data quality
+- [ ] 3. Graph API for large graphs
+- [ ] 4. Knowledge Base page
+- [ ] 5. Chat: attach, scope, citations, focused graph
+- [ ] 6. Sidebar
+- [ ] 7. Final pass
+
 ## Known limitations (knowledge base)
-- **Duplicate entities are not always merged.** "Machine" and "Metro ticket vending machine" score 0.917, under the threshold of 0.93. Lowering it is not safe: "Evaluation with Users" and "Evaluation without Users" (0.89) must stay apart. **Idea for later:** let a model judge pairs that are close but below the threshold ("same thing or not?").
+- **Near-duplicate names are only merged at similarity 0.93 or more.** "Machine" and "Metro ticket vending machine" (0.917) **must stay separate**, and so must "Evaluation with Users" and "Evaluation without Users" (0.89). An earlier note here called the first pair a duplicate to be merged: that was wrong. Redesign stage 2 adds fixed "never merge" rules for such cases, and a model check for close pairs.
 - **Some relations are wrong or reversed.** Retrieval treats them as hints; the source text is what the answer must follow.
 - **The topic of a document can change the routing.** The classifier rates definition questions that contain topic words like "evaluation" as High ("What is evaluation without users?" counts as mixed signals). Without an OpenRouter key such a question now falls back to Groq (A39), but the rating itself is unchanged.
 - **Low questions are answered by the small local model**, which is slow on the test PC (23 to 47 s) and may follow the citation instruction poorly.

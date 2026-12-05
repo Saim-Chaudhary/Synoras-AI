@@ -390,6 +390,16 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **Speed:** above 150 nodes the layout uses 150 steps instead of 1000. A 400-node graph appeared after about 8 s (17 s before this) on the dev server.
 - **Not kept:** the highlight is not restored after a reload or when reopening an old chat.
 
+### A41. Collections, limits, duplicate files and safe delete
+- **Status:** Approved (by you, 2026-12-05). Redesign stage 1 of 7. Not in the SDD.
+- **Collections:** table `collections`; `documents.collection_id` (empty = "Unsorted"; a document is in at most one). `GET/POST/PATCH/DELETE /collections`, `PATCH /documents/{id}` to move. Deleting a collection **requires** `?documents=delete` or `keep`.
+- **One entity set per user:** a collection is a filter over it (used from stage 3), so moving a document extracts nothing again. The same name in two collections is one entity.
+- **Limits** (`.env`): 200 documents per user, 50 per collection ("Unsorted" has none of its own), 20 MB per file.
+- **Duplicates:** SHA-256 of the file in `documents.file_hash`; the same user cannot upload the same bytes twice, and the message names the first one. Deleting it frees the hash. A Failed copy still counts: re-index or delete it. The index is not unique, so two old identical files cannot stop the migration.
+- **Migration 0008** keeps all data and reads old hashes from disk; an unreadable file keeps an empty hash.
+- **Safe delete:** mention counts are not stored, they are counted from the link tables. A per-user database lock (`app/db/locks.py`) makes delete wait for the graph job's save (and the reverse), and stops two uploads passing the limit checks together.
+- **Known limit:** an entity kept because another document supports it keeps its old description, which may come from the deleted document (to be handled with graph rebuild, stage 2).
+
 ---
 
 ## Part B: Problems found in the documents

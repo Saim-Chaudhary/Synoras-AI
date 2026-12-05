@@ -328,3 +328,9 @@ Not built yet.
 - While a knowledge base answer is written, the events `entities_found` and `graph_expanded` light up the entities and relations used.
 - Click an entity (or pick it in the list) to see its type, description and documents. Fit, + and - move the view.
 - The Knowledge Base page shows the same graph, larger.
+
+## Collections, limits and duplicate files
+
+- A document is in one collection or in "Unsorted". The API is `/collections`; the screens come in redesign stage 4.
+- On upload the server locks your knowledge base, then checks: same file already there (SHA-256)? your total limit? room in the collection? Only then is the file saved.
+- Deleting a document removes its pieces and graph links, then any entity or relation no other document supports, then the file. It also works while the document is still being indexed.
