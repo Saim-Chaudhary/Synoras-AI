@@ -343,6 +343,19 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **Added:** `POST /documents/{id}/reindex` (FR-16).
 - **Limits:** the whole upload is received before the size check; one worker only is assumed; scanned PDFs are not read (no OCR).
 
+### A36. Knowledge graph extraction, phase 5.2
+- **Status:** Built (Stage 3, 2026-12-05).
+- **Tables** (migration 0006): `graph_entities`, `graph_relations`, `graph_entity_chunks`, `graph_relation_chunks`, `graph_extraction_log`; `documents.graph_status` and `graph_error`; `document_chunks.extracted_at`. Extra to the SDD: `normalized_name`, `document_id` on the link and log tables, `log.note`.
+- **Method:** LangChain `with_structured_output` with a Pydantic schema, run by a LangGraph loop (plan, extract a batch, repeat, finish). Cloud models use `function_calling`, Ollama uses `json_schema`.
+- **Gotcha found with the real model:** in `json_schema` mode `gpt-oss-20b` on Groq repeated the schema back with the data inside it. The lists had empty defaults, so this was accepted as "nothing found". Both lists are now **required**, so a wrong shape is an error. A test covers it.
+- **LLMGraphTransformer (time-boxed):** it installed and ran (in a throwaway environment; no dependency added), but on the 2-piece sample its call was rejected by Groq twice (`tool_use_failed`, "Failed to parse tool call arguments as JSON"), and the library warns that `langchain-experimental` is being sunset. Our method answered in one call (about 1.4 s) with descriptions. **Kept: structured output.** So `langchain-experimental` and `langchain-community` are not added (changes A20 G6). Not compared: other documents or other providers.
+- **Provider:** `EXTRACTION_PROVIDER` = `groq` (default), `openrouter`, `ollama`, `router` (rate each piece; unsure = Medium; unavailable tier falls back upward). With groq or openrouter the document text leaves the computer (G12).
+- **Batches and limits:** 3 pieces per call. Rate limit: wait (the provider's `retry-after`, else 5 s doubling, 3 times), then pause: graph status Pending and the job is queued again after 120 s, at most 10 times. A wait over 60 s pauses at once.
+- **Failures:** a bad answer is tried twice, then the batch is split; a piece that still fails is logged, the rest continue, and the graph ends as Failed with "Retry graph". The document stays Indexed. Retry reads only unfinished pieces.
+- **Merging:** same normalized name and type; then, for the same type, embedding similarity of name and description of at least `ENTITY_MERGE_SIMILARITY` (0.93, 0 = off). **The 0.93 value is a guess and has not been tuned.**
+- **Deleting or re-indexing** removes relations and entities that no piece supports. Log rows are kept.
+- **Not done:** the quality-check rerun on a stronger model (G3) except that `router` falls back when a tier is unavailable.
+
 ---
 
 ## Part B: Problems found in the documents

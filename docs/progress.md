@@ -57,11 +57,14 @@ Rules now in force (see `decisions.md` A6 to A9):
     - [x] Plain similarity search with source references (`/dev/search`)
     - [ ] Upload inside a project (follow-up after Stage 5)
     - [ ] Measure indexing time for a large document (PER-7)
-  - [ ] **Phase 5.2 Entity extraction** (FR-27; FR-22, BR-28)
-    - [ ] Tables and migration: `graph_entities`, `graph_relations`, `graph_entity_chunks`, `graph_relation_chunks`, `graph_extraction_log`, `documents.graph_status`, `document_chunks.extracted_at`
-    - [ ] Extraction with the LangChain graph transformer (add `langchain-experimental` and `langchain-community` at the start of this phase: approved), through the classifier and router, 2 retries, quality check (answer is non-empty, valid in the expected format and not a refusal; otherwise retry on the stronger tier), one log row per call with model, time and cost
-    - [ ] Celery job `extractGraph`: resumable, pauses on a rate limit (G2), progress shown in the document list
-    - [ ] Merge entities with the same name and type in one knowledge base; remove graph entries that no chunk supports after a delete
+  - [x] **Phase 5.2 Entity extraction** (FR-27; FR-22, BR-28; decisions A36)
+    - [x] Graph tables, migration 0006, `graph_status`, `extracted_at`
+    - [x] Structured output extraction (graph transformer compared and not used), providers, batches, log
+    - [x] Resumable Celery job, rate limit pause, counts and list on the Knowledge Base page
+    - [x] Merge duplicates; remove unsupported graph entries after delete or re-index
+    - [ ] Check quality on a real document (the HCI assignment: upload it again) and tune the merge threshold
+    - [ ] Test with `EXTRACTION_PROVIDER=ollama`, `openrouter` and `router` on real models
+    - [ ] Quality-check rerun on the stronger model (G3)
   - [ ] **Phase 5.3 Graph retrieval** (FR-17, BR-27, PER-12)
     - [ ] LangGraph graph of steps: embed, entities found, graph expanded (2 steps), chunks collected, answer; fallback to similarity search
     - [ ] Answer with source references; "the documents do not contain an answer" message; everything scoped to the user and project
@@ -98,7 +101,7 @@ Rules now in force (see `decisions.md` A6 to A9):
 ## GraphRAG build in five stages (started 2026-12-05)
 - [x] **Stage 1:** local model with thinking off (decisions A30) and the mascot (A31). 242 backend tests; checked in a browser, light and dark.
 - [x] **Stage 2:** upload, chunks, embeddings (phase 5.1; decisions A35). 261 backend tests; tried with real Ollama, Celery worker and browser
-- [ ] **Stage 3:** entity and relation extraction (phase 5.2)
+- [x] **Stage 3:** entity and relation extraction (phase 5.2; decisions A36). 273 backend tests; real Groq run on the 2-piece sample
 - [ ] **Stage 4:** graph retrieval in chat (phase 5.3)
 - [ ] **Stage 5:** live graph panel (phase 5.4)
 - [ ] **Follow-up after Stage 5:** project knowledge bases, upload inside a project (FR-14)

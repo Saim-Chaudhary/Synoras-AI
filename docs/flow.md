@@ -303,3 +303,14 @@ Not built yet.
 **4. Search:** `POST /dev/search` turns the question into a vector and returns the closest pieces of YOUR indexed documents, with file name, page and similarity. No model writes an answer yet.
 
 **5. Delete:** removes the row, its pieces and the file. **Re-index** runs step 2 again.
+
+## Knowledge graph (after indexing)
+
+1. When a document becomes Indexed, a second job is queued (`documents.graph_status` = Pending). Documents indexed before this step have a **Build graph** button.
+2. The worker (`app/rag/graph_build.py`) reads the pieces that are not done, 3 at a time, and asks the model for entities and relations (`app/rag/extraction_llm.py`).
+3. Each piece is saved in one go (`app/rag/graph_store.py`): duplicates are merged, links to the piece are stored, `extracted_at` is set. One log row records model, time and estimated cost.
+4. Rate limit: wait, then pause and continue later by itself. A piece the model cannot read is logged and skipped.
+5. End: Ready, or Failed with a reason and **Retry graph**. The document stays searchable in every case.
+6. The Knowledge Base page shows the progress, the number of entities and relations, and a list (`GET /documents/{id}/graph`).
+
+**After pulling new code, restart the worker:** unlike the backend server, it does not reload by itself.

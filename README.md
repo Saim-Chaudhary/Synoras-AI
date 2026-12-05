@@ -122,7 +122,7 @@ ollama pull nomic-embed-text   # first time only
 uv run celery -A app.workers.celery_app worker --pool=solo --loglevel=info
 ```
 
-`--pool=solo` is needed on Windows. Without the worker, uploads stay in "Processing".
+`--pool=solo` is needed on Windows. Without the worker, uploads stay in "Processing". After indexing, the worker also builds a knowledge graph with the model named by `EXTRACTION_PROVIDER` in `backend/.env` (Groq by default, which receives the document text). Restart the worker after pulling new code.
 
 Open <http://127.0.0.1:8000/docs>. Try `GET /health` and `GET /health/db` (it should say `"database": "reachable"`). The `/dev` endpoints there are temporary test tools with no login: use them only on your own machine.
 

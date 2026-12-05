@@ -152,3 +152,5 @@ These came up while changing the specs for GraphRAG (decisions A19). The specs a
 | FR-21 | A local model that is too slow or does not fit in memory counts as unavailable | Weak test PC (A30) |
 
 **Built in Stage 2 (decisions A35), differing from the SDD:** extra columns on `documents` (`failure_reason`, `chunk_count`, `embedded_count`, `embedding_model`) and `document_chunks` (`position`); a re-index endpoint; chat titles are written after the reply in the background (A33), so the chat stream has no `title` event.
+
+**Built in Stage 3 (decisions A36), differing from the SDD:** extraction uses structured output instead of the LangChain graph transformer (FR-27, SDD 6.8); cloud extraction uses one provider by default instead of per-piece routing (`router` is optional); extra columns `normalized_name`, `document_id` (link and log tables), `graph_error`, `log.note`.
