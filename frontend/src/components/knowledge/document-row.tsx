@@ -1,75 +1,120 @@
 "use client";
 
-// One document in the list: name, status, indexing progress, why it failed, re-index and delete.
+// One document in the list: select box, name, status, progress, why it failed, and its actions.
 
 import { useState } from "react";
 
 import { buttonClass } from "@/components/button";
 import ConfirmBox from "@/components/confirm-box";
-import GraphSection from "@/components/knowledge/graph-section";
+import type { CollectionSummary } from "@/lib/collections";
 import type { KnowledgeDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
+import type { Health } from "@/lib/graph";
 
-const BADGE = {
-  Processing: "border-line-strong text-ink-muted",
-  Indexed: "border-accent text-accent",
+export type RowActions = {
+  useInChat: (document: KnowledgeDocument) => void;
+  move: (documentIds: number[], collectionId: number | null) => Promise<string | null>;
+  reindex: (documentId: number) => Promise<string | null>;
+  retryGraph: (documentId: number) => Promise<string | null>;
+  rebuild: (documentId: number) => Promise<string | null>;
+  remove: (documentIds: number[]) => Promise<string | null>;
+  viewGraph: (documentId: number) => void;
+};
+
+export type ChipStatus = "Indexing" | "Building graph" | "Ready" | "Failed" | "No graph";
+
+export function chipStatus(document: KnowledgeDocument): ChipStatus {
+  const { status, graph_status } = document;
+  if (status === "Processing") return "Indexing";
+  if (status === "Failed" || graph_status === "Failed") return "Failed";
+  if (graph_status === "Extracting" || graph_status === "Pending") return "Building graph";
+  return graph_status === "Ready" ? "Ready" : "No graph";
+}
+
+const CHIP: Record<ChipStatus, string> = {
+  Indexing: "border-line-strong text-ink-muted",
+  "Building graph": "border-line-strong text-ink-muted",
+  "No graph": "border-line-strong text-ink-muted",
+  Ready: "border-accent text-accent",
   Failed: "border-danger-line bg-danger-soft text-danger",
 };
 
 type Props = {
   document: KnowledgeDocument;
-  onReindex: (documentId: number) => Promise<string | null>; // returns an error message, or null
-  onDelete: (documentId: number) => Promise<string | null>;
-  onBuildGraph: (documentId: number) => Promise<string | null>;
+  health: Health | undefined;
+  collections: CollectionSummary[];
+  selected: boolean;
+  onSelect: (selected: boolean) => void;
+  actions: RowActions;
 };
 
-export default function DocumentRow({ document, onReindex, onDelete, onBuildGraph }: Props) {
+export default function DocumentRow({ document, health, collections, selected, onSelect, actions }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { document_id, file_name, status, chunk_count, embedded_count } = document;
+  const { document_id, file_name, status, graph_status, chunk_count } = document;
+  const chip = chipStatus(document);
+  const done = status === "Processing" ? document.embedded_count : document.extracted_count;
 
-  async function run(action: (documentId: number) => Promise<string | null>) {
+  async function run(action: Promise<string | null>) {
     setBusy(true);
-    setError(await action(document_id));
+    setError(await action);
     setBusy(false);
   }
 
   return (
-    <li className="rounded-card border border-line bg-raised p-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="min-w-0 flex-1 truncate font-medium text-ink" title={file_name}>
-          {file_name}
-        </h2>
-        <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${BADGE[status]}`}>{status}</span>
+    <li className="rounded-card border border-line bg-raised p-4" data-testid="document-row">
+      <div className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          aria-label={`Select ${file_name}`}
+          checked={selected}
+          onChange={(event) => onSelect(event.target.checked)}
+          className="mt-1 size-4 shrink-0 accent-accent"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="min-w-0 flex-1 truncate font-medium text-ink" title={file_name}>
+              {file_name}
+            </h3>
+            <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${CHIP[chip]}`}>{chip}</span>
+          </div>
+          <p className="mt-1 text-sm text-ink-faint">
+            {document.file_type} · {formatDate(document.created_at)}
+            {status === "Indexed" && ` · ${chunk_count} ${chunk_count === 1 ? "piece" : "pieces"}`}
+          </p>
+          {health && health.entities > 0 && (
+            <button
+              type="button"
+              onClick={() => actions.viewGraph(document_id)}
+              className="mt-1 min-h-10 rounded-full border border-line px-3 text-xs text-ink-muted hover:bg-surface-hover"
+              data-testid="health-badge"
+            >
+              {health.entities} entities · {health.relations} relations
+              {health.unconnected > 0 && ` · ${health.unconnected} unconnected`} · view graph
+            </button>
+          )}
+        </div>
       </div>
-      <p className="mt-1 text-sm text-ink-faint">
-        {document.file_type} · {formatDate(document.created_at)}
-        {status === "Indexed" && ` · ${chunk_count} ${chunk_count === 1 ? "piece" : "pieces"}`}
-      </p>
 
-      {status === "Processing" && (
-        <div className="mt-3">
-          {chunk_count > 0 ? (
-            <progress
-              value={embedded_count}
-              max={chunk_count}
-              aria-label={`Indexing ${file_name}`}
-              className="h-1.5 w-full accent-accent"
-            />
-          ) : null}
-          <p className="text-sm text-ink-muted">
-            {chunk_count > 0
-              ? `Indexing: ${embedded_count} of ${chunk_count} pieces`
-              : "Waiting to be indexed. If this stays, check that the worker is running."}
+      {(chip === "Indexing" || chip === "Building graph") && (
+        <div className="mt-2 text-sm text-ink-muted">
+          {chunk_count > 0 && (
+            <progress value={done} max={chunk_count} aria-label={`Progress of ${file_name}`} className="h-1.5 w-full accent-accent" />
+          )}
+          <p>
+            {chip === "Indexing"
+              ? chunk_count > 0
+                ? `Indexing: ${done} of ${chunk_count} pieces`
+                : "Waiting to be indexed. If this stays, check that the worker is running."
+              : `${document.rebuilding ? "Rebuilding (the old graph stays in use)" : "Building the graph"}: ${done} of ${chunk_count} pieces`}
           </p>
         </div>
       )}
-
-      {status === "Failed" && document.failure_reason && (
-        <p className="mt-2 text-sm text-danger">{document.failure_reason}</p>
+      {status === "Failed" && document.failure_reason && <p className="mt-2 text-sm text-danger">{document.failure_reason}</p>}
+      {document.graph_error && (
+        <p className={`mt-2 text-sm ${graph_status === "Failed" ? "text-danger" : "text-ink-muted"}`}>{document.graph_error}</p>
       )}
-      {status === "Indexed" && <GraphSection document={document} busy={busy} onBuild={() => void run(onBuildGraph)} />}
       {error && !confirming && (
         <p role="alert" className="mt-2 text-sm text-danger">
           {error}
@@ -80,18 +125,54 @@ export default function DocumentRow({ document, onReindex, onDelete, onBuildGrap
         <div className="mt-3">
           <ConfirmBox
             title="Delete this document?"
-            detail="The file and everything indexed from it are removed."
+            detail="The file and everything only it supports in the graph are removed."
             busy={busy}
             error={error}
-            onConfirm={() => void run(onDelete)}
+            onConfirm={() => void run(actions.remove([document_id]))}
             onCancel={() => setConfirming(false)}
           />
         </div>
       ) : (
-        <div className="mt-2 flex gap-2">
-          <button type="button" disabled={busy} onClick={() => void run(onReindex)} className={buttonClass("quiet", "!px-2")}>
-            Re-index
-          </button>
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+          {status === "Indexed" && (
+            <button type="button" onClick={() => actions.useInChat(document)} className={buttonClass("quiet", "!px-2")}>
+              Use in chat
+            </button>
+          )}
+          {status === "Failed" && (
+            <button type="button" disabled={busy} onClick={() => void run(actions.reindex(document_id))} className={buttonClass("quiet", "!px-2")}>
+              Retry
+            </button>
+          )}
+          {status === "Indexed" && (graph_status === "Failed" || graph_status === null) && (
+            <button type="button" disabled={busy} onClick={() => void run(actions.retryGraph(document_id))} className={buttonClass("quiet", "!px-2")}>
+              {graph_status === null ? "Build graph" : "Retry graph"}
+            </button>
+          )}
+          {graph_status === "Ready" && (
+            <button type="button" disabled={busy} onClick={() => void run(actions.rebuild(document_id))} className={buttonClass("quiet", "!px-2")}>
+              Rebuild graph
+            </button>
+          )}
+          <label className="inline-flex items-center gap-1 px-2 text-sm text-ink-muted">
+            <span>Move to</span>
+            <select
+              aria-label={`Move ${file_name} to a collection`}
+              value={document.collection_id ?? ""}
+              disabled={busy}
+              onChange={(event) =>
+                void run(actions.move([document_id], event.target.value ? Number(event.target.value) : null))
+              }
+              className="min-h-10 max-w-[10rem] rounded-control border border-line-strong bg-raised px-2 text-sm text-ink"
+            >
+              <option value="">Unsorted</option>
+              {collections.map((c) => (
+                <option key={c.collection_id} value={c.collection_id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             onClick={() => {

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/button";
 import { Appear } from "@/components/motion/safe-motion";
 
+import { takeChatDraft } from "./chat-draft";
 import ChatMascot from "./chat-mascot";
 import { useChat } from "./chat-provider";
 import Composer from "./composer";
@@ -17,6 +18,17 @@ export default function ChatScreen() {
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const [draft, setDraft] = useState(""); // the text in the message box
+
+  // Another page may have left a question to start with ("Ask about this").
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const waiting = takeChatDraft();
+      if (!waiting) return;
+      setDraft(waiting);
+      document.getElementById("message")?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Sending a message always jumps back to the bottom.
   useEffect(() => {

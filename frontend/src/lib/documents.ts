@@ -6,13 +6,9 @@ export type DocumentStatus = "Processing" | "Indexed" | "Failed";
 
 export type GraphStatus = "Pending" | "Extracting" | "Ready" | "Failed";
 
-export type DocumentGraph = {
-  entities: { entity_id: number; name: string; entity_type: string; description: string }[];
-  relations: { relation_id: number; source_entity_id: number; target_entity_id: number; relation_type: string }[];
-};
-
 export type KnowledgeDocument = {
   document_id: number;
+  collection_id: number | null; // null = Unsorted
   file_name: string;
   file_type: string;
   status: DocumentStatus;
@@ -22,6 +18,7 @@ export type KnowledgeDocument = {
   graph_status: GraphStatus | null; // null = the knowledge graph was never started
   graph_error: string | null;
   extracted_count: number; // pieces the graph has read
+  rebuilding: boolean; // the old graph is in use while a new one is read
   entity_count: number;
   relation_count: number;
   created_at: string;
@@ -40,9 +37,10 @@ export function listDocuments(): Promise<KnowledgeDocument[]> {
   return authFetch<KnowledgeDocument[]>("/documents");
 }
 
-export function uploadDocument(file: File): Promise<KnowledgeDocument> {
+export function uploadDocument(file: File, collectionId: number | null = null): Promise<KnowledgeDocument> {
   const body = new FormData();
   body.append("file", file);
+  if (collectionId !== null) body.append("collection_id", String(collectionId));
   return authFetch<KnowledgeDocument>("/documents", { method: "POST", body });
 }
 
@@ -54,13 +52,17 @@ export function deleteDocument(documentId: number): Promise<void> {
   return authFetch<void>(`/documents/${documentId}`, { method: "DELETE" });
 }
 
-export function getDocumentGraph(documentId: number): Promise<DocumentGraph> {
-  return authFetch<DocumentGraph>(`/documents/${documentId}/graph`);
-}
-
 // Builds the graph, or continues where it stopped.
 export function buildDocumentGraph(documentId: number): Promise<KnowledgeDocument> {
   return authFetch<KnowledgeDocument>(`/documents/${documentId}/graph`, { method: "POST" });
+}
+
+export function moveDocument(documentId: number, collectionId: number | null): Promise<KnowledgeDocument> {
+  return authFetch<KnowledgeDocument>(`/documents/${documentId}`, { method: "PATCH", body: { collection_id: collectionId } });
+}
+
+export function rebuildDocumentGraph(documentId: number): Promise<KnowledgeDocument> {
+  return authFetch<KnowledgeDocument>(`/documents/${documentId}/rebuild-graph`, { method: "POST" });
 }
 
 export function searchDocuments(query: string): Promise<SearchHit[]> {

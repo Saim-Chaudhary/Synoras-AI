@@ -18,6 +18,11 @@ export function readKnowledgeChoice(chatId: number | null): boolean {
   return readPersistedBoolean(key(chatId), false);
 }
 
+// "Use in chat" and "Ask about this" start a new chat with the knowledge base on.
+export function chooseKnowledgeForNewChat(): void {
+  writePersistedBoolean(key(null), true);
+}
+
 // The choice made before the chat existed now belongs to it, and the next new chat starts off.
 export function moveKnowledgeChoice(chatId: number): void {
   writePersistedBoolean(key(chatId), readKnowledgeChoice(null));
