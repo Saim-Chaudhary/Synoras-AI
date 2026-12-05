@@ -26,6 +26,7 @@ import {
   deleteChat as deleteChatApi,
   getChat,
   listChats,
+  pinChat as pinChatApi,
   renameChat as renameChatApi,
   type ChatSummary,
   type ProjectRef,
@@ -112,6 +113,7 @@ type Chat = State & {
   setSearch: (query: string) => void;
   renameChat: (chatId: number, title: string) => Promise<string | null>;
   deleteChat: (chatId: number) => Promise<string | null>;
+  pinChat: (chatId: number, pinned: boolean) => Promise<string | null>;
 };
 
 const ChatContext = createContext<Chat | null>(null);
@@ -608,6 +610,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [goToLogin],
   );
 
+  const pinChat = useCallback(
+    async (chatId: number, pinned: boolean): Promise<string | null> => {
+      try {
+        await pinChatApi(chatId, pinned);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) goToLogin();
+        return errorText(error);
+      }
+      await loadChats(stateRef.current.search); // the server decides the order
+      return null;
+    },
+    [goToLogin, loadChats],
+  );
+
   const deleteChat = useCallback(
     async (chatId: number): Promise<string | null> => {
       try {
@@ -638,8 +654,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setSearch,
       renameChat,
       deleteChat,
+      pinChat,
     }),
-    [state, send, stop, regenerate, editLast, newChat, startProjectChat, retryOpen, retryChats, showAnswerGraph, setSearch, renameChat, deleteChat],
+    [state, send, stop, regenerate, editLast, newChat, startProjectChat, retryOpen, retryChats, showAnswerGraph, setSearch, renameChat, deleteChat, pinChat],
   );
 
   return <ChatContext value={value}>{children}</ChatContext>;

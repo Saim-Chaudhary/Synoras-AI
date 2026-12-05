@@ -8,18 +8,19 @@ type Props = {
   onClick: () => void;
   pressed?: boolean; // for buttons that switch something on and off
   expanded?: boolean; // for buttons that open a menu or a drawer
+  noTitle?: boolean; // when another tooltip is shown instead of the browser's
   children: ReactNode;
 };
 
 export const ICON_BUTTON_CLASS =
   "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink";
 
-export default function IconButton({ label, onClick, pressed, expanded, children }: Props) {
+export default function IconButton({ label, onClick, pressed, expanded, noTitle, children }: Props) {
   return (
     <button
       type="button"
       aria-label={label}
-      title={label}
+      title={noTitle ? undefined : label}
       aria-pressed={pressed}
       aria-expanded={expanded}
       onClick={onClick}

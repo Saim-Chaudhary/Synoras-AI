@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
 
 import { useChat } from "@/components/chat/chat-provider";
-import { MoreIcon, PencilIcon, TrashIcon } from "@/components/icons";
+import { MoreIcon, PencilIcon, PinIcon, TrashIcon } from "@/components/icons";
 import { buttonClass } from "@/components/button";
 import { groupChats } from "@/lib/group-chats";
 import type { ChatSummary } from "@/lib/chats";
@@ -12,7 +12,7 @@ import type { ChatSummary } from "@/lib/chats";
 // The "..." button of a row. On a screen with a mouse it only appears when the row is pointed at
 // or focused; on a touch screen (no hover) it is always there.
 const OPTIONS_BUTTON =
-  "mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface hover:text-ink";
+  "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface hover:text-ink";
 const OPTIONS_BUTTON_HIDDEN_UNTIL_HOVER =
   "[@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover:inline-flex [@media(hover:hover)]:group-focus-within:inline-flex";
 
@@ -21,7 +21,8 @@ const MENU_ITEM =
 
 // One chat in the list. Normally a link; it turns into a rename box or a delete question when asked.
 function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: boolean; onNavigate?: () => void }) {
-  const { renameChat, deleteChat } = useChat();
+  const { renameChat, deleteChat, pinChat } = useChat();
+  const [openUp, setOpenUp] = useState(false); // near the bottom the menu opens upwards
   const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
   const [menuOpen, setMenuOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -110,7 +111,8 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
         href={`/chat/${chat.chat_id}`}
         aria-current={active ? "page" : undefined}
         onClick={onNavigate}
-        className="min-w-0 flex-1 truncate py-2.5 pl-4 pr-2 text-sm text-ink"
+        title={chat.title}
+        className="min-w-0 flex-1 truncate rounded-control py-2.5 pl-3 pr-2 text-sm text-ink"
       >
         {chat.title}
       </Link>
@@ -121,7 +123,11 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         className={menuOpen ? OPTIONS_BUTTON : `${OPTIONS_BUTTON} ${OPTIONS_BUTTON_HIDDEN_UNTIL_HOVER}`}
-        onClick={() => setMenuOpen(!menuOpen)}
+        onClick={(event) => {
+          const box = event.currentTarget.closest("[data-scroll]")?.getBoundingClientRect();
+          if (box) setOpenUp(box.bottom - event.currentTarget.getBoundingClientRect().bottom < 150);
+          setMenuOpen(!menuOpen);
+        }}
       >
         <MoreIcon className="size-4" />
       </button>
@@ -129,8 +135,22 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
         <div
           role="menu"
           aria-label={`Options for ${chat.title}`}
-          className="absolute right-1 top-full z-20 mt-1 w-40 rounded-card border border-line bg-raised p-1 shadow-lg"
+          className={`absolute right-1 z-20 w-40 rounded-card border border-line bg-raised p-1 shadow-lg ${
+            openUp ? "bottom-full mb-1" : "top-full mt-1"
+          }`}
         >
+          <button
+            type="button"
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={async () => {
+              setMenuOpen(false);
+              setError(await pinChat(chat.chat_id, !chat.pinned));
+            }}
+          >
+            <PinIcon className="size-4" />
+            {chat.pinned ? "Unpin" : "Pin"}
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -197,7 +217,7 @@ export default function ChatHistory({ onNavigate }: { onNavigate?: () => void })
     <div>
       {groupChats(chats).map((group) => (
         <section key={group.label}>
-          <h2 className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-faint">{group.label}</h2>
+          <h3 className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-faint">{group.label}</h3>
           <ul className="space-y-0.5">
             {group.chats.map((chat) => (
               <ChatRow key={chat.chat_id} chat={chat} active={chat.chat_id === activeChatId} onNavigate={onNavigate} />

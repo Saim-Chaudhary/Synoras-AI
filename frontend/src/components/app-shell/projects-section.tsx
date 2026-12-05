@@ -5,18 +5,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 
 import { ChevronDownIcon, ChevronRightIcon, FolderIcon, PlusIcon } from "@/components/icons";
 import { useProjects } from "@/components/projects/projects-provider";
+import { usePersistedBoolean } from "@/lib/use-persisted";
 
 export default function ProjectsSection({ onNavigate }: { onNavigate?: () => void }) {
   const { projects, status, errorMessage, refresh } = useProjects();
   const pathname = usePathname();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = usePersistedBoolean("synoras_projects_open", true);
 
   return (
-    <section className="mt-4" aria-label="Projects">
+    <section aria-label="Your projects">
       <div className="flex items-center">
         <button
           type="button"
@@ -74,7 +74,8 @@ export default function ProjectsSection({ onNavigate }: { onNavigate?: () => voi
                       href={href}
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
-                      className="flex min-h-10 items-center gap-2 py-2 pl-4 pr-2 text-sm text-ink"
+                      title={project.title}
+                      className="flex min-h-10 items-center gap-2 rounded-control py-2 pl-3 pr-2 text-sm text-ink"
                     >
                       <FolderIcon className="size-4 shrink-0 text-ink-muted" />
                       <span className="truncate">{project.title}</span>
@@ -85,13 +86,6 @@ export default function ProjectsSection({ onNavigate }: { onNavigate?: () => voi
             </ul>
           )}
 
-          <Link
-            href="/projects"
-            onClick={onNavigate}
-            className="mt-1 flex min-h-10 items-center px-4 text-sm text-ink-muted hover:text-ink"
-          >
-            All projects
-          </Link>
         </div>
       )}
     </section>

@@ -1,0 +1,81 @@
+"use client";
+
+// The main sections of the app, at the top of the sidebar. One list serves the open sidebar, the
+// narrow collapsed strip (icons with tooltips) and the phone drawer.
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+
+import { BookIcon, ChatIcon, FolderIcon, MemoryIcon } from "@/components/icons";
+
+// Reports and Admin (later steps) are added here, after Projects.
+const ITEMS = [
+  { href: "/chat", label: "Chats", icon: ChatIcon, soon: false },
+  { href: "/knowledge", label: "Knowledge Base", icon: BookIcon, soon: false },
+  { href: "/memory", label: "Memory", icon: MemoryIcon, soon: true },
+  { href: "/projects", label: "Projects", icon: FolderIcon, soon: false },
+];
+
+// A label that appears beside an icon when it is pointed at or focused with the keyboard.
+export function Tooltip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="group/tip relative inline-flex">
+      {children}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-control border border-line-strong bg-raised px-2 py-1 text-xs text-ink shadow-lg group-focus-within/tip:block group-hover/tip:block"
+      >
+        {label}
+      </span>
+    </span>
+  );
+}
+
+export default function Nav({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Main">
+      <ul className={compact ? "flex flex-col items-center gap-1" : "space-y-0.5"}>
+        {ITEMS.map(({ href, label, icon: Icon, soon }) => {
+          const active = pathname === href || pathname.startsWith(`${href}/`);
+          const marker = active && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-live" />;
+          if (compact) {
+            return (
+              <li key={href}>
+                <Tooltip label={soon ? `${label} (coming soon)` : label}>
+                  <Link
+                    href={href}
+                    aria-label={label}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative inline-flex size-10 items-center justify-center rounded-control ${
+                      active ? "bg-live-soft text-ink" : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                    }`}
+                  >
+                    {marker}
+                    <Icon className="size-5" />
+                  </Link>
+                </Tooltip>
+              </li>
+            );
+          }
+          return (
+            <li key={href} className={`relative rounded-control ${active ? "bg-live-soft" : "hover:bg-surface-hover"}`}>
+              {marker}
+              <Link
+                href={href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                className="flex min-h-10 items-center gap-3 rounded-control px-3 text-sm text-ink"
+              >
+                <Icon className="size-4 shrink-0 text-ink-muted" />
+                <span className="flex-1 truncate">{label}</span>
+                {soon && <span className="text-xs text-ink-faint">coming soon</span>}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

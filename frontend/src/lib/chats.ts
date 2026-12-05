@@ -7,6 +7,7 @@ export type ChatSummary = {
   chat_id: number;
   project_id: number | null; // empty for a personal chat
   title: string;
+  pinned: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -68,6 +69,10 @@ export function getChat(chatId: number): Promise<ChatDetail> {
 
 export function renameChat(chatId: number, title: string): Promise<ChatSummary> {
   return authFetch<ChatSummary>(`/chats/${chatId}`, { method: "PATCH", body: { title } });
+}
+
+export function pinChat(chatId: number, pinned: boolean): Promise<ChatSummary> {
+  return authFetch<ChatSummary>(`/chats/${chatId}`, { method: "PATCH", body: { pinned } });
 }
 
 export function deleteChat(chatId: number): Promise<void> {

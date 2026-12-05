@@ -1,5 +1,6 @@
 // Puts the chats into date groups for the sidebar: Today, Yesterday, Previous 7 days, ...
 // A chat belongs to the day of its last activity. The groups come out newest first.
+// Pinned chats come before everything, in their own group.
 
 import type { ChatSummary } from "@/lib/chats";
 
@@ -21,8 +22,9 @@ function labelFor(updatedAt: Date, now: Date): string {
 }
 
 export function groupChats(chats: ChatSummary[], now: Date = new Date()): ChatGroup[] {
-  const groups: ChatGroup[] = [];
-  for (const chat of chats) {
+  const pinned = chats.filter((chat) => chat.pinned);
+  const groups: ChatGroup[] = pinned.length ? [{ label: "Pinned", chats: pinned }] : [];
+  for (const chat of chats.filter((c) => !c.pinned)) {
     const label = labelFor(new Date(chat.updated_at), now);
     const last = groups[groups.length - 1];
     if (last && last.label === label) last.chats.push(chat);
