@@ -22,6 +22,7 @@ import { useDuration } from "@/components/motion/safe-motion";
 import ChatHistory from "./chat-history";
 import ProjectsSection from "./projects-section";
 import { useShell } from "./shell-context";
+import UserMenu from "./user-menu";
 
 // The round badge with the first letter of the user's name.
 function Avatar({ name }: { name: string }) {
@@ -102,11 +103,9 @@ function SidebarContent({ topRight, onNavigate }: { topRight: ReactNode; onNavig
       </nav>
 
       <div className="flex shrink-0 items-center gap-3 border-t border-line p-3">
-        <Avatar name={user.name} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-ink">{user.name}</p>
-          <p className="truncate text-xs text-ink-muted">{user.email}</p>
-        </div>
+        <UserMenu name={user.name} email={user.email}>
+          <Avatar name={user.name} />
+        </UserMenu>
         <IconButton label="Log out" onClick={logout}>
           <LogOutIcon />
         </IconButton>

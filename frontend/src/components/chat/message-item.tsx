@@ -6,6 +6,7 @@ import { AnimatedMark } from "@/components/animated-mark";
 import { buttonClass } from "@/components/button";
 import { ICON_BUTTON_CLASS } from "@/components/icon-button";
 import { PencilIcon, RefreshIcon } from "@/components/icons";
+import { useShowMascot } from "@/components/mascot/use-show-mascot";
 import { formatCost, formatSeconds, plannedTierFromNote, tierLabel } from "@/lib/format";
 
 import type { UiMessage } from "./chat-provider";
@@ -46,6 +47,7 @@ type Props = {
 export default function MessageItem({ message, isLastUser, isLastReply, busy, onEdit, onRegenerate }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [showMascot] = useShowMascot(); // then the mascot below the messages shows the progress
 
   if (message.sender === "user") {
     if (editing) {
@@ -120,7 +122,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, on
           <Markdown text={message.text} />
         </div>
       )}
-      {message.pending && (
+      {message.pending && !showMascot && (
         <p className="flex items-center gap-2 text-sm text-ink-muted">
           {/* Thinking: the moving logo. Writing: a small coral dot that pulses (the "live point"). */}
           {message.text ? (

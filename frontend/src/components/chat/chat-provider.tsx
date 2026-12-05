@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from "react";
 
+import type { MascotTier } from "@/components/mascot/mascot";
 import { ApiError } from "@/lib/api";
 import {
   createChat,
@@ -52,6 +53,10 @@ export type UiMessage = {
 
 type Phase = "idle" | "loading" | "streaming";
 
+// What the mascot is doing in the open chat (null = nothing was sent since it was opened).
+export type ChatMascotState = { state: "idle" | "thinking" | "routing" | "error"; tier?: MascotTier };
+const MASCOT_ERROR_MS = 6000;
+
 type State = {
   chats: ChatSummary[];
   chatsStatus: "loading" | "ready" | "error";
@@ -64,6 +69,7 @@ type State = {
   phase: Phase;
   loadError: string | null; // the open chat could not be loaded
   banner: string | null; // the last send failed (shown under the messages)
+  mascot: ChatMascotState | null;
 };
 
 const INITIAL: State = {
@@ -78,6 +84,7 @@ const INITIAL: State = {
   phase: "idle",
   loadError: null,
   banner: null,
+  mascot: null,
 };
 
 type Chat = State & {
@@ -224,6 +231,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           phase: "idle",
           loadError: null,
           banner: null,
+          mascot: null,
         }));
         return;
       }
@@ -236,6 +244,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         phase: "loading",
         loadError: null,
         banner: null,
+        mascot: null,
       }));
       try {
         const chat = await getChat(chatId);
@@ -276,6 +285,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   // ---------- sending, stopping, regenerating, editing ----------
 
+  // After an error the mascot looks sorry for a few seconds, then goes back to idle.
+  useEffect(() => {
+    if (state.mascot?.state !== "error") return;
+    const timer = setTimeout(() => setState((s) => ({ ...s, mascot: { state: "idle" } })), MASCOT_ERROR_MS);
+    return () => clearTimeout(timer);
+  }, [state.mascot]);
+
   const runStream = useCallback(
     async (chatId: number, action: SendAction, text?: string) => {
       const controller = new AbortController();
@@ -285,6 +301,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         ...s,
         phase: "streaming",
         banner: null,
+        mascot: { state: "thinking" },
         messages: prepareMessages(s.messages, action, text),
       }));
 
@@ -295,6 +312,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setState((s) => ({
           ...s,
           banner: message,
+          mascot: { state: "error" },
           messages: updateLast(s.messages, (m) =>
             m.pending ? (m.text ? { ...m, pending: false, error: message } : null) : m,
           ),
@@ -322,9 +340,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             messages[lastUser] = { ...messages[lastUser], id: userMessageId };
             return { ...s, messages };
           });
+          const tier = event.data.planned_tier as MascotTier;
+          setState((s) => ({ ...s, mascot: { state: "routing", tier } }));
         } else if (event.event === "fallback") {
           const note = `${tierLabel(event.data.from_tier)} is unavailable, using ${tierLabel(event.data.to_tier)}...`;
-          setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, notice: note })) }));
+          const tier = event.data.to_tier as MascotTier;
+          setState((s) => ({
+            ...s,
+            mascot: { state: "routing", tier },
+            messages: updateLast(s.messages, (m) => ({ ...m, notice: note })),
+          }));
         } else if (event.event === "token") {
           setState((s) => ({
             ...s,
@@ -343,6 +368,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           };
           setState((s) => ({
             ...s,
+            mascot: { state: "idle" },
             // the chat moves to the top of the list
             chats: [
               ...s.chats.filter((c) => c.chat_id === chatId).map((c) => ({ ...c, updated_at: new Date().toISOString() })),
@@ -363,6 +389,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           setState((s) => ({
             ...s,
             banner: e.message,
+            mascot: { state: "error" },
             messages: updateLast(s.messages, (m) =>
               !m.pending ? m : e.partial_saved && m.text ? { ...m, pending: false, error: e.message, id: e.message_id ?? null } : null,
             ),
@@ -379,6 +406,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           // The user pressed Stop: keep what was written, so far.
           setState((s) => ({
             ...s,
+            mascot: { state: "idle" },
             messages: updateLast(s.messages, (m) =>
               m.pending ? (m.text ? { ...m, pending: false, stopped: true } : null) : m,
             ),
@@ -392,6 +420,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           setState((s) => ({
             ...s,
             banner: errorText(error),
+            mascot: { state: "error" },
             messages: s.messages
               .filter((m) => !(m.pending && m.sender === "assistant"))
               .map((m, index, all) => (action === "send" && index === all.length - 1 ? { ...m, failed: true } : m)),

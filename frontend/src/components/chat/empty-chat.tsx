@@ -4,6 +4,8 @@ import { useState } from "react";
 
 import { useShell } from "@/components/app-shell/shell-context";
 import { EmptyChatArt } from "@/components/illustrations/empty-states";
+import Mascot from "@/components/mascot/mascot";
+import { useShowMascot } from "@/components/mascot/use-show-mascot";
 import { Greeting } from "@/components/motion/safe-motion";
 
 function greetingFor(hour: number): string {
@@ -19,15 +21,16 @@ const STARTERS = [
   "Write a short code example and explain it",
 ];
 
-// What an empty chat shows: a small picture, a greeting with the user's first name, and a few ideas.
+// What an empty chat shows: the mascot, a greeting with the user's first name, and a few ideas.
 export default function EmptyChat({ onPick }: { onPick: (text: string) => void }) {
   const { user } = useShell();
   const [greeting] = useState(() => greetingFor(new Date().getHours()));
+  const [showMascot] = useShowMascot();
   const firstName = user.name.trim().split(/\s+/)[0];
 
   return (
     <div className="flex flex-col items-center px-2 text-center">
-      <EmptyChatArt className="h-28 w-auto" />
+      {showMascot ? <Mascot size={176} interactive /> : <EmptyChatArt className="h-28 w-auto" />}
       <Greeting text={`${greeting}, ${firstName}`} className="mt-6 text-3xl font-semibold leading-9 tracking-tight text-ink" />
       <p className="mt-2 text-ink-muted">How can I help you today?</p>
       <ul className="mt-8 flex flex-wrap justify-center gap-2">

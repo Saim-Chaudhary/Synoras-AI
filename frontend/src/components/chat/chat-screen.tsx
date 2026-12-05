@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/button";
 import { Appear } from "@/components/motion/safe-motion";
 
+import ChatMascot from "./chat-mascot";
 import { useChat } from "./chat-provider";
 import Composer from "./composer";
 import EmptyChat from "./empty-chat";
@@ -84,6 +85,7 @@ export default function ChatScreen() {
             />
           </Appear>
         ))}
+        <ChatMascot />
       </div>
     );
   }
