@@ -1,0 +1,140 @@
+// The drawing of "Pebble", in a 300 x 300 box. It only draws: what it does when you point at it
+// or click it is in mascot.tsx. `lookRef` lets that file move the eyes after the pointer.
+
+import type { CSSProperties, Ref } from "react";
+
+export type MascotState = "idle" | "thinking" | "routing" | "saved" | "conflict" | "error";
+export type MascotTier = "local" | "small_cloud" | "strong_cloud";
+
+const ARCS = ["M170 46 Q178 56 170 66", "M181 38 Q194 56 181 74", "M192 30 Q210 56 192 82"];
+const ARCS_FOR_TIER: Record<MascotTier, number> = { local: 1, small_cloud: 2, strong_cloud: 3 };
+const EYE_CENTERS = [118, 182];
+
+const INK = "var(--mascot-ink)";
+const line = { fill: "none", stroke: INK, strokeWidth: 5, strokeLinecap: "round" } as const;
+
+function Mouth({ state, tier }: { state: MascotState; tier?: MascotTier }) {
+  if (state === "thinking") return <path d="M142 208 Q150 199 158 208 Q150 217 142 208Z" fill={INK} />;
+  if (state === "saved") return <path d="M124 200 Q150 236 176 200Z" fill={INK} />;
+  if (state === "conflict") return <path d="M130 210 Q140 202 150 210 T170 210" {...line} />;
+  if (state === "error") return <path d="M134 216 Q150 198 166 216" {...line} />;
+  if (state === "routing" && tier === "strong_cloud") return <path d="M134 210 L166 210" {...line} />;
+  return <path d="M132 205 Q150 222 168 205" {...line} />;
+}
+
+function Eyes({ state }: { state: MascotState }) {
+  if (state === "saved") {
+    return (
+      <>
+        <path d="M104 176 Q118 156 132 176" {...line} />
+        <path d="M168 176 Q182 156 196 176" {...line} />
+      </>
+    );
+  }
+  if (state === "error") {
+    return EYE_CENTERS.map((x) => (
+      <path key={x} d={`M${x - 10} 160 L${x + 10} 180 M${x + 10} 160 L${x - 10} 180`} {...line} />
+    ));
+  }
+  return EYE_CENTERS.map((x) => (
+    <g key={x} className="pebble-eye">
+      <ellipse cx={x} cy={170} rx={10} ry={14} fill={INK} />
+      <circle cx={x + 3} cy={164} r={4} fill="var(--mascot-shine)" />
+    </g>
+  ));
+}
+
+// The round badge at the top right: a check, a question mark or an exclamation mark.
+function Badge({ state }: { state: MascotState }) {
+  if (state !== "saved" && state !== "conflict" && state !== "error") return null;
+  const fill = { saved: "var(--mascot-ok)", conflict: "var(--mascot-core)", error: "var(--mascot-bad)" }[state];
+  return (
+    <g>
+      <circle cx={248} cy={104} r={19} fill={fill} className="pebble-outline" />
+      {state === "saved" ? (
+        <path d="M239 104 L246 111 L258 97" {...line} />
+      ) : (
+        <text x={248} y={113} textAnchor="middle" fontSize={26} fontWeight={700} fill={INK}>
+          {state === "conflict" ? "?" : "!"}
+        </text>
+      )}
+    </g>
+  );
+}
+
+type Props = {
+  state: MascotState;
+  tier?: MascotTier;
+  hop: boolean;
+  lookRef?: Ref<SVGGElement>;
+};
+
+export default function MascotArt({ state, tier, hop, lookRef }: Props) {
+  const arcs = state === "thinking" ? 3 : state === "routing" ? ARCS_FOR_TIER[tier ?? "local"] : 0;
+
+  return (
+    <svg
+      viewBox="0 0 300 300"
+      className={"pebble-figure block size-full overflow-visible"}
+      data-state={state}
+      data-hop={hop}
+      aria-hidden="true"
+      focusable="false"
+    >
+      {/* feet stay on the ground */}
+      {[112, 188].map((x) => (
+        <ellipse key={x} cx={x} cy={268} rx={24} ry={10} fill="var(--mascot-outline)" />
+      ))}
+
+      <g className="pebble-upper">
+        {/* arms, behind the body */}
+        <g className="pebble-arm-left">
+          <ellipse cx={48} cy={188} rx={15} ry={21} fill="var(--mascot-limb)" className="pebble-outline" />
+        </g>
+        <g className="pebble-arm-right">
+          <ellipse cx={252} cy={188} rx={15} ry={21} fill="var(--mascot-limb)" className="pebble-outline" />
+        </g>
+
+        <g className="pebble-antenna">
+          <path d="M150 114 L150 68" stroke="var(--mascot-outline)" strokeWidth={4} strokeLinecap="round" />
+          <circle cx={150} cy={56} r={14} fill="var(--mascot-core)" opacity={0.35} className="pebble-halo" />
+          <circle cx={150} cy={56} r={11} fill="var(--mascot-core)" className="pebble-outline" />
+          {ARCS.slice(0, arcs).map((d, index) => (
+            <path
+              key={d}
+              d={d}
+              fill="none"
+              stroke="var(--mascot-signal)"
+              strokeWidth={4}
+              strokeLinecap="round"
+              className="pebble-arc"
+              style={{ "--arc": index } as CSSProperties}
+            />
+          ))}
+        </g>
+
+        <rect x={60} y={110} width={180} height={152} rx={72} fill="var(--mascot-body)" className="pebble-outline" />
+        <ellipse cx={104} cy={140} rx={24} ry={9} transform="rotate(-30 104 140)" fill="var(--mascot-shine)" opacity={0.2} />
+        {[98, 202].map((x) => (
+          <ellipse key={x} cx={x} cy={212} rx={11} ry={6} fill="var(--mascot-core)" opacity={0.4} />
+        ))}
+        <circle cx={150} cy={243} r={9} fill="var(--mascot-core)" className="pebble-core" />
+
+        {/* outer group: follows the pointer; inner group: the look of the current state */}
+        <g ref={lookRef}>
+          <g className="pebble-look">
+            <Eyes state={state} />
+          </g>
+        </g>
+        {state === "conflict" && (
+          <>
+            <path d="M100 150 L134 142" {...line} />
+            <path d="M166 142 L200 150" {...line} />
+          </>
+        )}
+        <Mouth state={state} tier={tier} />
+        <Badge state={state} />
+      </g>
+    </svg>
+  );
+}

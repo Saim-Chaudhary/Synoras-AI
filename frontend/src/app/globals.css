@@ -12,6 +12,12 @@
    attribute that the theme script sets on <html> before the first paint. */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
+/* The page always reserves room for a scroll bar, so the login and register pages (one scrolls,
+   one does not) have exactly the same width and the brand panel never jumps. */
+html {
+  scrollbar-gutter: stable;
+}
+
 /* 1. Brand colors, taken from the logo ("Deep teal and coral", decisions A28). Defined once, here. */
 :root {
   --brand-teal: #0f766e; /* the logo dots on a light background */
@@ -98,6 +104,23 @@
   --success: #6fd08c;
   --success-soft: #12301c;
   --success-line: #25502f;
+}
+
+/* The mascot "Pebble" (components/mascot). The same in both themes except the core. */
+:root {
+  --mascot-body: #0f766e;
+  --mascot-outline: #0a4f4a;
+  --mascot-limb: #14b8a6;
+  --mascot-core: #f2704a;
+  --mascot-ink: #0e1b1a;
+  --mascot-signal: #14b8a6;
+  --mascot-ok: #2dd4bf;
+  --mascot-bad: #e24b4a;
+  --mascot-shine: #ffffff; /* highlight on the body and the dots in the eyes */
+}
+
+[data-theme="dark"] {
+  --mascot-core: #ff8a65;
 }
 
 /* 4. Tailwind class names for the tokens above: bg-canvas, text-ink, border-line-strong, ...
@@ -362,5 +385,181 @@
   .scene-ripple,
   .scene-travel {
     display: none;
+  }
+}
+
+/* 8. The mascot (components/mascot). Colors come from the --mascot-* tokens in globals.css.
+   Only transform and opacity move. Poses are plain transforms (so they still apply with
+   reduced motion); movement is in keyframes, switched off at the end. This is an exception to
+   rule A17. (Not a CSS module: the Tailwind loader in next.config.ts drops their class names.) */
+
+.pebble-outline {
+  stroke: var(--mascot-outline);
+  stroke-width: 3;
+}
+
+/* ---------- parts that change pose ---------- */
+
+.pebble-antenna,
+.pebble-arm-left,
+.pebble-arm-right,
+.pebble-look {
+  transition: transform 0.3s ease;
+}
+
+.pebble-antenna {
+  transform-origin: 150px 114px; /* the foot of the antenna */
+}
+
+.pebble-arm-left {
+  transform-origin: 56px 176px;
+}
+
+.pebble-arm-right {
+  transform-origin: 244px 176px;
+}
+
+.pebble-figure[data-state="thinking"] .pebble-look {
+  transform: translate(7px, -7px);
+}
+
+.pebble-figure[data-state="routing"] .pebble-look {
+  transform: translate(0, 7px);
+}
+
+.pebble-figure[data-state="saved"] .pebble-arm-left {
+  transform: translate(2px, -30px) rotate(40deg);
+}
+
+.pebble-figure[data-state="saved"] .pebble-arm-right {
+  transform: translate(-2px, -30px) rotate(-40deg);
+}
+
+.pebble-figure[data-state="conflict"] .pebble-antenna {
+  transform: rotate(14deg);
+}
+
+.pebble-figure[data-state="error"] .pebble-antenna {
+  transform: rotate(-38deg);
+}
+
+.pebble-figure[data-state="error"] .pebble-arm-left,
+.pebble-figure[data-state="error"] .pebble-arm-right {
+  transform: translate(0, 14px);
+}
+
+/* ---------- movement ---------- */
+
+.pebble-halo,
+.pebble-core,
+.pebble-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pebble-halo {
+  animation: pebble-halo 2.4s ease-in-out infinite;
+}
+
+.pebble-eye {
+  animation: pebble-blink 4.5s infinite;
+}
+
+.pebble-figure[data-state="idle"] .pebble-upper {
+  animation: pebble-bob 3.6s ease-in-out infinite;
+}
+
+.pebble-figure[data-state="thinking"] .pebble-halo {
+  animation-duration: 0.8s;
+}
+
+.pebble-figure[data-state="thinking"] .pebble-arc {
+  animation: pebble-signal 1.2s ease-in-out infinite;
+  animation-delay: calc(var(--arc) * 0.2s);
+}
+
+.pebble-figure[data-state="saved"] .pebble-upper {
+  animation: pebble-hop 0.7s ease-out 1;
+}
+
+.pebble-figure[data-state="saved"] .pebble-core {
+  animation: pebble-halo 1.2s ease-in-out infinite;
+}
+
+.pebble-figure[data-state="error"] .pebble-upper {
+  animation: pebble-shake 0.5s ease-in-out 1;
+}
+
+/* A click makes it hop, whatever it is doing. */
+.pebble-figure[data-hop="true"] .pebble-upper {
+  animation: pebble-hop 0.7s ease-out 1;
+}
+
+@keyframes pebble-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes pebble-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes pebble-halo {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.6;
+  }
+}
+
+@keyframes pebble-signal {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes pebble-hop {
+  40% {
+    transform: translateY(-22px);
+  }
+  70% {
+    transform: translateY(3px);
+  }
+}
+
+@keyframes pebble-shake {
+  20%,
+  60% {
+    transform: translateX(-8px);
+  }
+  40%,
+  80% {
+    transform: translateX(8px);
+  }
+}
+
+/* People who asked for less motion get the same poses, standing still. */
+@media (prefers-reduced-motion: reduce) {
+  .pebble-figure *,
+  .pebble-figure[data-state] *,
+  .pebble-figure[data-hop] * {
+    animation: none !important;
+    transition: none !important;
   }
 }
