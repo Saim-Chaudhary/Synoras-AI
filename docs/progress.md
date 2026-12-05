@@ -62,7 +62,8 @@ Rules now in force (see `decisions.md` A6 to A9):
     - [x] Structured output extraction (graph transformer compared and not used), providers, batches, log
     - [x] Resumable Celery job, rate limit pause, counts and list on the Knowledge Base page
     - [x] Merge duplicates; remove unsupported graph entries after delete or re-index
-    - [ ] Check quality on a real document (the HCI assignment: upload it again) and tune the merge threshold
+    - [x] Real document (HCI assignment, 6 pieces): Ready, 26 entities, 27 relations; Groq format error fixed (A37)
+    - [ ] Tune the merge threshold with more documents (duplicate names can remain)
     - [ ] Test with `EXTRACTION_PROVIDER=ollama`, `openrouter` and `router` on real models
     - [ ] Quality-check rerun on the stronger model (G3)
   - [ ] **Phase 5.3 Graph retrieval** (FR-17, BR-27, PER-12)

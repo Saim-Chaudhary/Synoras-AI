@@ -356,6 +356,14 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **Deleting or re-indexing** removes relations and entities that no piece supports. Log rows are kept.
 - **Not done:** the quality-check rerun on a stronger model (G3) except that `router` falls back when a tier is unavailable.
 
+### A37. Groq extraction: strict JSON schema instead of tool calling
+- **Problem:** on one piece of a real document Groq answered 400 `tool_use_failed` every time: the declared tool was `Extraction` (the class name) and `gpt-oss-20b` called `extraction`. The JSON inside was complete and valid. Reproduced 3 of 3.
+- **Decision:** Groq is asked with `json_schema`, `strict=True` (Groq documents strict mode for `gpt-oss-20b`): no tool is involved. 5 of 5 on the failing piece. For other Groq models LangChain drops `strict`. OpenRouter still uses `function_calling`, Ollama `json_schema`. Replaces the method choice in A36.
+- **Safety net:** on `tool_use_failed` or `json_validate_failed`, the provider's `failed_generation` is parsed; if it passes the schema it is used (log status Retried, cost unknown). Otherwise the call is tried once more.
+- **Messages:** the page shows one short sentence (rate limit, wrong format, service error, setup problem). The full text is in `graph_extraction_log.note` and the worker log.
+- **Prompt:** descriptions must say what makes an entity different; "Other" is a last resort.
+- **Known weakness:** the same thing under two names ("Machine", "Metro ticket vending machine", similarity 0.917) is not merged at 0.93. The threshold was not lowered: "Evaluation with Users" and "Evaluation without Users" score 0.89, and merging those would be wrong.
+
 ---
 
 ## Part B: Problems found in the documents
