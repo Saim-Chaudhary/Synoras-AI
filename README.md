@@ -12,7 +12,6 @@
   <img src="https://img.shields.io/badge/LangChain-1C3C3C?style=flat-square&logo=langchain&logoColor=white" alt="LangChain">
   <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL">
   <img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis">
-  <img src="https://img.shields.io/badge/Node.js-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js">
   <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
 </p>
 
@@ -20,142 +19,190 @@
 
 ## What is Synoras AI?
 
-Most AI chat tools forget you the moment the conversation ends. **Synoras AI** is being built to be different:
+Synoras AI is a web app for chatting with AI, with **smart model routing**: each message goes to a model of the right size.
+Its **Knowledge Base** answers from your own documents using **graph retrieval**, and shows the sources.
+**Long-term memory** and **PDF reports** are part of the design and are still to be built.
 
-- 🧠 **Memory that stays honest.** It remembers useful things from your chats, lets that memory fade if it is never confirmed, and asks you before changing anything that contradicts it.
-- 📁 **Project workspaces.** Chats, tasks and notes for each project live together.
-- 📄 **Ask your own documents.** Upload PDF, TXT or Markdown files and get answers with sources.
-- 🤝 **A team of AI agents.** Planning, research, review and answer-writing are shared between agents, and each small job goes to a model of the right size to save cost and time.
-- 🧾 **PDF reports** of your work, including how the AI reached its answers.
+### Status
 
-## Status
+| Built | Still to come |
+|---|---|
+| Register and login | Memory (the page is a placeholder) |
+| Chat | PDF reports |
+| Project workspaces (tasks, notes, project chats) | Admin pages |
+| Knowledge Base with graph retrieval | Project documents (upload inside a project) |
+| | The team of AI agents |
 
-Active development. Each feature is built together with its web screen. **Working today:** register and login, streamed chat (Stop, Regenerate, edit, search, rename, delete, model fallback), project workspaces (task board, notes, project chats), and a personal Knowledge Base with GraphRAG: collections, upload (also from the chat), a knowledge graph you can explore, and chat answers from the documents you choose, with clickable sources. **Not built yet:** memory, project documents, the agent team, PDF reports, admin. The project Documents tab is a placeholder. The build order and details are in [`docs/progress.md`](docs/progress.md).
+Details are in [`docs/progress.md`](docs/progress.md).
 
-The web interface has a deep teal and coral look, light and dark themes, a phone layout, and calm motion that stops when your system asks for reduced motion.
+## Main features built so far
 
-## How the model routing works
+- **Chat with routing.** A rule-based classifier rates each message and picks a model:
 
-Each message is rated **Low**, **Medium** or **High** by a small rule-based classifier, then sent to a model of the right size. When the rating is uncertain, the stronger model is used.
+  | Rating | Model tier | Runs on | Setting |
+  |---|---|---|---|
+  | Low | Local | your computer (Ollama) | `OLLAMA_MODEL` |
+  | Medium | Small cloud | Groq | `GROQ_MODEL` |
+  | High | Strong cloud | OpenRouter | `OPENROUTER_MODEL` |
 
-| Rating | Model | Where it runs |
-|---|---|---|
-| Low | Ollama (local) | Your own machine |
-| Medium | Groq `gpt-oss-20b` | Cloud, free tier |
-| High | OpenRouter free model | Cloud, free tier |
+  Replies are streamed, with Stop, Regenerate, edit, search, rename, delete and pin.
+- **Knowledge Base.** Collections, documents (PDF, TXT, Markdown), a graph view you can explore, and search.
+- **Attach files in chat**, and choose which part of the Knowledge Base an answer may use.
+- **Cited sources** that you can click.
+- **Project workspaces** with a task board, notes and project chats.
+- **Pebble**, the mascot.
+- Light and dark themes, and a phone layout.
 
-Every answer comes back with the time it took and an estimated cost.
+## Tech stack
 
-## Run it on a new computer
+| Part | Used |
+|---|---|
+| Frontend | Next.js, React, TypeScript, Tailwind CSS, Cytoscape.js (graph) |
+| Backend | Python, FastAPI, SQLAlchemy, Alembic |
+| AI | LangChain, LangGraph, Ollama, Groq, OpenRouter |
+| Data | PostgreSQL 18 + pgvector, Redis |
+| Background jobs | Celery |
+| Running locally | Docker (database and Redis only), uv, npm |
 
-### 1. Install these once
+## Requirements
+
+Install these once:
 
 | Tool | Why | Get it |
 |---|---|---|
 | Git | download the project | <https://git-scm.com/downloads> |
-| Docker Desktop | runs the database and Redis (open it and wait until it says it is running) | <https://www.docker.com/products/docker-desktop/> |
-| uv | installs Python 3.14 and the libraries for you (you do not need to install Python yourself) | <https://docs.astral.sh/uv/getting-started/installation/> |
-| Node.js 20.9 or newer (comes with npm) | runs the website | <https://nodejs.org> |
+| Docker Desktop | runs PostgreSQL and Redis | <https://www.docker.com/products/docker-desktop/> |
+| uv | installs Python 3.14 and the backend libraries | <https://docs.astral.sh/uv/getting-started/installation/> |
+| Node.js 20.9 or newer (includes npm) | runs the frontend | <https://nodejs.org> |
+| Ollama | runs the embedding model and the local chat model | <https://ollama.com> |
 
-### 2. Download the project
+The Ollama models:
+
+| Model | Used for | Which computer |
+|---|---|---|
+| `nomic-embed-text` | embeddings (needed for documents) | **every computer** |
+| `qwen3.5:0.8b` | local chat | a weak laptop |
+| `qwen3.5:9b` | local chat | the project PC |
+
+> **Use the same embedding model on every computer** (`nomic-embed-text`, 768 numbers). Changing it means indexing all documents again, and another size also needs a database migration.
+
+## First-time setup
+
+Do the steps in this order. The commands work in PowerShell.
+
+### 1. Download the project
 
 ```bash
 git clone https://github.com/Saim-Chaudhary/Synoras-AI.git
 cd Synoras-AI
 ```
 
-### 3. Create your settings file
-
-The settings file `backend/.env` holds your secret keys, so it is **not** in git. Make it from the template:
+If you already have the folder, get the newest code instead:
 
 ```bash
-# Windows (PowerShell)
-Copy-Item backend/.env.example backend/.env
+git pull
+```
 
-# macOS / Linux
-cp backend/.env.example backend/.env
+### 2. Start the database and Redis
+
+Open Docker Desktop and wait until it is running. Then, from the project folder:
+
+```bash
+docker compose -f docker/docker-compose.yml up -d
+docker compose -f docker/docker-compose.yml ps
+```
+
+The first time, Docker downloads the images. Wait until both services show `healthy`.
+
+### 3. Set up the backend
+
+```bash
+cd backend
+Copy-Item .env.example .env      # macOS / Linux: cp .env.example .env
+uv sync
+```
+
+Copy the file **only once**: copying again overwrites your keys.
+
+Make a login secret:
+
+```bash
+uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
 Open `backend/.env` in a text editor and fill in:
 
-- `GROQ_API_KEY` and `OPENROUTER_API_KEY` (free keys from [console.groq.com](https://console.groq.com) and [openrouter.ai](https://openrouter.ai)).
-- `JWT_SECRET`: any random text of at least 32 characters. To make one, run this in the `backend/` folder (after step 5's `uv sync`) and paste the result:
+| Setting | What to put |
+|---|---|
+| `JWT_SECRET` | the secret you just made (at least 32 characters; each computer uses its own) |
+| `GROQ_API_KEY` | your key from [console.groq.com](https://console.groq.com) |
+| `OPENROUTER_API_KEY` | your key from [openrouter.ai](https://openrouter.ai) (optional) |
+| `OLLAMA_MODEL` | `qwen3.5:0.8b` or `qwen3.5:9b`; leave empty to skip the local model |
+| `GROQ_MODEL`, `OPENROUTER_MODEL` | already filled in; change only if a model is no longer offered |
 
-  ```bash
-  uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
-  ```
+Leave the other lines as they are. They already match the Docker setup.
 
-- `GROQ_MODEL` and `OPENROUTER_MODEL` (the model names to use; an empty name means that model is "not configured"). `backend/.env.example` shows the format.
+Then build the database tables:
 
-Leave the other lines as they are: they already match the Docker setup.
+```bash
+uv run alembic upgrade head
+```
 
-### 4. Start the database and Redis
+> `backend/.env` holds your keys. It is ignored by git: never commit it. Save it as plain UTF-8 **without BOM** (do not write it with PowerShell's `Set-Content -Encoding utf8`).
 
-From the project folder (the one with `docker/` in it):
+### 4. Download the Ollama models
+
+```bash
+ollama pull nomic-embed-text
+ollama pull qwen3.5:0.8b         # on the project PC: ollama pull qwen3.5:9b
+```
+
+### 5. Set up the frontend
+
+From the project folder (if you are still in `backend/`, run `cd ..` first):
+
+```bash
+cd frontend
+npm install
+```
+
+## Running the app
+
+First make sure Docker Desktop and Ollama are running, and start the containers from the project folder:
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-The first time, Docker downloads the images (a few minutes). Check that both show `healthy`:
+Then open **three terminals**, each starting in the project folder.
 
-```bash
-docker compose -f docker/docker-compose.yml ps
-```
-
-### 5. Set up and start the backend
-
-From the project folder:
+**Terminal 1: API**
 
 ```bash
 cd backend
-uv sync                        # installs Python 3.14 and all libraries
-uv run alembic upgrade head    # builds the database tables
-uv run pytest                  # optional: runs the tests
 uv run fastapi dev app/main.py
 ```
 
-For the Knowledge Base you also need [Ollama](https://ollama.com) with the embedding model, and a **worker** that indexes uploads. Run it in its own terminal, from `backend/`:
+**Terminal 2: worker** (indexes documents and builds the graph)
 
 ```bash
-ollama pull nomic-embed-text   # first time only
+cd backend
 uv run celery -A app.workers.celery_app worker --pool=solo --loglevel=info
 ```
 
-`--pool=solo` is needed on Windows. Without the worker, uploads stay in "Processing". After indexing, the worker also builds a knowledge graph with the model named by `EXTRACTION_PROVIDER` in `backend/.env` (Groq by default, which receives the document text). Restart the worker after pulling new code.
-
-Open <http://127.0.0.1:8000/docs>. Try `GET /health` and `GET /health/db` (it should say `"database": "reachable"`). The `/dev` endpoints there are temporary test tools with no login: use them only on your own machine.
-
-### 6. Start the website (frontend)
-
-Keep the backend from step 5 running, and open a **second terminal** in the project folder:
-
-```bash
-cd frontend
-npm install        # first time only
-npm run dev
-```
-
-Open <http://localhost:3000> (type `localhost`, not `127.0.0.1`: the backend only accepts that address). Create an account and you reach the chat.
-
-The website finds the backend at `http://127.0.0.1:8000`. To change that, copy `frontend/.env.example` to `frontend/.env.local`, edit it, and restart `npm run dev`.
-
-### Every day after that
-
-```bash
-docker compose -f docker/docker-compose.yml up -d     # from the project folder
-cd backend
-uv run fastapi dev app/main.py
-```
-
-And in a second terminal:
+**Terminal 3: frontend**
 
 ```bash
 cd frontend
 npm run dev
 ```
 
-When you finish, stop the containers (your data is kept):
+> **About the worker**
+> - **Restart it after any backend code change** (`Ctrl+C`, then run the command again). Unlike the API, it does not reload by itself.
+> - `--pool=solo` is there because this project runs on Windows.
+> - **If it is not running**, uploaded documents stay on **Indexing** with the message "Waiting to be indexed. If this stays, check that the worker is running."
+
+To stop, press `Ctrl+C` in each terminal. To stop the containers (your data is kept):
 
 ```bash
 docker compose -f docker/docker-compose.yml down
@@ -163,27 +210,122 @@ docker compose -f docker/docker-compose.yml down
 
 > **Never add `-v` to `down`.** It deletes the database data.
 
-### Good to know
+### After you pull new code
 
-- **Each computer has its own database.** The data lives in a Docker volume on that machine and is not copied by git. A new computer starts empty: `alembic upgrade head` builds the tables, and you register your users again.
-- **After you pull new code**, run `uv sync` and `uv run alembic upgrade head` in `backend/`, and `npm install` in `frontend/`, in case a library or table was added. Then restart the backend, the worker and `npm run dev`.
-- **The database uses port 5433** (not the usual 5432) so it does not clash with a PostgreSQL installed on the computer. Redis uses 6379.
-- **Problems?**
-  - *"Cannot connect to the Docker daemon"*: Docker Desktop is not running. Open it and wait.
-  - *"port is already allocated"*: another program uses 5433 or 6379. Close it, or change the left-hand port number in `docker/docker-compose.yml` and in `DATABASE_URL` in `backend/.env`.
-  - *The login page says "Cannot reach the server"*: the backend is not running, or `NEXT_PUBLIC_API_URL` points to the wrong address.
-  - *The browser console shows a CORS error*: open the site as `http://localhost:3000`, or set `FRONTEND_ORIGIN` in `backend/.env` to the address in your browser's address bar and restart the backend.
-  - *`/health/db` says `unreachable`*: run the `ps` command from step 4 and check that the database is `healthy`.
-  - *A model call says "Free limit reached"*: free plans allow few requests (OpenRouter free models: 50 a day). Wait and try again.
-- **Ollama** is needed for the Knowledge Base (embeddings). For chat it is optional: without a local model, simple messages use the Groq model instead.
+```bash
+cd backend
+uv sync
+uv run alembic upgrade head
+cd ../frontend
+npm install
+```
 
-## Stack
+Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend.
 
-Next.js · React · TypeScript · Tailwind CSS · FastAPI · LangChain / LangGraph · PostgreSQL + pgvector · Redis · Celery · Ollama · Groq · OpenRouter · Node.js · Docker
+## Where to open it
+
+| What | Address |
+|---|---|
+| The app | <http://localhost:3000> |
+| API documentation (try the endpoints) | <http://127.0.0.1:8000/docs> |
+| Database check | <http://127.0.0.1:8000/health/db> |
+
+Open the app with `localhost`, not `127.0.0.1`: the backend only accepts the address in `FRONTEND_ORIGIN`. Create an account on first use.
+
+The frontend looks for the API at `http://127.0.0.1:8000`. To change that, copy `frontend/.env.example` to `frontend/.env.local`, edit it, and restart `npm run dev`.
+
+Some `/dev` endpoints are temporary test tools and are not all protected by a login. Use them only on your own computer.
+
+## Settings that matter
+
+All are in `backend/.env`. Restart the API **and** the worker after changing them.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `OLLAMA_MODEL` | `qwen3.5:0.8b` | local chat model; empty means "no local model" |
+| `OLLAMA_TIMEOUT_SECONDS` | `120` | how long to wait for the local model before using the cloud |
+| `GROQ_API_KEY`, `GROQ_MODEL` | key empty | the small cloud tier |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | key empty | the strong cloud tier (optional) |
+| `EXTRACTION_PROVIDER` | `groq` | who builds the knowledge graph: `groq`, `openrouter`, `ollama` or `router` |
+| `MAX_UPLOAD_MB` | `20` | largest file |
+| `MAX_DOCUMENTS_PER_USER` | `200` | documents one user can keep |
+| `MAX_DOCUMENTS_PER_COLLECTION` | `50` | documents in one collection ("Unsorted" has no limit of its own) |
+| `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | `nomic-embed-text`, `768` | keep the same on every computer |
+
+**Without an OpenRouter key**, the app still works: High-rated messages are answered by the Groq model.
+
+**Without a local model**, Low-rated messages go to the cloud instead. Documents still need Ollama for `nomic-embed-text`.
+
+**Privacy:** with `EXTRACTION_PROVIDER=groq` or `openrouter`, the **text of your documents is sent to that service**. Cloud chat answers also send your messages, and the document pieces used for the answer. `ollama` keeps graph building on your computer (not yet tested with a real model).
+
+## Tests and checks
+
+Backend, from `backend/`:
+
+```bash
+uv run pytest
+```
+
+The tests use fake models, so no keys or tokens are needed. Some tests use the real database: start the containers first, or those tests are skipped. The backend has no lint command yet.
+
+Frontend, from `frontend/`:
+
+```bash
+npm run lint          # lint
+npx tsc --noEmit      # type check
+npm run build         # production build
+```
+
+## Common problems
+
+| Problem | Likely cause and fix |
+|---|---|
+| Documents stay on **Indexing** | The worker is not running. Start it (terminal 2). |
+| A document shows **Failed** | Check that Ollama is running and `ollama list` shows `nomic-embed-text`. Then re-index the document. |
+| The graph fails or stays on **Building graph** | Check `GROQ_API_KEY` (or your `EXTRACTION_PROVIDER`) and read the worker's terminal. Free plans have limits, so the worker may be waiting. |
+| Simple messages are answered by a cloud model, not the local one | Start Ollama, and check that `OLLAMA_MODEL` matches a name in `ollama list`. |
+| Chat says a model is "not configured" | A key or model name is empty in `backend/.env`. |
+| "Cannot connect to the Docker daemon" | Docker Desktop is not running. Open it and wait. |
+| `/health/db` says `unreachable` | The containers are not up. Run `docker compose -f docker/docker-compose.yml ps` and wait for `healthy`. |
+| Cannot connect to the database | The database is on port **5433**, not 5432. Check `DATABASE_URL` uses `127.0.0.1:5433`, not `localhost`. |
+| "port is already allocated" | Another program uses 5433 or 6379. Close it, or change the left-hand port in `docker/docker-compose.yml` and in `DATABASE_URL` or `REDIS_URL`. |
+| Errors about a missing table or column | Migrations are not applied: `uv run alembic upgrade head` in `backend/`. |
+| A backend change has no effect on indexing | You forgot to restart the worker. |
+| The login page says "Cannot reach the server" | The API is not running, or `NEXT_PUBLIC_API_URL` is wrong. |
+| The browser console shows a CORS error | Open `http://localhost:3000`, or set `FRONTEND_ORIGIN` to the address you use and restart the API. |
+| Login does not work and the message mentions `JWT_SECRET` | Set a secret of at least 32 characters in `backend/.env` and restart the API. |
+
+## Folder map
+
+| Folder | What it holds |
+|---|---|
+| `backend/app/api/` | the URLs (endpoints) |
+| `backend/app/services/` | the app's logic |
+| `backend/app/models/`, `schemas/` | database tables, and request and response shapes |
+| `backend/app/rag/` | indexing, graph building and retrieval |
+| `backend/app/routing/` | classifier, router and model calls |
+| `backend/app/workers/` | Celery jobs |
+| `backend/alembic/` | database migrations |
+| `backend/tests/` | backend tests |
+| `backend/uploads/` | uploaded files (not in git) |
+| `frontend/src/app/` | pages |
+| `frontend/src/components/` | screen parts |
+| `frontend/src/lib/` | calls to the backend and helpers |
+| `docker/` | PostgreSQL and Redis setup |
+| `docs/` | specs (`spec/`), decisions, flow and progress |
+| `mockups/` | screen designs |
+| `pdf-service/` | reserved for the PDF report service (not built) |
+
+## Team notes
+
+- We work on two computers: a laptop and the project PC.
+- **Each computer has its own database and its own uploaded files.** Git does not copy them, so accounts, chats and documents **do not sync**. Upload the documents again on the other computer.
+- Each computer has its own `backend/.env`. Share keys privately, never through git.
+- The local chat model may differ between computers. The embedding model must not.
 
 ## Project documents
 
-The requirements and design live in [`docs/spec/`](docs/spec/) (Scope, SRS, SDD). Working notes: [`decisions.md`](docs/decisions.md), [`flow.md`](docs/flow.md), [`progress.md`](docs/progress.md).
+The requirements and design are in [`docs/spec/`](docs/spec/) (Scope, SRS, SDD). Working notes: [`decisions.md`](docs/decisions.md), [`flow.md`](docs/flow.md), [`progress.md`](docs/progress.md).
 
 ---
 
