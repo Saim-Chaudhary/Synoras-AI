@@ -31,7 +31,7 @@ def build_graph_task(document_id: int, pauses: int = 0) -> None:
     if build_graph(document_id, session_factory, settings) != PAUSED:
         return
     if pauses >= settings.extraction_max_pauses:
-        _set_graph(session_factory, document_id, FAILED, "The free limit stayed full. Press Retry graph later.")
+        _set_graph(session_factory, document_id, FAILED, "Rate limit still reached. Press Retry graph later.")
         return
     build_graph_task.apply_async(
         args=[document_id, pauses + 1], countdown=settings.extraction_pause_seconds, retry=False

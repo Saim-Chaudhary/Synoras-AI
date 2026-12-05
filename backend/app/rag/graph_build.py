@@ -41,7 +41,20 @@ DONE, PAUSED, STOPPED = "done", "paused", "stopped"
 
 MAX_BATCH_ATTEMPTS = 2  # tries for a bad answer before the batch is split or given up
 LONGEST_WAIT_SECONDS = 60  # a provider asking for more than this means: pause the whole job
-PAUSE_REASON = "Waiting: the free limit of the extraction model was reached. It will continue by itself."
+# Short sentences for the page. The full technical text goes to the extraction log and the worker log.
+PAUSE_REASON = "Rate limit reached. It will continue by itself."
+PIECE_REASONS = {
+    extraction_llm.FORMAT: "the model's answer had the wrong format",
+    extraction_llm.OTHER: "the model service reported an error",
+}
+
+
+def stop_reason(error: ModelCallError) -> str:
+    if error.kind in {"not_configured", "auth", "model_not_found"}:
+        return f"Setup problem: {error.message}"  # our own short text, it says what to fix
+    if error.kind in {"unreachable", "server_error", "unavailable"}:
+        return "Could not reach the model service. Press Retry graph."
+    return "Something else went wrong with the model service. Press Retry graph."
 
 PROVIDER_TIERS = {"groq": Tier.SMALL_CLOUD, "openrouter": Tier.STRONG_CLOUD, "ollama": Tier.LOCAL}
 
@@ -104,7 +117,8 @@ class _Run:
         self.settings = settings
         self.sleep = sleep
         self.user_id = 0
-        self.failed: list[str] = []  # one reason per chunk that could not be read
+        self.failed: list[str] = []  # one category per chunk that could not be read
+        self.total = 0
 
     # ---- the nodes of the graph ----
 
@@ -116,6 +130,7 @@ class _Run:
                 .order_by(DocumentChunk.position)
             ).all()
             pieces = [Piece(c.chunk_id, c.text, *plan_tier(c.text, self.settings)) for c in chunks]
+        self.total = len(pieces)
         _set(self.session_factory, self.document_id, EXTRACTING)
         return {"batches": make_batches(pieces, max(1, self.settings.extraction_batch_size))}
 
@@ -126,19 +141,22 @@ class _Run:
         except ModelCallError as error:
             if error.kind == "rate_limited":
                 return {"batches": [], "outcome": PAUSED, "problem": PAUSE_REASON}
-            return {"batches": [], "outcome": STOPPED, "problem": error.message}
+            logger.warning("Graph of document %s stopped: %s", self.document_id, error.message)
+            return {"batches": [], "outcome": STOPPED, "problem": stop_reason(error)}
         except BadAnswer as error:
             if len(batch) > 1:  # find the chunk that causes it
                 return {"batches": [[piece] for piece in batch] + rest}
+            logger.warning("Chunk %s could not be read: %s", batch[0].chunk_id, error)
             self.log(batch, error.model, error.seconds, error.cost, "Failed", str(error))
-            self.failed.append(str(error))
+            self.failed.append(error.category)
             return {"batches": rest}
 
         try:
             self.save(batch, answer.extraction)
         except EmbeddingError as error:
             return {"batches": [], "outcome": STOPPED, "problem": str(error)}
-        self.log(batch, answer.model, answer.seconds, answer.cost, "Retried" if retried else "Success")
+        status = "Retried" if retried or answer.note else "Success"
+        self.log(batch, answer.model, answer.seconds, answer.cost, status, answer.note)
         return {"batches": rest}
 
     def finish(self, state: State) -> dict:
@@ -148,7 +166,10 @@ class _Run:
         elif outcome == STOPPED:
             _set(self.session_factory, self.document_id, FAILED, state["problem"])
         elif self.failed:
-            reason = f"{len(self.failed)} piece(s) could not be read. {self.failed[-1]} Press Retry graph."
+            reason = (
+                f"{len(self.failed)} of {self.total} pieces could not be read: "
+                f"{PIECE_REASONS[self.failed[-1]]}. Press Retry graph."
+            )
             _set(self.session_factory, self.document_id, FAILED, reason)
         else:
             _set(self.session_factory, self.document_id, READY)

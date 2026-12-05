@@ -4,6 +4,7 @@ A fake language model and a fake embedder: no Groq, no Ollama, no tokens.
 """
 
 import io
+import json
 import re
 from contextlib import nullcontext
 from pathlib import Path
@@ -28,6 +29,7 @@ from tests.conftest import TEST_JWT_SECRET
 
 pytestmark = pytest.mark.integration
 
+REAL_BUILD_EXTRACTOR = extraction_llm.build_extractor  # kept before the fake replaces it
 SAMPLE_PDF = (Path(__file__).parent / "data" / "sample.pdf").read_bytes()
 KNOWN = {
     "Solar Lab": "Organization",
@@ -226,7 +228,7 @@ def test_a_long_rate_limit_pauses_and_the_document_stays_searchable(client, alic
     document_id = upload(client, alice, "a.txt", b"Solar Lab")
     document = status(client, alice, document_id)
     assert document["status"] == "Indexed"
-    assert document["graph_status"] == "Failed" and "free limit" in document["graph_error"]
+    assert document["graph_status"] == "Failed" and "Rate limit" in document["graph_error"]
     assert client.post("/dev/search", json={"query": "Solar Lab"}, headers=alice).json()
 
     again = client.post(f"/documents/{document_id}/graph", headers=alice).json()
@@ -296,3 +298,66 @@ def test_another_user_cannot_see_or_build_the_graph(client, alice, bob, db_sessi
     upload(client, bob, "b.txt", b"Solar Lab")
     owners = db_session.scalars(select(GraphEntity.user_id).where(GraphEntity.normalized_name == "solar lab")).all()
     assert len(set(owners)) >= 2
+
+
+# ---------- Groq: the method, the safety net, and what the page says ----------
+
+# What Groq really sent: complete JSON, rejected only because of the tool name's case.
+GOOD = {"entities": [{"chunk": 1, "name": "Solar Lab", "type": "Organization", "description": "a lab"}], "relations": []}
+REJECTED = json.dumps({"name": "extraction", "arguments": GOOD})
+
+
+def groq_400(failed_generation, code="tool_use_failed", message="attempted to call tool 'extraction'"):
+    body = {"error": {"message": message, "code": code, "failed_generation": failed_generation}}
+    response = httpx.Response(400, json=body, request=httpx.Request("POST", "https://example.test"))
+    return groq.BadRequestError(f"Error code: 400 - {body}", response=response, body=body)
+
+
+def test_groq_is_asked_with_strict_json_schema_and_no_tools(test_settings):
+    chain = REAL_BUILD_EXTRACTOR(Tier.SMALL_CLOUD, test_settings)
+    sent = chain.first.steps__["raw"].kwargs  # what is added to the request
+    assert sent["response_format"]["type"] == "json_schema"
+    assert sent["response_format"]["json_schema"]["strict"] is True
+    assert "tools" not in sent
+    schema = sent["response_format"]["json_schema"]["schema"]
+    assert set(schema["required"]) == {"entities", "relations"} and schema["additionalProperties"] is False
+
+
+@pytest.mark.parametrize(
+    "failed_generation", [REJECTED, json.dumps(GOOD)], ids=["tool-call", "plain-json"]
+)
+def test_a_good_answer_inside_the_error_is_used(client, alice, model, db_session, failed_generation):
+    model.errors = [groq_400(failed_generation)]
+    document_id = upload(client, alice, "a.txt", b"Solar Lab")
+
+    assert status(client, alice, document_id)["graph_status"] == "Ready"
+    assert graph(client, alice, document_id)[0] == {"Solar Lab"}
+    assert len(model.calls) == 1  # no second call was needed
+    [row] = logs(db_session, document_id)
+    assert row.status == "Retried" and "attempted to call tool" in row.note
+
+
+def test_an_unusable_rejected_answer_is_retried_once(client, alice, model):
+    model.errors = [groq_400('{"name": "extraction", "arguments": {"entities": [')]
+    document_id = upload(client, alice, "a.txt", b"Solar Lab")
+    assert status(client, alice, document_id)["graph_status"] == "Ready"
+    assert len(model.calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("error", "words"),
+    [
+        (groq_400("not json", message="SECRET-DETAIL"), "wrong format"),
+        (groq_400(None, code="context_length_exceeded", message="SECRET-DETAIL"), "reported an error"),
+    ],
+    ids=["format", "other"],
+)
+def test_the_page_gets_a_short_reason_and_the_log_gets_the_full_text(client, alice, model, db_session, error, words):
+    model.errors = [error, error]
+    document_id = upload(client, alice, "a.txt", b"Solar Lab")
+    document = status(client, alice, document_id)
+
+    assert document["graph_status"] == "Failed"
+    assert words in document["graph_error"] and "1 of 1" in document["graph_error"]
+    assert "SECRET-DETAIL" not in document["graph_error"] and len(document["graph_error"]) < 120
+    assert "SECRET-DETAIL" in logs(db_session, document_id)[-1].note
