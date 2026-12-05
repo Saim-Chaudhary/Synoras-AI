@@ -22,6 +22,7 @@ from langgraph.graph import END, START, StateGraph
 from sqlalchemy import select, update
 
 from app.core.config import Settings
+from app.db.locks import lock_knowledge_base
 from app.models.document import INDEXED, Document, DocumentChunk
 from app.models.graph import GraphExtractionLog
 from app.rag import extraction_llm, graph_store
@@ -218,7 +219,8 @@ class _Run:
                 embed_chunks([graph_store.entity_text(e) for e in entities], self.settings) if entities else []
             )
             with self.session_factory() as db:
-                chunk = db.get(DocumentChunk, piece.chunk_id)
+                lock_knowledge_base(db, self.user_id)
+                chunk = db.get(DocumentChunk, piece.chunk_id, populate_existing=True)
                 if chunk is None:
                     return  # the document was deleted or re-indexed while we were working
                 skipped = graph_store.save_chunk(

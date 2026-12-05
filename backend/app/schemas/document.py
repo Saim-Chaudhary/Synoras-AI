@@ -9,6 +9,7 @@ class DocumentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     document_id: int
+    collection_id: int | None  # None = Unsorted
     file_name: str
     file_type: str
     status: str  # Processing, Indexed or Failed
@@ -21,6 +22,10 @@ class DocumentOut(BaseModel):
     entity_count: int = 0
     relation_count: int = 0
     created_at: datetime
+
+
+class DocumentMove(BaseModel):
+    collection_id: int | None  # required; null means Unsorted
 
 
 class EntityOut(BaseModel):

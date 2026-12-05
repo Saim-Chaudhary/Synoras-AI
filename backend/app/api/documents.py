@@ -3,7 +3,7 @@
 Every endpoint needs a login and only sees the user's own documents (BR-1).
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -11,13 +11,13 @@ from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.models.document import Document
 from app.models.user import User
-from app.schemas.document import DocumentGraph, DocumentOut
-from app.services import document_service
+from app.schemas.document import DocumentGraph, DocumentMove, DocumentOut
+from app.services import collection_service, document_service
 from app.services.document_service import DocumentError
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
-STATUS_FOR_KIND = {"not_found": 404, "wrong_type": 415, "too_large": 413, "empty": 422, "not_ready": 409}
+STATUS_FOR_KIND = {"not_found": 404, "wrong_type": 415, "too_large": 413, "empty": 422, "not_ready": 409, "duplicate": 409, "limit": 409}
 
 
 def http_error(error: DocumentError) -> HTTPException:
@@ -32,13 +32,16 @@ def with_counts(db: Session, documents: list[Document]) -> list[DocumentOut]:
 @router.post("", response_model=DocumentOut, status_code=201)
 def upload_document(
     file: UploadFile,
+    collection_id: int | None = Form(default=None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
     """Upload a PDF, TXT or Markdown file. It is indexed in the background (status Processing)."""
     try:
-        document = document_service.create_document(db, user.user_id, file.filename or "", file.file, settings)
+        document = document_service.create_document(
+            db, user.user_id, file.filename or "", file.file, settings, collection_id
+        )
         return with_counts(db, [document])[0]
     except DocumentError as error:
         raise http_error(error) from None
@@ -83,6 +86,22 @@ def build_document_graph(document_id: int, user: User = Depends(get_current_user
         return with_counts(db, [document_service.start_graph(db, user.user_id, document_id)])[0]
     except DocumentError as error:
         raise http_error(error) from None
+
+
+@router.patch("/{document_id}", response_model=DocumentOut)
+def move_document(
+    document_id: int,
+    body: DocumentMove,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Move the document to a collection, or to Unsorted (collection_id null)."""
+    try:
+        document = collection_service.move_document(db, user.user_id, document_id, body.collection_id, settings)
+    except DocumentError as error:
+        raise http_error(error) from None
+    return with_counts(db, [document])[0]
 
 
 @router.delete("/{document_id}", status_code=204)

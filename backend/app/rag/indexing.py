@@ -8,8 +8,10 @@ Progress is saved after every batch, so the web page can show how far it is.
 import logging
 
 from sqlalchemy import delete, update
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import Settings
+from app.db.locks import lock_knowledge_base
 from app.models.document import FAILED, INDEXED, PROCESSING, Document, DocumentChunk
 from app.rag.chunking import split_pages
 from app.rag.embeddings import EmbeddingError, embed_chunks
@@ -30,8 +32,10 @@ def _set(session_factory: SessionFactory, document_id: int, **values) -> bool:
 
 def _remove_chunks(session_factory: SessionFactory, document_id: int) -> None:
     with session_factory() as db:
-        db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document_id))
         document = db.get(Document, document_id)
+        if document is not None:
+            lock_knowledge_base(db, document.user_id)
+        db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document_id))
         if document is not None:
             remove_unsupported(db, document.user_id)  # the graph made from those chunks
         db.commit()
@@ -65,7 +69,8 @@ def index_document(document_id: int, session_factory: SessionFactory, settings: 
             batch = chunks[start : start + size]
             vectors = embed_chunks([chunk.text for chunk in batch], settings)
             if not _set(session_factory, document_id, embedded_count=start + len(batch)):
-                return  # deleted while we were working
+                path.unlink(missing_ok=True)  # deleted while we were working (Windows may have kept the file)
+                return
             with session_factory() as db:
                 db.add_all(
                     DocumentChunk(
@@ -79,6 +84,10 @@ def index_document(document_id: int, session_factory: SessionFactory, settings: 
                 )
                 db.commit()
         _set(session_factory, document_id, status=INDEXED)
+    except IntegrityError:
+        # the document was deleted between two statements: there is nothing left to index
+        logger.info("Document %s was deleted while it was being indexed", document_id)
+        path.unlink(missing_ok=True)
     except (ExtractionError, EmbeddingError) as error:
         _fail(session_factory, document_id, str(error))
     except Exception:

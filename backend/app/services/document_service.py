@@ -4,6 +4,7 @@ Every function takes the user's id and only touches that user's documents. Someb
 document is reported as "not found", exactly like one that does not exist (BR-1).
 """
 
+import hashlib
 import logging
 import uuid
 from pathlib import Path, PureWindowsPath
@@ -13,6 +14,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.db.locks import lock_knowledge_base
+from app.models.collection import Collection
 from app.models.document import FAILED, INDEXED, PROCESSING, Document, DocumentChunk
 from app.models.graph import GraphEntity, GraphEntityChunk, GraphRelation, GraphRelationChunk
 from app.rag.graph_store import remove_unsupported
@@ -27,7 +30,7 @@ QUEUE_DOWN = "The indexing job could not be queued. Check that Redis is running,
 
 
 class DocumentError(Exception):
-    """kind is one of: not_found, wrong_type, too_large, empty, not_ready."""
+    """kind is one of: not_found, wrong_type, too_large, empty, not_ready, duplicate, limit."""
 
     def __init__(self, kind: str, message: str):
         super().__init__(message)
@@ -69,7 +72,56 @@ def _read_upload(stream: BinaryIO, file_type: str, settings: Settings) -> bytes:
     return data
 
 
-def create_document(db: Session, user_id: int, file_name: str, stream: BinaryIO, settings: Settings) -> Document:
+def count_documents(db: Session, user_id: int) -> int:
+    return db.scalar(select(func.count()).select_from(Document).where(Document.user_id == user_id))
+
+
+def check_room_in_collection(db: Session, user_id: int, collection_id: int, settings: Settings) -> None:
+    held = db.scalar(
+        select(func.count())
+        .select_from(Document)
+        .where(Document.user_id == user_id, Document.collection_id == collection_id)
+    )
+    limit = settings.max_documents_per_collection
+    if held >= limit:
+        raise DocumentError(
+            "limit", f"This collection is full ({limit} documents). Remove one or choose another collection."
+        )
+
+
+def _check_new_document(
+    db: Session, user_id: int, digest: str, collection_id: int | None, settings: Settings
+) -> None:
+    """Refuse a file the user already has, and anything over a limit. Call with the lock held."""
+    existing = db.scalar(
+        select(Document.file_name).where(Document.user_id == user_id, Document.file_hash == digest).limit(1)
+    )
+    if existing is not None:
+        raise DocumentError("duplicate", f'You already uploaded this file, as "{existing}".')
+    if count_documents(db, user_id) >= settings.max_documents_per_user:
+        raise DocumentError(
+            "limit",
+            f"You reached the limit of {settings.max_documents_per_user} documents. Delete some to upload more.",
+        )
+    if collection_id is not None:
+        owned = db.scalar(
+            select(Collection.collection_id).where(
+                Collection.collection_id == collection_id, Collection.user_id == user_id
+            )
+        )
+        if owned is None:
+            raise DocumentError("not_found", "Collection not found")
+        check_room_in_collection(db, user_id, collection_id, settings)
+
+
+def create_document(
+    db: Session,
+    user_id: int,
+    file_name: str,
+    stream: BinaryIO,
+    settings: Settings,
+    collection_id: int | None = None,
+) -> Document:
     """Check the file, save it under a random name, make the database row and queue indexing."""
     name = PureWindowsPath(file_name).name.replace("\x00", "").strip()  # drop any folder part
     suffix = Path(name).suffix.lower()
@@ -77,6 +129,9 @@ def create_document(db: Session, user_id: int, file_name: str, stream: BinaryIO,
     if file_type is None:
         raise DocumentError("wrong_type", ACCEPTED)
     data = _read_upload(stream, file_type, settings)
+    digest = hashlib.sha256(data).hexdigest()
+    lock_knowledge_base(db, user_id)  # so two uploads at once cannot both pass the checks
+    _check_new_document(db, user_id, digest, collection_id, settings)
 
     # The name on disk is ours, never the user's, so a file name cannot point somewhere else.
     relative = f"{user_id}/{uuid.uuid4().hex}{suffix}"
@@ -84,7 +139,14 @@ def create_document(db: Session, user_id: int, file_name: str, stream: BinaryIO,
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
 
-    document = Document(user_id=user_id, file_name=name[-200:], file_path=relative, file_type=file_type)
+    document = Document(
+        user_id=user_id,
+        file_name=name[-200:],
+        file_path=relative,
+        file_type=file_type,
+        file_hash=digest,
+        collection_id=collection_id,
+    )
     try:
         db.add(document)
         db.commit()
@@ -114,7 +176,9 @@ def queue_indexing(db: Session, document: Document) -> Document:
 
 
 def delete_document(db: Session, user_id: int, document_id: int, settings: Settings) -> None:
-    """Remove the row (the database removes its chunks with it) and the file."""
+    """Remove the row (the database removes its chunks and graph links with it), then the entities
+    and relations no other document supports, then the file."""
+    lock_knowledge_base(db, user_id)  # not while the graph job is saving links
     document = own_document(db, user_id, document_id)
     path = settings.upload_dir / document.file_path
     db.delete(document)
