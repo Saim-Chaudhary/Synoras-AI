@@ -135,6 +135,7 @@ html {
   --graph-place: #4d7c0f;
   --graph-event: #be185d;
   --graph-other: #6a8782;
+  --graph-document: #0e1b1a;
   --graph-edge: #6a8782;
   --graph-label: #0e1b1a;
   --graph-ground: #f4f9f8;
@@ -150,6 +151,7 @@ html {
   --graph-place: #a3d95a;
   --graph-event: #ff8fc7;
   --graph-other: #86a8a2;
+  --graph-document: #e4f1ef;
   --graph-edge: #4f7a74;
   --graph-label: #e4f1ef;
   --graph-ground: #091413;

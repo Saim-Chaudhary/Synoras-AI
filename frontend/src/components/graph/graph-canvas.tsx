@@ -1,11 +1,13 @@
 "use client";
 
-// Draws the graph with Cytoscape.js (the one approved graph library, decisions A20).
+// Draws the graph with Cytoscape.js and the fcose layout (decisions A20, A44).
 // The library draws on a canvas, so it cannot use CSS classes: it gets the color VALUES of the
 // --graph-* tokens in globals.css, and gets them again when the theme changes.
 // No animation: layouts are computed at once and highlights are instant color changes.
+//
+// Labels: on a large graph only the important entities are named until you zoom in or point at one.
 
-import type { Core, ElementDefinition, StylesheetJson } from "cytoscape";
+import type { Core, ElementDefinition, LayoutOptions, StylesheetJson } from "cytoscape";
 import { useEffect, useRef, useState } from "react";
 
 import { buttonClass } from "@/components/button";
@@ -13,18 +15,34 @@ import { subscribeTheme } from "@/lib/theme";
 
 import { TYPES, typeToken } from "./graph-types";
 
-export type CanvasNode = { id: number; name: string; type: string };
-export type CanvasEdge = { id: number; source: number; target: number; label: string };
+export type CanvasNode = { id: number; name: string; type: string; importance?: number };
+export type CanvasEdge = { id: number; source: number; target: number; label: string; linked?: boolean };
+export type CanvasDocument = { id: number; name: string };
+export type CanvasMention = { document: number; entity: number };
 export type Highlight = { seeds: number[]; nodes: number[]; edges: number[] } | null;
 
 type Props = {
   nodes: CanvasNode[];
   edges: CanvasEdge[];
-  highlight: Highlight;
+  documents?: CanvasDocument[];
+  mentions?: CanvasMention[];
+  highlight?: Highlight;
   selected: number | null;
   onSelect: (entityId: number | null) => void;
   className?: string;
 };
+
+// Show the whole graph, but never blow a few nodes up to fill the box.
+function fitView(instance: Core): void {
+  instance.fit(undefined, 24);
+  if (instance.zoom() > 1.2) {
+    instance.zoom(1.2);
+    instance.center();
+  }
+}
+
+const ALWAYS_LABEL = 40; // up to this many entities, every one is named
+const READABLE_ZOOM = 1.1; // from this zoom on, every one is named
 
 function styles(): StylesheetJson {
   const css = getComputedStyle(document.documentElement);
@@ -38,7 +56,7 @@ function styles(): StylesheetJson {
         height: 22,
         color: token("--graph-label"),
         "font-size": 10,
-        "min-zoomed-font-size": 7, // labels too small to read are not drawn (faster when large)
+        "min-zoomed-font-size": 6,
         "text-valign": "bottom",
         "text-margin-y": 3,
         "text-wrap": "ellipsis",
@@ -51,14 +69,15 @@ function styles(): StylesheetJson {
       style: { "background-color": token(typeToken(type)) },
     })),
     {
+      selector: 'node[type = "Document"]',
+      style: { shape: "round-rectangle" as const, "background-color": token("--graph-document"), width: 26, height: 26 },
+    },
+    {
       selector: "edge",
       style: {
         width: 1,
-        "curve-style": "bezier" as const,
-        "target-arrow-shape": "triangle" as const,
-        "arrow-scale": 0.7,
+        "curve-style": "haystack" as const, // the cheapest line to draw
         "line-color": token("--graph-edge"),
-        "target-arrow-color": token("--graph-edge"),
         color: token("--graph-label"),
         "font-size": 8,
         "min-zoomed-font-size": 7,
@@ -67,23 +86,44 @@ function styles(): StylesheetJson {
         "text-background-opacity": 1,
       },
     },
+    {
+      selector: "edge.directed",
+      style: {
+        "curve-style": "bezier" as const,
+        "target-arrow-shape": "triangle" as const,
+        "arrow-scale": 0.7,
+        "target-arrow-color": token("--graph-edge"),
+      },
+    },
+    { selector: "edge.guessed", style: { "line-style": "dashed" as const } },
+    { selector: "edge.mention", style: { "line-style": "dotted" as const } },
+    { selector: "node.quiet", style: { "text-opacity": 0 } },
+    { selector: "node.hover", style: { "text-opacity": 1, "z-index": 10 } },
+    { selector: "edge.near", style: { label: "data(label)", width: 2 } },
     { selector: ".dim", style: { opacity: 0.25 } },
-    { selector: "node.lit", style: { "border-width": 3, "border-color": token("--graph-highlight") } },
+    { selector: "node.lit", style: { "border-width": 3, "border-color": token("--graph-highlight"), "text-opacity": 1 } },
     { selector: "node.seed", style: { width: 32, height: 32, "border-width": 5, "font-weight": "bold" as const } },
     {
       selector: "edge.lit",
-      style: {
-        width: 2.5,
-        label: "data(label)",
-        "line-color": token("--graph-highlight"),
-        "target-arrow-color": token("--graph-highlight"),
-      },
+      style: { width: 2.5, label: "data(label)", "line-color": token("--graph-highlight"), "target-arrow-color": token("--graph-highlight") },
     },
-    { selector: "node:selected", style: { "border-width": 4, "border-color": token("--graph-label"), opacity: 1 } },
+    {
+      selector: "node:selected",
+      style: { "border-width": 4, "border-color": token("--graph-label"), "text-opacity": 1, opacity: 1 },
+    },
   ];
 }
 
-export default function GraphCanvas({ nodes, edges, highlight, selected, onSelect, className = "" }: Props) {
+export default function GraphCanvas({
+  nodes,
+  edges,
+  documents,
+  mentions,
+  highlight = null,
+  selected,
+  onSelect,
+  className = "",
+}: Props) {
   const box = useRef<HTMLDivElement>(null);
   const cy = useRef<Core | null>(null);
   const select = useRef(onSelect);
@@ -94,21 +134,42 @@ export default function GraphCanvas({ nodes, edges, highlight, selected, onSelec
     select.current = onSelect;
   });
 
-  // Create the drawing once. The library is only loaded in the browser, when first needed.
+  // Create the drawing once. The libraries are only loaded in the browser, when first needed.
   useEffect(() => {
     let cancelled = false;
     let observer: ResizeObserver | null = null;
     let unsubscribe = () => {};
-    void import("cytoscape").then(({ default: cytoscape }) => {
+    void Promise.all([import("cytoscape"), import("cytoscape-fcose")]).then(([library, fcose]) => {
       if (cancelled || !box.current) return;
-      const instance = cytoscape({ container: box.current, style: styles(), minZoom: 0.15, maxZoom: 3 });
-      instance.on("tap", "node", (event) => select.current(Number(event.target.id().slice(1))));
+      const cytoscape = library.default;
+      cytoscape.use(fcose.default);
+      const instance = cytoscape({ container: box.current, style: styles(), minZoom: 0.08, maxZoom: 3 });
+      instance.on("tap", "node", (event) => {
+        const id = String(event.target.id());
+        if (id.startsWith("n")) select.current(Number(id.slice(1)));
+      });
       instance.on("tap", (event) => {
         if (event.target === instance) select.current(null);
       });
+      instance.on("mouseover", "node", (event) => {
+        event.target.addClass("hover");
+        event.target.connectedEdges().addClass("near");
+      });
+      instance.on("mouseout", "node", (event) => {
+        event.target.removeClass("hover");
+        event.target.connectedEdges().removeClass("near");
+      });
+      // Names of the less important entities appear when zoomed in.
+      let close = false;
+      instance.on("zoom", () => {
+        const now = instance.zoom() >= READABLE_ZOOM;
+        if (now === close) return;
+        close = now;
+        instance.nodes("[?minor]").toggleClass("quiet", !close);
+      });
       observer = new ResizeObserver(() => {
-        instance.resize(); // the side panel slides in, so the size is not known at once
-        instance.fit(undefined, 24);
+        instance.resize();
+        fitView(instance);
       });
       observer.observe(box.current);
       unsubscribe = subscribeTheme(() => instance.style(styles()));
@@ -128,18 +189,41 @@ export default function GraphCanvas({ nodes, edges, highlight, selected, onSelec
   useEffect(() => {
     const instance = cy.current;
     if (!ready || !instance) return;
+    const important = new Set(
+      [...nodes].sort((a, b) => (b.importance ?? 0) - (a.importance ?? 0)).slice(0, 25).map((n) => n.id),
+    );
+    const minor = (id: number) => nodes.length > ALWAYS_LABEL && !important.has(id);
+    const directed = nodes.length <= 200 ? "directed" : "";
+
     const wanted = new Map<string, ElementDefinition>();
     for (const node of nodes) {
       const type = (TYPES as readonly string[]).includes(node.type) ? node.type : "Other";
-      wanted.set(`n${node.id}`, { group: "nodes", data: { id: `n${node.id}`, name: node.name, type } });
+      wanted.set(`n${node.id}`, {
+        group: "nodes",
+        data: { id: `n${node.id}`, name: node.name, type, minor: minor(node.id) },
+      });
+    }
+    for (const document of documents ?? []) {
+      wanted.set(`d${document.id}`, { group: "nodes", data: { id: `d${document.id}`, name: document.name, type: "Document" } });
     }
     for (const edge of edges) {
       if (!wanted.has(`n${edge.source}`) || !wanted.has(`n${edge.target}`)) continue;
       wanted.set(`e${edge.id}`, {
         group: "edges",
         data: { id: `e${edge.id}`, source: `n${edge.source}`, target: `n${edge.target}`, label: edge.label },
+        classes: `${directed} ${edge.linked ? "guessed" : ""}`,
       });
     }
+    for (const mention of mentions ?? []) {
+      const id = `m${mention.document}-${mention.entity}`;
+      if (!wanted.has(`d${mention.document}`) || !wanted.has(`n${mention.entity}`)) continue;
+      wanted.set(id, {
+        group: "edges",
+        data: { id, source: `d${mention.document}`, target: `n${mention.entity}`, label: "mentions" },
+        classes: "mention",
+      });
+    }
+
     let changed = false;
     instance.batch(() => {
       instance.elements().forEach((element) => {
@@ -153,18 +237,22 @@ export default function GraphCanvas({ nodes, edges, highlight, selected, onSelec
         instance.add(missing);
         changed = true;
       }
+      instance.nodes("[?minor]").toggleClass("quiet", instance.zoom() < READABLE_ZOOM);
     });
     if (changed) {
-      // A large graph gets far fewer layout steps: slightly less tidy, much faster.
-      const large = nodes.length > 150;
-      instance
-        .layout({ name: "cose", animate: false, nodeDimensionsIncludeLabels: !large, numIter: large ? 150 : 1000 })
-        .run();
-      instance.fit(undefined, 24);
+      const options = {
+        name: "fcose",
+        animate: false,
+        quality: nodes.length > 400 ? "draft" : "default",
+        randomize: true,
+        nodeSeparation: 75,
+      } as unknown as LayoutOptions;
+      instance.layout(options).run();
+      fitView(instance);
     }
-  }, [ready, nodes, edges]);
+  }, [ready, nodes, edges, documents, mentions]);
 
-  // Light up what the answer used and fade the rest.
+  // Light up what an answer used and fade the rest.
   useEffect(() => {
     const instance = cy.current;
     if (!ready || !instance) return;
@@ -178,7 +266,7 @@ export default function GraphCanvas({ nodes, edges, highlight, selected, onSelec
       }
     });
     setCounts({ nodes: instance.nodes().length, edges: instance.edges().length, lit: instance.$(".lit").length });
-  }, [ready, nodes, edges, highlight]);
+  }, [ready, nodes, edges, documents, mentions, highlight]);
 
   useEffect(() => {
     const instance = cy.current;
@@ -196,7 +284,7 @@ export default function GraphCanvas({ nodes, edges, highlight, selected, onSelec
   return (
     <div className={`flex min-h-0 flex-col ${className}`}>
       <div className="flex shrink-0 gap-1">
-        <button type="button" onClick={() => cy.current?.fit(undefined, 24)} className={buttonClass("secondary", "!px-3")}>
+        <button type="button" onClick={() => cy.current && fitView(cy.current)} className={buttonClass("secondary", "!px-3")}>
           Fit
         </button>
         <button type="button" aria-label="Zoom in" onClick={() => zoom(1.3)} className={buttonClass("secondary", "!min-w-10 !px-3")}>
@@ -209,7 +297,7 @@ export default function GraphCanvas({ nodes, edges, highlight, selected, onSelec
       <div
         ref={box}
         role="img"
-        aria-label={`Knowledge graph with ${counts.nodes} entities and ${counts.edges} relations`}
+        aria-label={`Knowledge graph with ${counts.nodes} nodes and ${counts.edges} links`}
         data-testid="graph-canvas"
         data-nodes={counts.nodes}
         data-edges={counts.edges}
