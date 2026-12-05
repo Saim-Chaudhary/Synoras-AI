@@ -3,6 +3,8 @@
 from functools import lru_cache
 from pathlib import Path
 
+from typing import Literal
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -42,6 +44,18 @@ class Settings(BaseSettings):
     embedding_model: str = "nomic-embed-text"
     embedding_dimensions: int = 768
     embedding_batch_size: int = 16
+
+    # Knowledge graph extraction. NOTE: with groq or openrouter the document TEXT is sent to them.
+    # "router" rates every chunk and picks the tier per chunk (FR-27).
+    extraction_provider: Literal["groq", "openrouter", "ollama", "router"] = "groq"
+    extraction_batch_size: int = 3  # chunks sent in one call
+    extraction_max_tokens: int = 4000  # room for the answer
+    extraction_max_retries: int = 3  # waits on a rate limit before pausing
+    extraction_retry_seconds: float = 5.0  # first wait; it doubles each time
+    extraction_pause_seconds: int = 120  # after a pause, try again this much later
+    extraction_max_pauses: int = 10
+    # Two entities of the same type this similar are merged (0 to 1). 0 = merge equal names only.
+    entity_merge_similarity: float = 0.93
 
     # Local defaults for the services Docker will run later.
     # Docker maps the container's 5432 to port 5433 on your PC (a Windows PostgreSQL uses 5432).

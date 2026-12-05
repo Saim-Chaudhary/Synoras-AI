@@ -14,6 +14,7 @@ from app.models.document import FAILED, INDEXED, PROCESSING, Document, DocumentC
 from app.rag.chunking import split_pages
 from app.rag.embeddings import EmbeddingError, embed_chunks
 from app.rag.extract import NO_TEXT, ExtractionError, extract_pages
+from app.rag.graph_store import remove_unsupported
 from app.services.chat_stream import SessionFactory
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,9 @@ def _set(session_factory: SessionFactory, document_id: int, **values) -> bool:
 def _remove_chunks(session_factory: SessionFactory, document_id: int) -> None:
     with session_factory() as db:
         db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document_id))
+        document = db.get(Document, document_id)
+        if document is not None:
+            remove_unsupported(db, document.user_id)  # the graph made from those chunks
         db.commit()
 
 

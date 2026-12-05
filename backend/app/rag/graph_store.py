@@ -1,0 +1,155 @@
+"""Saving extracted entities and relations, merging duplicates, and removing what nothing supports.
+
+Duplicates are merged in two steps, only inside one knowledge base and one type:
+  1. the same normalized name ("The Solar Lab" and "solar lab");
+  2. optionally, very similar embeddings of name + description (ENTITY_MERGE_SIMILARITY, 0 = off).
+"""
+
+import re
+import unicodedata
+
+from sqlalchemy import delete, exists, select
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.models.graph import GraphEntity, GraphEntityChunk, GraphRelation, GraphRelationChunk
+from app.rag.extraction_llm import ENTITY_TYPES, Entity, Relation
+
+_TYPES = {name.lower(): name for name in ENTITY_TYPES}
+
+
+def normalize_name(name: str) -> str:
+    """Lower case, one space between words, no leading article, no punctuation at the ends."""
+    text = " ".join(unicodedata.normalize("NFKC", name).casefold().split())
+    text = text.strip(" .,;:!?\"'`()[]{}*")
+    return re.sub(r"^(the|a|an) ", "", text)[:200]
+
+
+def clean_type(value: str) -> str:
+    return _TYPES.get(value.strip().lower(), "Other")
+
+
+def entity_text(entity: Entity) -> str:
+    """What is embedded for an entity."""
+    return f"{entity.name}. {entity.description}".strip()
+
+
+def _find_similar(db: Session, user_id: int, entity_type: str, vector: list[float], settings: Settings):
+    if settings.entity_merge_similarity <= 0:
+        return None
+    distance = GraphEntity.embedding.cosine_distance(vector)
+    row = db.execute(
+        select(GraphEntity, distance)
+        .where(
+            GraphEntity.user_id == user_id,
+            GraphEntity.project_id.is_(None),
+            GraphEntity.entity_type == entity_type,
+            GraphEntity.embedding.is_not(None),
+        )
+        .order_by(distance)
+        .limit(1)
+    ).first()
+    if row is None or 1 - float(row[1]) < settings.entity_merge_similarity:
+        return None
+    return row[0]
+
+
+def _by_name(db: Session, user_id: int, normalized: str, entity_type: str | None = None) -> GraphEntity | None:
+    statement = select(GraphEntity).where(
+        GraphEntity.user_id == user_id,
+        GraphEntity.project_id.is_(None),
+        GraphEntity.normalized_name == normalized,
+    )
+    if entity_type is not None:
+        statement = statement.where(GraphEntity.entity_type == entity_type)
+    return db.scalar(statement.order_by(GraphEntity.entity_id).limit(1))
+
+
+def _link(db: Session, model, document_id: int, chunk_id: int, **key) -> None:
+    if db.get(model, {**key, "chunk_id": chunk_id}) is None:
+        db.add(model(chunk_id=chunk_id, document_id=document_id, **key))
+        db.flush()
+
+
+def save_chunk(
+    db: Session,
+    user_id: int,
+    document_id: int,
+    chunk_id: int,
+    entities: list[Entity],
+    vectors: list[list[float]],
+    relations: list[Relation],
+    settings: Settings,
+) -> int:
+    """Store what one chunk contains (no commit). Returns how many relations had to be left out
+    because one of their ends is not a known entity."""
+    here: dict[str, GraphEntity] = {}  # the names this chunk used -> the stored entity
+    for entity, vector in zip(entities, vectors):
+        normalized = normalize_name(entity.name)
+        if not normalized:
+            continue
+        kind = clean_type(entity.type)
+        stored = _by_name(db, user_id, normalized, kind) or _find_similar(db, user_id, kind, vector, settings)
+        if stored is None:
+            stored = GraphEntity(
+                user_id=user_id,
+                name=entity.name.strip()[:200],
+                normalized_name=normalized,
+                entity_type=kind,
+                description=entity.description.strip(),
+                embedding=vector,
+            )
+            db.add(stored)
+            db.flush()
+        elif not stored.description:
+            stored.description = entity.description.strip()
+        here[normalized] = stored
+        _link(db, GraphEntityChunk, document_id, chunk_id, entity_id=stored.entity_id)
+
+    skipped = 0
+    for relation in relations:
+        ends = []
+        for name in (relation.source, relation.target):
+            normalized = normalize_name(name)
+            ends.append(here.get(normalized) or _by_name(db, user_id, normalized))
+        label = " ".join(relation.label.split())[:100].lower()
+        source, target = ends
+        if source is None or target is None or source is target or not label:
+            skipped += 1
+            continue
+        stored = db.scalar(
+            select(GraphRelation).where(
+                GraphRelation.source_entity_id == source.entity_id,
+                GraphRelation.target_entity_id == target.entity_id,
+                GraphRelation.relation_type == label,
+            )
+        )
+        if stored is None:
+            stored = GraphRelation(
+                user_id=user_id,
+                source_entity_id=source.entity_id,
+                target_entity_id=target.entity_id,
+                relation_type=label,
+            )
+            db.add(stored)
+            db.flush()
+        _link(db, GraphRelationChunk, document_id, chunk_id, relation_id=stored.relation_id)
+        for end in (source, target):  # a chunk that states a relation also mentions its ends
+            _link(db, GraphEntityChunk, document_id, chunk_id, entity_id=end.entity_id)
+    return skipped
+
+
+def remove_unsupported(db: Session, user_id: int) -> None:
+    """After chunks were deleted: drop the relations, then the entities, that no chunk supports (FR-16)."""
+    db.execute(
+        delete(GraphRelation).where(
+            GraphRelation.user_id == user_id,
+            ~exists().where(GraphRelationChunk.relation_id == GraphRelation.relation_id),
+        )
+    )
+    db.execute(
+        delete(GraphEntity).where(
+            GraphEntity.user_id == user_id,
+            ~exists().where(GraphEntityChunk.entity_id == GraphEntity.entity_id),
+        )
+    )

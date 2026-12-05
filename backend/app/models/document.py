@@ -5,7 +5,7 @@ Where this differs from the SDD data dictionary (decisions A35):
   documents.chunk_count / embedded_count   how far indexing is, for the progress bar
   documents.embedding_model   which model made the vectors: vectors of two models cannot be compared
   document_chunks.position    the order of the pieces inside the document
-graph_status and extracted_at come with the knowledge graph step.
+  documents.graph_error       why the knowledge graph stopped
 """
 
 from datetime import datetime
@@ -28,6 +28,7 @@ class Document(Base):
     __table_args__ = (
         CheckConstraint("status IN ('Processing', 'Indexed', 'Failed')", name="status_valid"),
         CheckConstraint("file_type IN ('PDF', 'TXT', 'MD')", name="file_type_valid"),
+        CheckConstraint("graph_status IN ('Pending', 'Extracting', 'Ready', 'Failed')", name="graph_status_valid"),
         Index("ix_documents_user_id_project_id", "user_id", "project_id"),
     )
 
@@ -44,6 +45,9 @@ class Document(Base):
     chunk_count: Mapped[int] = mapped_column(Integer, server_default="0")
     embedded_count: Mapped[int] = mapped_column(Integer, server_default="0")
     embedding_model: Mapped[str | None] = mapped_column(String(100))
+    # The knowledge graph is built after indexing and never changes `status`. Empty = not started.
+    graph_status: Mapped[str | None] = mapped_column(String(20))  # Pending, Extracting, Ready, Failed
+    graph_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -66,3 +70,5 @@ class DocumentChunk(Base):
     page_no: Mapped[int | None] = mapped_column(Integer)  # only PDFs have pages
     text: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float]] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS))
+    # When the entities of this chunk were saved. Empty = still to do (this makes extraction resumable).
+    extracted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
