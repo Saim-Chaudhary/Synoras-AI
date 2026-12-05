@@ -140,6 +140,7 @@ def _save_reply(
                     sources=_source_list(used, result.text),
                     entity_ids=used["entity_ids"],
                     relation_ids=used["relation_ids"],
+                    seed_ids=used["seed_ids"],
                 )
             )
         chat = db.get(Chat, turn.chat_id)
@@ -235,6 +236,7 @@ def _retrieve(turn: Turn, settings: Settings, session_factory: SessionFactory, s
         "sources": found["sources"],
         "entity_ids": [e["entity_id"] for e in found["entities"]],
         "relation_ids": [r["relation_id"] for r in found["relations"]],
+        "seed_ids": [e["entity_id"] for e in found["seeds"]],
     }
     system, *history = turn.prompt
     knowledge = retrieval.knowledge_prompt(found["sources"], found["relations"])

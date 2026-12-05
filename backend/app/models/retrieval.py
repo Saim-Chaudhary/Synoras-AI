@@ -4,7 +4,7 @@ Kept as one row per reply (decisions A38). It stores ids, file names and page nu
 the document text, so deleting a document leaves no copy of its words behind.
 """
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ForeignKey, String, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,3 +21,5 @@ class MessageRetrieval(Base):
     sources: Mapped[list] = mapped_column(JSONB)  # [{number, document_id, chunk_id, file_name, page_no, cited}]
     entity_ids: Mapped[list] = mapped_column(JSONB)
     relation_ids: Mapped[list] = mapped_column(JSONB)
+    # the entities closest to the question (the others were reached through relations)
+    seed_ids: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))

@@ -74,6 +74,11 @@ class Settings(BaseSettings):
     # An entity with more relations than this is a "hub": only a few of them are followed in chat.
     retrieval_hub_degree: int = 8
     retrieval_hub_neighbours: int = 4
+    # Graph screens: how many entities are sent if not said, the most that is ever sent, and the
+    # size of the small graph of one chat answer.
+    graph_view_default_nodes: int = 120
+    graph_view_max_nodes: int = 500
+    graph_focus_max_nodes: int = 40
 
     # Local defaults for the services Docker will run later.
     # Docker maps the container's 5432 to port 5433 on your PC (a Windows PostgreSQL uses 5432).
