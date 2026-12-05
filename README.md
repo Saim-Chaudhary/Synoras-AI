@@ -30,7 +30,7 @@ Most AI chat tools forget you the moment the conversation ends. **Synoras AI** i
 
 ## Status
 
-Active development. Each feature is built together with its web screen. **Working today:** register and login, streamed chat (Stop, Regenerate, edit, search, rename, delete, model fallback), project workspaces (task board, notes, project chats), and a personal Knowledge Base (upload, indexing, similarity search). **Not built yet:** memory, GraphRAG answers from documents, the agent team, PDF reports, admin. The project Documents tab is a placeholder. The build order and details are in [`docs/progress.md`](docs/progress.md).
+Active development. Each feature is built together with its web screen. **Working today:** register and login, streamed chat (Stop, Regenerate, edit, search, rename, delete, model fallback), project workspaces (task board, notes, project chats), and a personal Knowledge Base with GraphRAG: upload, knowledge graph, chat answers with cited sources, and a live graph panel. **Not built yet:** memory, project documents, the agent team, PDF reports, admin. The project Documents tab is a placeholder. The build order and details are in [`docs/progress.md`](docs/progress.md).
 
 The web interface has a deep teal and coral look, light and dark themes, a phone layout, and calm motion that stops when your system asks for reduced motion.
 

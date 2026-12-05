@@ -375,6 +375,21 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **Model:** the normal router rates the question (not the question plus sources).
 - **Differs from the SDD:** with nothing to search, the model is still called and told no sources were found (the SDD returns a fixed text without a call).
 
+### A39. A provider that is not configured may fall back downward
+- **Status:** Approved (by you, 2026-12-05). Changes the "upward only" rule of A24 for this one case.
+- **Decision:** fallback stays upward. When a tier is **not configured** (no key or model name) and nothing is above, the nearest tier not yet tried answers (High without an OpenRouter key goes to Groq, then Local). The routing line says "fell back from High (Strong cloud unavailable)".
+- **Not changed:** a rate limit or outage never moves a question to a weaker model, and nothing is switched after the first word is shown.
+
+### A40. Live graph panel, phase 5.4
+- **Status:** Built (Stage 5, 2026-12-05).
+- **Library:** Cytoscape.js (approved in A20), loaded only when a graph is shown. No animation: layout is computed at once, highlights are instant.
+- **Endpoints:** `GET /graph?limit=` (most connected entities first; 150 in the chat panel, 400 on the Knowledge Base page, 500 at most) and `GET /graph/entities/{id}`. Retrieval events now carry the entity type, so the panel can add a node it does not have.
+- **Highlight:** entities and relations of the latest answer get the coral edge, the rest fade; the closest entities are bigger.
+- **Colors:** `--graph-*` tokens in `globals.css`, read at run time (a canvas cannot use CSS classes) and re-read when the theme changes.
+- **Keyboard and screen readers:** the canvas cannot be tabbed through, so an Entity list box picks a node and a sentence says how many were used.
+- **Speed:** above 150 nodes the layout uses 150 steps instead of 1000. A 400-node graph appeared after about 8 s (17 s before this) on the dev server.
+- **Not kept:** the highlight is not restored after a reload or when reopening an old chat.
+
 ---
 
 ## Part B: Problems found in the documents

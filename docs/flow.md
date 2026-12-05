@@ -321,3 +321,10 @@ Not built yet.
 2. The backend rates the question as usual, then `app/rag/retrieval.py` finds entities, follows relations and collects sections. The browser shows each step.
 3. The sections are numbered and added to the instructions of the model. The answer streams in with [1], [2] citations.
 4. Under the reply: the cited file and page, the other sections searched, and in the routing line the search mode.
+
+## The live graph panel
+
+- The panel button (top right) opens **Knowledge graph**: your graph, drawn from `GET /graph`.
+- While a knowledge base answer is written, the events `entities_found` and `graph_expanded` light up the entities and relations used.
+- Click an entity (or pick it in the list) to see its type, description and documents. Fit, + and - move the view.
+- The Knowledge Base page shows the same graph, larger.

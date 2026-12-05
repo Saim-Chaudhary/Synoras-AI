@@ -69,10 +69,9 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [x] **Phase 5.3 Graph retrieval** (FR-17, BR-27; decisions A38; PER-12 not measured)
     - [x] LangGraph retrieval with similarity fallback; cited sources; stream events; toggle per chat
     - [ ] Test on a larger document: the 6-piece test document is sent whole, so it cannot show what the graph adds
-  - [ ] **Phase 5.4 Live graph panel** (FR-28, USE-8, PER-13)
-    - [ ] Endpoint that returns the graph for the panel (at most 150 entities by default)
-    - [ ] Chat side panel with the tabs Memories and Knowledge graph; graph drawn with Cytoscape.js (approved); highlight driven by the events (instant color change, no animation)
-    - [ ] Project knowledge base area: graph status on each document and a Show knowledge graph button
+  - [x] **Phase 5.4 Live graph panel** (FR-28; decisions A40; USE-8 not user-tested, PER-13 only partly measured)
+    - [x] Graph endpoint, side panel and Knowledge Base graph with Cytoscape.js, highlight from the stream events
+    - [ ] Keep the highlight for old chats
 - [x] **6. Projects and tasks** (FR-11 to FR-13): built and tested (227 backend tests; also tried in a real browser, decisions A27). Project memory waits for the Memory step.
   - [x] Create, open, rename, delete projects (duplicate or empty name rejected; delete asks first and also deletes the project's chats, tasks and notes, BR-13); sidebar Projects section and a Projects page
   - [x] Task board (To Do, In Progress, Done): add, edit, move with buttons, due date with an Overdue marker, delete; progress counts and percent
@@ -103,7 +102,7 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [x] **Stage 2:** upload, chunks, embeddings (phase 5.1; decisions A35). 261 backend tests; tried with real Ollama, Celery worker and browser
 - [x] **Stage 3:** entity and relation extraction (phase 5.2; decisions A36). 273 backend tests; real Groq run on the 2-piece sample
 - [x] **Stage 4:** graph retrieval in chat (phase 5.3; decisions A38). 290 backend tests; real questions on the HCI assignment
-- [ ] **Stage 5:** live graph panel (phase 5.4)
+- [x] **Stage 5:** live graph panel (phase 5.4; decisions A40). 300 backend tests; checked in a browser, light, dark and phone width
 - [ ] **Follow-up after Stage 5:** project knowledge bases, upload inside a project (FR-14)
 - [ ] Later: wire the mascot's "saved" and "conflict" states (Memory steps)
 - [x] The chat's Stop button no longer waits for the title: it is written in the background (A33)
@@ -123,5 +122,7 @@ Rules now in force (see `decisions.md` A6 to A9):
 ## Known limitations (knowledge base)
 - **Duplicate entities are not always merged.** "Machine" and "Metro ticket vending machine" score 0.917, under the threshold of 0.93. Lowering it is not safe: "Evaluation with Users" and "Evaluation without Users" (0.89) must stay apart. **Idea for later:** let a model judge pairs that are close but below the threshold ("same thing or not?").
 - **Some relations are wrong or reversed.** Retrieval treats them as hints; the source text is what the answer must follow.
-- **A document question rated High fails without an OpenRouter key** ("What is evaluation without users?" is rated High because of mixed signals). Add the key, or later let High fall back to the smaller cloud model.
+- **The topic of a document can change the routing.** The classifier rates definition questions that contain topic words like "evaluation" as High ("What is evaluation without users?" counts as mixed signals). Without an OpenRouter key such a question now falls back to Groq (A39), but the rating itself is unchanged.
 - **Low questions are answered by the small local model**, which is slow on the test PC (23 to 47 s) and may follow the citation instruction poorly.
+- **A large graph is slow to appear** (about 8 s for 400 entities on the dev server) and the page is busy while it is laid out.
+- **The graph highlight is lost after a reload.** The sources under the reply are kept.

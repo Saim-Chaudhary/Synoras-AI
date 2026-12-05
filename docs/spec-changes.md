@@ -156,3 +156,5 @@ These came up while changing the specs for GraphRAG (decisions A19). The specs a
 **Built in Stage 3 (decisions A36), differing from the SDD:** extraction uses structured output instead of the LangChain graph transformer (FR-27, SDD 6.8); cloud extraction uses one provider by default instead of per-piece routing (`router` is optional); extra columns `normalized_name`, `document_id` (link and log tables), `graph_error`, `log.note`.
 
 **Built in Stage 4 (decisions A38), differing from the SDD:** at most 6 chunks per answer; the 3 closest chunks are always included; one table `message_retrievals` for a reply's sources and graph part; `start` is used instead of `model_selected`; the model is called even when there is nothing to search.
+
+**Built in Stage 5 (decisions A39, A40), differing from the SDD:** a not-configured provider may fall back to a weaker model (FR-21, SDD 6.2); the Knowledge Base page shows up to 400 entities (the panel 150); the highlight is live only, not stored with the message in the panel; the panel's tabs are Knowledge graph and Memories.
