@@ -444,6 +444,17 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **"Use in chat"** now selects exactly that document.
 - **Not done:** a duplicate attached from chat is refused with a message and is not added to the scope.
 
+### A46. Sidebar restructure and pinned chats
+- **Status:** Approved (by you, 2026-12-05). Redesign stage 6. Replaces the sidebar layout of A21/A27.
+- **Order:** New chat; main sections (Chats, Knowledge Base, Memory, Projects; Reports and Admin are added to the same list in `nav.tsx`); Recent chats with search, "Pinned" first, then dates (this part scrolls); your projects, foldable and remembered; account menu.
+- **Why:** with 18 chats the old Knowledge Base, Projects and Memory entries were off screen.
+- **Chat actions:** a "..." button on hover or focus (always on touch screens): Pin or Unpin, Rename, Delete. Near the bottom the menu opens upwards.
+- **Pinning:** `chats.pinned` (migration 0011), set with `PATCH /chats/{id}`; pinned chats come first; pinning or renaming does not change the chat's date.
+- **Collapsed:** icons with tooltips that also show on keyboard focus; search expands the sidebar; the account menu works from the letter.
+- **Log out** moved into the account menu, so it cannot be pressed by accident.
+- **Memory** has its own page, marked "coming soon".
+- **Low windows:** projects give up room first, then the whole sidebar scrolls.
+
 ---
 
 ## Part B: Problems found in the documents

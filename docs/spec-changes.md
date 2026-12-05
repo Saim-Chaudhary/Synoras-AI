@@ -168,3 +168,5 @@ These came up while changing the specs for GraphRAG (decisions A19). The specs a
 **Knowledge Base redesign, stage 4 (decisions A44):** a new Knowledge Base screen with collections and three tabs, and the `cytoscape-fcose` layout plugin (an exception to A17).
 
 **Knowledge Base redesign, stage 5 (decisions A45), differing from the SDD:** a scope menu instead of a single knowledge base choice; file attach from chat; the side panel shows the graph of one answer rather than the whole knowledge base graph.
+
+**Knowledge Base redesign, stage 6 (decisions A46):** new sidebar layout; `chats.pinned`; a Memory placeholder page.

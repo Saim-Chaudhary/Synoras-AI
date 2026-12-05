@@ -361,3 +361,7 @@ Not built yet.
 1. Choose the scope next to the message box, or attach a file (it is uploaded, indexed and added to the scope).
 2. The message is sent with the scope; retrieval only looks inside it.
 3. Press a [n] to read the passage. The side panel shows the graph the answer used.
+
+## The sidebar
+
+`components/app-shell/`: `sidebar.tsx` (layout), `nav.tsx` (main sections), `chat-history.tsx` (pinned and dated chats), `projects-section.tsx`, `user-menu.tsx` (settings and Log out).

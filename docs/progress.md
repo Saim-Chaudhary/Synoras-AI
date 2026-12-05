@@ -125,7 +125,7 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [x] **3. Graph API for large graphs** (A43): filters, caps, neighbourhoods, detail, search, health, focus; migration 0010; 361 tests. The screens still use only the old parts (stage 4)
 - [x] **4. Knowledge Base page** (A44): collections, documents, graph and search tabs; 362 tests; checked in a browser, light, dark and phone, with 3 documents and a made-up 800-entity graph
 - [x] **5. Chat** (A45): attach, scope menu, clickable citations, answer graph; 378 tests; checked in a browser
-- [ ] 6. Sidebar
+- [x] **6. Sidebar** (A46): main sections, pinned chats, collapsed tooltips, phone drawer, Memory placeholder; migration 0011; 381 tests
 - [ ] 7. Final pass
 
 ## Known limitations (knowledge base)
