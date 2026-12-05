@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { buttonClass } from "@/components/button";
 import ConfirmBox from "@/components/confirm-box";
+import GraphSection from "@/components/knowledge/graph-section";
 import type { KnowledgeDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 
@@ -19,9 +20,10 @@ type Props = {
   document: KnowledgeDocument;
   onReindex: (documentId: number) => Promise<string | null>; // returns an error message, or null
   onDelete: (documentId: number) => Promise<string | null>;
+  onBuildGraph: (documentId: number) => Promise<string | null>;
 };
 
-export default function DocumentRow({ document, onReindex, onDelete }: Props) {
+export default function DocumentRow({ document, onReindex, onDelete, onBuildGraph }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export default function DocumentRow({ document, onReindex, onDelete }: Props) {
       {status === "Failed" && document.failure_reason && (
         <p className="mt-2 text-sm text-danger">{document.failure_reason}</p>
       )}
+      {status === "Indexed" && <GraphSection document={document} busy={busy} onBuild={() => void run(onBuildGraph)} />}
       {error && !confirming && (
         <p role="alert" className="mt-2 text-sm text-danger">
           {error}

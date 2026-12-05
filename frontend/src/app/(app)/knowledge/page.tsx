@@ -9,6 +9,7 @@ import Mascot, { type MascotState } from "@/components/mascot/mascot";
 import { useShowMascot } from "@/components/mascot/use-show-mascot";
 import { ApiError } from "@/lib/api";
 import {
+  buildDocumentGraph,
   deleteDocument,
   listDocuments,
   reindexDocument,
@@ -21,6 +22,15 @@ import { useLoad } from "@/lib/use-load";
 
 const POLL_MS = 1500; // how often to ask for progress while something is being indexed
 const FLASH_MS = 5000; // how long the mascot stays happy or sorry
+
+// What a document is busy with: "reading" (indexing or graph), "done" (graph ready), "failed" or "rest".
+function stage(document: KnowledgeDocument): "reading" | "done" | "failed" | "rest" {
+  const { status, graph_status } = document;
+  if (status === "Processing" || graph_status === "Extracting") return "reading";
+  if (graph_status === "Pending" && !document.graph_error) return "reading";
+  if (status === "Failed" || graph_status === "Failed") return "failed";
+  return graph_status === "Ready" ? "done" : "rest";
+}
 
 function errorText(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
@@ -45,9 +55,10 @@ export default function KnowledgePage() {
   const noticeChanges = useCallback((list: KnowledgeDocument[]) => {
     for (const document of list) {
       const before = statuses.current.get(document.document_id);
-      if (before === "Processing" && document.status === "Indexed") setFlash("saved");
-      if (before === "Processing" && document.status === "Failed") setFlash("error");
-      statuses.current.set(document.document_id, document.status);
+      const now = stage(document);
+      if (before === "reading" && now === "done") setFlash("saved");
+      if (before === "reading" && now === "failed") setFlash("error");
+      statuses.current.set(document.document_id, now);
     }
   }, []);
 
@@ -63,12 +74,15 @@ export default function KnowledgePage() {
   }, [noticeChanges]);
   useLoad(load);
 
-  const processing = documents?.some((d) => d.status === "Processing") ?? false;
+  const reading = documents?.some((d) => stage(d) === "reading") ?? false;
+  // a graph that waits for a free limit (Pending) is still worth asking about, only less often
+  const waiting = documents?.some((d) => d.graph_status === "Pending") ?? false;
+  const processing = reading || waiting;
   useEffect(() => {
     if (!processing) return;
-    const timer = setInterval(() => void load(), POLL_MS);
+    const timer = setInterval(() => void load(), reading ? POLL_MS : POLL_MS * 10);
     return () => clearInterval(timer);
-  }, [processing, load]);
+  }, [processing, reading, load]);
 
   useEffect(() => {
     if (!flash) return;
@@ -76,9 +90,9 @@ export default function KnowledgePage() {
     return () => clearTimeout(timer);
   }, [flash]);
 
-  // A new or re-queued document: remember it as "Processing" so its end is noticed.
+  // A new or re-queued document: remember it as busy so its end is noticed.
   function put(document: KnowledgeDocument) {
-    statuses.current.set(document.document_id, "Processing");
+    statuses.current.set(document.document_id, "reading");
     noticeChanges([document]); // it may already be finished (or have failed to queue)
     setDocuments((list) => {
       const others = (list ?? []).filter((d) => d.document_id !== document.document_id);
@@ -116,6 +130,15 @@ export default function KnowledgePage() {
     }
   }
 
+  async function buildGraph(documentId: number): Promise<string | null> {
+    try {
+      put(await buildDocumentGraph(documentId));
+      return null;
+    } catch (error) {
+      return errorText(error);
+    }
+  }
+
   async function remove(documentId: number): Promise<string | null> {
     try {
       await deleteDocument(documentId);
@@ -142,7 +165,7 @@ export default function KnowledgePage() {
     }
   }
 
-  const mascot: MascotState = flash ?? (uploading || processing ? "thinking" : "idle");
+  const mascot: MascotState = flash ?? (uploading || reading ? "thinking" : "idle");
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
@@ -169,6 +192,9 @@ export default function KnowledgePage() {
             {uploading ? "Uploading..." : "Upload files"}
           </button>
           <p className="mt-2 text-sm text-ink-faint">PDF, TXT or Markdown, up to 20 MB each.</p>
+          <p className="mt-1 text-sm text-ink-faint">
+            Building the knowledge graph sends the text to the extraction model (by default a cloud service).
+          </p>
         </div>
         {showMascot && <Mascot state={mascot} size={96} interactive />}
       </div>
@@ -200,7 +226,7 @@ export default function KnowledgePage() {
         )}
         <ul className="space-y-3">
           {documents?.map((document) => (
-            <DocumentRow key={document.document_id} document={document} onReindex={reindex} onDelete={remove} />
+            <DocumentRow key={document.document_id} document={document} onReindex={reindex} onDelete={remove} onBuildGraph={buildGraph} />
           ))}
         </ul>
       </section>
