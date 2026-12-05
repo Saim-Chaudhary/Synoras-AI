@@ -1,8 +1,7 @@
 """Saving extracted entities and relations, merging duplicates, and removing what nothing supports.
 
-Duplicates are merged in two steps, only inside one knowledge base and one type:
-  1. the same normalized name ("The Solar Lab" and "solar lab");
-  2. optionally, very similar embeddings of name + description (ENTITY_MERGE_SIMILARITY, 0 = off).
+Saving merges only equal names of the same type ("The Solar Lab" and "solar lab"). Similar
+names are merged afterwards, with care, by graph_quality.py. Generic names are not stored.
 """
 
 import re
@@ -11,9 +10,9 @@ import unicodedata
 from sqlalchemy import delete, exists, select
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
 from app.models.graph import GraphEntity, GraphEntityChunk, GraphRelation, GraphRelationChunk
 from app.rag.extraction_llm import ENTITY_TYPES, Entity, Relation
+from app.rag.graph_rules import is_generic
 
 _TYPES = {name.lower(): name for name in ENTITY_TYPES}
 
@@ -34,26 +33,6 @@ def entity_text(entity: Entity) -> str:
     return f"{entity.name}. {entity.description}".strip()
 
 
-def _find_similar(db: Session, user_id: int, entity_type: str, vector: list[float], settings: Settings):
-    if settings.entity_merge_similarity <= 0:
-        return None
-    distance = GraphEntity.embedding.cosine_distance(vector)
-    row = db.execute(
-        select(GraphEntity, distance)
-        .where(
-            GraphEntity.user_id == user_id,
-            GraphEntity.project_id.is_(None),
-            GraphEntity.entity_type == entity_type,
-            GraphEntity.embedding.is_not(None),
-        )
-        .order_by(distance)
-        .limit(1)
-    ).first()
-    if row is None or 1 - float(row[1]) < settings.entity_merge_similarity:
-        return None
-    return row[0]
-
-
 def _by_name(db: Session, user_id: int, normalized: str, entity_type: str | None = None) -> GraphEntity | None:
     statement = select(GraphEntity).where(
         GraphEntity.user_id == user_id,
@@ -65,9 +44,9 @@ def _by_name(db: Session, user_id: int, normalized: str, entity_type: str | None
     return db.scalar(statement.order_by(GraphEntity.entity_id).limit(1))
 
 
-def _link(db: Session, model, document_id: int, chunk_id: int, **key) -> None:
+def _link(db: Session, model, document_id: int, chunk_id: int, values: dict | None = None, **key) -> None:
     if db.get(model, {**key, "chunk_id": chunk_id}) is None:
-        db.add(model(chunk_id=chunk_id, document_id=document_id, **key))
+        db.add(model(chunk_id=chunk_id, document_id=document_id, **key, **(values or {})))
         db.flush()
 
 
@@ -79,17 +58,16 @@ def save_chunk(
     entities: list[Entity],
     vectors: list[list[float]],
     relations: list[Relation],
-    settings: Settings,
 ) -> int:
     """Store what one chunk contains (no commit). Returns how many relations had to be left out
     because one of their ends is not a known entity."""
     here: dict[str, GraphEntity] = {}  # the names this chunk used -> the stored entity
     for entity, vector in zip(entities, vectors):
         normalized = normalize_name(entity.name)
-        if not normalized:
-            continue
         kind = clean_type(entity.type)
-        stored = _by_name(db, user_id, normalized, kind) or _find_similar(db, user_id, kind, vector, settings)
+        if not normalized or is_generic(entity.name, kind):
+            continue
+        stored = _by_name(db, user_id, normalized, kind)
         if stored is None:
             stored = GraphEntity(
                 user_id=user_id,
@@ -104,7 +82,10 @@ def save_chunk(
         elif not stored.description:
             stored.description = entity.description.strip()
         here[normalized] = stored
-        _link(db, GraphEntityChunk, document_id, chunk_id, entity_id=stored.entity_id)
+        _link(
+            db, GraphEntityChunk, document_id, chunk_id, {"description": entity.description.strip()},
+            entity_id=stored.entity_id,
+        )
 
     skipped = 0
     for relation in relations:
@@ -153,3 +134,24 @@ def remove_unsupported(db: Session, user_id: int) -> None:
             ~exists().where(GraphEntityChunk.entity_id == GraphEntity.entity_id),
         )
     )
+
+
+def affected_entities(db: Session, document_id: int) -> list[int]:
+    return list(
+        db.scalars(select(GraphEntityChunk.entity_id).where(GraphEntityChunk.document_id == document_id).distinct())
+    )
+
+
+def refresh_descriptions(db: Session, entity_ids: list[int]) -> None:
+    """After links were removed: take each entity's description from a mention that still exists,
+    so words from a deleted document do not stay behind (no commit)."""
+    for entity in db.scalars(select(GraphEntity).where(GraphEntity.entity_id.in_(entity_ids))):
+        remaining = db.scalars(
+            select(GraphEntityChunk.description)
+            .where(GraphEntityChunk.entity_id == entity.entity_id)
+            .order_by(GraphEntityChunk.chunk_id)
+        ).all()
+        # entities saved before mentions kept descriptions have only empty ones: leave them
+        replacement = next((d for d in remaining if d), None)
+        if replacement and entity.description not in remaining:
+            entity.description = replacement

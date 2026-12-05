@@ -5,7 +5,7 @@ import logging
 from app.core.config import get_settings
 from app.db.session import get_session_factory
 from app.models.document import INDEXED, Document
-from app.rag.graph_build import FAILED, PAUSED, PENDING, build_graph
+from app.rag.graph_build import FAILED, PAUSED, PENDING, READY, REBUILD_KEPT, build_graph
 from app.rag.indexing import index_document
 from app.workers.celery_app import celery_app
 
@@ -26,15 +26,18 @@ def index_document_task(document_id: int) -> None:
 
 
 @celery_app.task(name="documents.graph")
-def build_graph_task(document_id: int, pauses: int = 0) -> None:
+def build_graph_task(document_id: int, pauses: int = 0, rebuild: bool = False) -> None:
     session_factory, settings = get_session_factory(), get_settings()
-    if build_graph(document_id, session_factory, settings) != PAUSED:
+    if build_graph(document_id, session_factory, settings, rebuild=rebuild) != PAUSED:
         return
     if pauses >= settings.extraction_max_pauses:
-        _set_graph(session_factory, document_id, FAILED, "Rate limit still reached. Press Retry graph later.")
+        if rebuild:  # the old graph is untouched and still in use
+            _set_graph(session_factory, document_id, READY, REBUILD_KEPT + "Rate limit still reached. Try again later.")
+        else:
+            _set_graph(session_factory, document_id, FAILED, "Rate limit still reached. Press Retry graph later.")
         return
     build_graph_task.apply_async(
-        args=[document_id, pauses + 1], countdown=settings.extraction_pause_seconds, retry=False
+        args=[document_id, pauses + 1, rebuild], countdown=settings.extraction_pause_seconds, retry=False
     )
 
 
@@ -46,10 +49,11 @@ def _set_graph(session_factory, document_id: int, status: str, error: str | None
             db.commit()
 
 
-def queue_graph(document_id: int, session_factory) -> None:
+def queue_graph(document_id: int, session_factory, rebuild: bool = False) -> None:
     _set_graph(session_factory, document_id, PENDING, None)
     try:
-        build_graph_task.apply_async(args=[document_id], retry=False)
+        build_graph_task.apply_async(args=[document_id, 0, rebuild], retry=False)
     except Exception:
         logger.exception("Could not queue the graph of document %s", document_id)
-        _set_graph(session_factory, document_id, FAILED, GRAPH_QUEUE_DOWN)
+        # a rebuild that never started leaves the old graph as it was
+        _set_graph(session_factory, document_id, READY if rebuild else FAILED, GRAPH_QUEUE_DOWN)

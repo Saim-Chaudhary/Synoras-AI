@@ -18,7 +18,8 @@ from app.db.locks import lock_knowledge_base
 from app.models.collection import Collection
 from app.models.document import FAILED, INDEXED, PROCESSING, Document, DocumentChunk
 from app.models.graph import GraphEntity, GraphEntityChunk, GraphRelation, GraphRelationChunk
-from app.rag.graph_store import remove_unsupported
+from app.rag.graph_quality import update_importance
+from app.rag.graph_store import affected_entities, refresh_descriptions, remove_unsupported
 from app.workers import tasks
 from app.workers.tasks import index_document_task
 
@@ -181,9 +182,12 @@ def delete_document(db: Session, user_id: int, document_id: int, settings: Setti
     lock_knowledge_base(db, user_id)  # not while the graph job is saving links
     document = own_document(db, user_id, document_id)
     path = settings.upload_dir / document.file_path
+    touched = affected_entities(db, document_id)
     db.delete(document)
     db.flush()
     remove_unsupported(db, user_id)  # graph entries no other document supports (FR-16)
+    refresh_descriptions(db, touched)  # no words of the deleted document stay behind
+    update_importance(db, user_id)
     db.commit()
     try:
         path.unlink(missing_ok=True)
@@ -252,3 +256,16 @@ def document_graph(db: Session, user_id: int, document_id: int) -> tuple[list[Gr
         .order_by(GraphRelation.relation_id)
     ).all()
     return list(entities), list(relations)
+
+
+def rebuild_graph(db: Session, user_id: int, document_id: int) -> Document:
+    """Extract the document again. The old graph stays in use until the new one is complete."""
+    document = own_document(db, user_id, document_id)
+    if document.status != INDEXED:
+        raise DocumentError("not_ready", "The document is not indexed yet.")
+    if document.graph_status in ("Pending", "Extracting"):
+        raise DocumentError("not_ready", "The graph of this document is already being built.")
+    # a graph that never finished has nothing to protect: continue it normally
+    tasks.queue_graph(document_id, tasks.get_session_factory(), rebuild=document.graph_status == "Ready")
+    db.refresh(document)
+    return document

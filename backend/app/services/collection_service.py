@@ -122,3 +122,19 @@ def delete_collection(db: Session, user_id: int, collection_id: int, delete_docu
             document_service.delete_document(db, user_id, document_id, settings)
     db.delete(collection)  # the database empties collection_id of any document left (SET NULL)
     db.commit()
+
+
+def rebuild_collection(db: Session, user_id: int, collection_id: int) -> int:
+    """Queue a graph rebuild for every document of the collection that can have one."""
+    own_collection(db, user_id, collection_id)
+    ids = db.scalars(
+        select(Document.document_id).where(
+            Document.collection_id == collection_id,
+            Document.status == INDEXED,
+            Document.graph_status.is_distinct_from("Pending"),
+            Document.graph_status.is_distinct_from("Extracting"),
+        )
+    ).all()
+    for document_id in ids:
+        document_service.rebuild_graph(db, user_id, document_id)
+    return len(ids)

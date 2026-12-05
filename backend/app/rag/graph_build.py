@@ -2,6 +2,10 @@
 
     plan  ->  extract one batch  ->  (more batches?) -> extract ... -> finish
 
+A first build saves each piece as it comes. A REBUILD (decisions A42) keeps the old graph in use:
+results wait in document_chunks.pending_extraction and are swapped in at once when every piece has
+one. After saving, graph_quality.py merges duplicates, adds cross-piece links and scores entities.
+
   * Only chunks without `extracted_at` are read, and each chunk is saved in its own transaction,
     so a run can stop at any moment and a later run continues where it stopped.
   * A rate limit: wait and try again with longer waits; if it still refuses, PAUSE (the job is
@@ -19,13 +23,13 @@ from datetime import datetime, timezone
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from app.core.config import Settings
 from app.db.locks import lock_knowledge_base
 from app.models.document import INDEXED, Document, DocumentChunk
-from app.models.graph import GraphExtractionLog
-from app.rag import extraction_llm, graph_store
+from app.models.graph import GraphEntityChunk, GraphExtractionLog, GraphRelationChunk
+from app.rag import extraction_llm, graph_quality, graph_store
 from app.rag.embeddings import EmbeddingError, embed_chunks
 from app.rag.extraction_llm import BadAnswer, Entity, Extraction, Relation
 from app.routing.classifier import rate
@@ -44,6 +48,7 @@ MAX_BATCH_ATTEMPTS = 2  # tries for a bad answer before the batch is split or gi
 LONGEST_WAIT_SECONDS = 60  # a provider asking for more than this means: pause the whole job
 # Short sentences for the page. The full technical text goes to the extraction log and the worker log.
 PAUSE_REASON = "Rate limit reached. It will continue by itself."
+REBUILD_KEPT = "The rebuild did not finish, so the old graph is still in use. "
 PIECE_REASONS = {
     extraction_llm.FORMAT: "the model's answer had the wrong format",
     extraction_llm.OTHER: "the model service reported an error",
@@ -112,7 +117,10 @@ def _retry_after(error: ModelCallError) -> float | None:
 
 
 class _Run:
-    def __init__(self, document_id, session_factory, settings, sleep):
+    def __init__(self, document_id, session_factory, settings, sleep, rebuild):
+        self.rebuild = rebuild
+        self.known: list[str] = []  # names the model is asked to reuse
+        self.collection_id: int | None = None
         self.document_id = document_id
         self.session_factory = session_factory
         self.settings = settings
@@ -124,10 +132,14 @@ class _Run:
     # ---- the nodes of the graph ----
 
     def plan(self, state: State) -> dict:
+        todo = DocumentChunk.pending_extraction if self.rebuild else DocumentChunk.extracted_at
         with self.session_factory() as db:
+            self.known = graph_quality.known_names(
+                db, self.user_id, self.collection_id, self.settings.known_names_limit
+            )
             chunks = db.scalars(
                 select(DocumentChunk)
-                .where(DocumentChunk.document_id == self.document_id, DocumentChunk.extracted_at.is_(None))
+                .where(DocumentChunk.document_id == self.document_id, todo.is_(None))
                 .order_by(DocumentChunk.position)
             ).all()
             pieces = [Piece(c.chunk_id, c.text, *plan_tier(c.text, self.settings)) for c in chunks]
@@ -164,17 +176,75 @@ class _Run:
         outcome = state["outcome"]
         if outcome == PAUSED:
             _set(self.session_factory, self.document_id, PENDING, state["problem"])
-        elif outcome == STOPPED:
-            _set(self.session_factory, self.document_id, FAILED, state["problem"])
-        elif self.failed:
-            reason = (
+            return {}
+        problem = state["problem"] if outcome == STOPPED else None
+        if problem is None and self.failed:
+            problem = (
                 f"{len(self.failed)} of {self.total} pieces could not be read: "
                 f"{PIECE_REASONS[self.failed[-1]]}. Press Retry graph."
             )
-            _set(self.session_factory, self.document_id, FAILED, reason)
-        else:
-            _set(self.session_factory, self.document_id, READY)
+        if problem is not None:
+            if self.rebuild:  # nothing was changed: the old graph is still there
+                _set(self.session_factory, self.document_id, READY, REBUILD_KEPT + problem)
+            else:
+                _set(self.session_factory, self.document_id, FAILED, problem)
+            return {}
+
+        try:
+            if self.rebuild:
+                self.swap()
+            tier = PROVIDER_TIERS.get(self.settings.extraction_provider, Tier.SMALL_CLOUD)
+            graph_quality.Quality(
+                self.user_id, self.document_id, self.session_factory, self.settings, tier
+            ).run()
+        except EmbeddingError as error:
+            status = READY if self.rebuild else FAILED
+            _set(self.session_factory, self.document_id, status, (REBUILD_KEPT if self.rebuild else "") + str(error))
+            return {"outcome": STOPPED}
+        _set(self.session_factory, self.document_id, READY)
+        with self.session_factory() as db:
+            db.execute(
+                update(Document)
+                .where(Document.document_id == self.document_id)
+                .values(graph_built_at=datetime.now(timezone.utc))
+            )
+            db.commit()
         return {}
+
+    def swap(self) -> None:
+        """Replace the document's graph with the waiting results, in ONE transaction."""
+        with self.session_factory() as db:
+            rows = db.execute(
+                select(DocumentChunk.chunk_id, DocumentChunk.pending_extraction)
+                .where(DocumentChunk.document_id == self.document_id, DocumentChunk.pending_extraction.is_not(None))
+                .order_by(DocumentChunk.position)
+            ).all()
+        ready = []
+        for chunk_id, stored in rows:  # embeddings first: no lock is held while Ollama works
+            extraction = Extraction.model_validate(stored)
+            texts = [graph_store.entity_text(e) for e in extraction.entities]
+            ready.append((chunk_id, extraction, embed_chunks(texts, self.settings) if texts else []))
+
+        with self.session_factory() as db:
+            lock_knowledge_base(db, self.user_id)
+            if db.get(Document, self.document_id, populate_existing=True) is None:
+                return
+            before = graph_store.affected_entities(db, self.document_id)
+            db.execute(delete(GraphRelationChunk).where(GraphRelationChunk.document_id == self.document_id))
+            db.execute(delete(GraphEntityChunk).where(GraphEntityChunk.document_id == self.document_id))
+            for chunk_id, extraction, vectors in ready:
+                graph_store.save_chunk(
+                    db, self.user_id, self.document_id, chunk_id,
+                    extraction.entities, vectors, extraction.relations,
+                )
+            graph_store.remove_unsupported(db, self.user_id)  # only what the new graph does not keep
+            graph_store.refresh_descriptions(db, before)
+            db.execute(
+                update(DocumentChunk)
+                .where(DocumentChunk.document_id == self.document_id)
+                .values(pending_extraction=None, extracted_at=datetime.now(timezone.utc))
+            )
+            db.commit()
 
     # ---- helpers ----
 
@@ -188,7 +258,7 @@ class _Run:
         waits = bad = 0
         while True:
             try:
-                return extraction_llm.ask(texts, tier, self.settings), waits + bad > 0
+                return extraction_llm.ask(texts, tier, self.settings, self.known), waits + bad > 0
             except ModelCallError as error:
                 following = next_tier(tier, error.kind, tried) if routed else None
                 if following is not None:
@@ -215,6 +285,9 @@ class _Run:
             mine = lambda item: len(batch) == 1 or item.chunk == number  # noqa: E731
             entities: list[Entity] = [e for e in extraction.entities if mine(e) and e.name.strip()]
             relations: list[Relation] = [r for r in extraction.relations if mine(r)]
+            if self.rebuild:
+                self.hold(piece.chunk_id, Extraction(entities=entities, relations=relations))
+                continue
             vectors = (
                 embed_chunks([graph_store.entity_text(e) for e in entities], self.settings) if entities else []
             )
@@ -224,12 +297,22 @@ class _Run:
                 if chunk is None:
                     return  # the document was deleted or re-indexed while we were working
                 skipped = graph_store.save_chunk(
-                    db, self.user_id, self.document_id, piece.chunk_id, entities, vectors, relations, self.settings
+                    db, self.user_id, self.document_id, piece.chunk_id, entities, vectors, relations
                 )
                 if skipped:
                     logger.info("Chunk %s: %s relation(s) without two known ends", piece.chunk_id, skipped)
                 chunk.extracted_at = datetime.now(timezone.utc)
                 db.commit()
+
+    def hold(self, chunk_id: int, extraction: Extraction) -> None:
+        """A rebuild only notes the result down; the graph is not touched yet."""
+        with self.session_factory() as db:
+            db.execute(
+                update(DocumentChunk)
+                .where(DocumentChunk.chunk_id == chunk_id)
+                .values(pending_extraction=extraction.model_dump())
+            )
+            db.commit()
 
     def log(self, batch, model, seconds, cost, status, note=None) -> None:
         """One row per chunk. A batch call's time and cost are shared equally."""
@@ -265,14 +348,17 @@ def build_graph(
     session_factory: SessionFactory,
     settings: Settings,
     sleep: Callable[[float], None] = time.sleep,
+    rebuild: bool = False,
 ) -> str:
-    """Extract everything not yet extracted. Returns "done", "paused" or "stopped"."""
-    run = _Run(document_id, session_factory, settings, sleep)
+    """Extract everything not yet extracted (or, for a rebuild, everything again, keeping the old
+    graph until the end). Returns "done", "paused" or "stopped"."""
+    run = _Run(document_id, session_factory, settings, sleep, rebuild)
     with session_factory() as db:
         document = db.get(Document, document_id)
         if document is None or document.status != INDEXED:
             return STOPPED
         run.user_id = document.user_id
+        run.collection_id = document.collection_id
 
     graph = StateGraph(State)
     graph.add_node("plan", run.plan)
@@ -290,6 +376,7 @@ def build_graph(
         )
     except Exception:
         logger.exception("Could not build the graph of document %s", document_id)
-        _set(session_factory, document_id, FAILED, "Something went wrong while building the graph. Press Retry graph.")
+        reason = "Something went wrong while building the graph. Press Retry graph."
+        _set(session_factory, document_id, READY if rebuild else FAILED, (REBUILD_KEPT if rebuild else "") + reason)
         return STOPPED
     return result["outcome"]

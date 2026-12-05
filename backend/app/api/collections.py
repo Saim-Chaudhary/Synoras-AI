@@ -49,6 +49,15 @@ def update_collection(
         raise http_error(error) from None
 
 
+@router.post("/{collection_id}/rebuild-graph")
+def rebuild_collection_graph(collection_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Rebuild the graph of every indexed document in the collection."""
+    try:
+        return {"queued": collection_service.rebuild_collection(db, user.user_id, collection_id)}
+    except DocumentError as error:
+        raise http_error(error) from None
+
+
 @router.delete("/{collection_id}", status_code=204)
 def delete_collection(
     collection_id: int,

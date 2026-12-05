@@ -104,6 +104,15 @@ def move_document(
     return with_counts(db, [document])[0]
 
 
+@router.post("/{document_id}/rebuild-graph", response_model=DocumentOut)
+def rebuild_document_graph(document_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Read the document again for its graph. The old graph is kept until the new one is ready."""
+    try:
+        return with_counts(db, [document_service.rebuild_graph(db, user.user_id, document_id)])[0]
+    except DocumentError as error:
+        raise http_error(error) from None
+
+
 @router.delete("/{document_id}", status_code=204)
 def delete_document(
     document_id: int,
