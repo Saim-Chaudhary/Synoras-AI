@@ -9,18 +9,24 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
+from app.models.document import Document
 from app.models.user import User
-from app.schemas.document import DocumentOut
+from app.schemas.document import DocumentGraph, DocumentOut
 from app.services import document_service
 from app.services.document_service import DocumentError
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
-STATUS_FOR_KIND = {"not_found": 404, "wrong_type": 415, "too_large": 413, "empty": 422}
+STATUS_FOR_KIND = {"not_found": 404, "wrong_type": 415, "too_large": 413, "empty": 422, "not_ready": 409}
 
 
 def http_error(error: DocumentError) -> HTTPException:
     return HTTPException(status_code=STATUS_FOR_KIND[error.kind], detail=error.message)
+
+
+def with_counts(db: Session, documents: list[Document]) -> list[DocumentOut]:
+    counts = document_service.graph_counts(db, [d.document_id for d in documents])
+    return [DocumentOut.model_validate(d).model_copy(update=counts[d.document_id]) for d in documents]
 
 
 @router.post("", response_model=DocumentOut, status_code=201)
@@ -32,20 +38,21 @@ def upload_document(
 ):
     """Upload a PDF, TXT or Markdown file. It is indexed in the background (status Processing)."""
     try:
-        return document_service.create_document(db, user.user_id, file.filename or "", file.file, settings)
+        document = document_service.create_document(db, user.user_id, file.filename or "", file.file, settings)
+        return with_counts(db, [document])[0]
     except DocumentError as error:
         raise http_error(error) from None
 
 
 @router.get("", response_model=list[DocumentOut])
 def list_documents(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return document_service.list_documents(db, user.user_id)
+    return with_counts(db, document_service.list_documents(db, user.user_id))
 
 
 @router.get("/{document_id}", response_model=DocumentOut)
 def document_status(document_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     try:
-        return document_service.own_document(db, user.user_id, document_id)
+        return with_counts(db, [document_service.own_document(db, user.user_id, document_id)])[0]
     except DocumentError as error:
         raise http_error(error) from None
 
@@ -56,7 +63,26 @@ def reindex_document(document_id: int, user: User = Depends(get_current_user), d
         document = document_service.own_document(db, user.user_id, document_id)
     except DocumentError as error:
         raise http_error(error) from None
-    return document_service.queue_indexing(db, document)
+    return with_counts(db, [document_service.queue_indexing(db, document)])[0]
+
+
+@router.get("/{document_id}/graph", response_model=DocumentGraph)
+def document_graph(document_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The entities and relations found in one document."""
+    try:
+        entities, relations = document_service.document_graph(db, user.user_id, document_id)
+    except DocumentError as error:
+        raise http_error(error) from None
+    return {"entities": entities, "relations": relations}
+
+
+@router.post("/{document_id}/graph", response_model=DocumentOut)
+def build_document_graph(document_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Build the knowledge graph, or continue where it stopped."""
+    try:
+        return with_counts(db, [document_service.start_graph(db, user.user_id, document_id)])[0]
+    except DocumentError as error:
+        raise http_error(error) from None
 
 
 @router.delete("/{document_id}", status_code=204)

@@ -15,7 +15,35 @@ class DocumentOut(BaseModel):
     failure_reason: str | None
     chunk_count: int
     embedded_count: int
+    graph_status: str | None  # Pending, Extracting, Ready, Failed, or empty (not started)
+    graph_error: str | None
+    extracted_count: int = 0  # chunks the graph has read
+    entity_count: int = 0
+    relation_count: int = 0
     created_at: datetime
+
+
+class EntityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    entity_id: int
+    name: str
+    entity_type: str
+    description: str
+
+
+class RelationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    relation_id: int
+    source_entity_id: int
+    target_entity_id: int
+    relation_type: str
+
+
+class DocumentGraph(BaseModel):
+    entities: list[EntityOut]
+    relations: list[RelationOut]
 
 
 class SearchRequest(BaseModel):

@@ -9,11 +9,14 @@ import uuid
 from pathlib import Path, PureWindowsPath
 from typing import BinaryIO
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.models.document import FAILED, PROCESSING, Document
+from app.models.document import FAILED, INDEXED, PROCESSING, Document, DocumentChunk
+from app.models.graph import GraphEntity, GraphEntityChunk, GraphRelation, GraphRelationChunk
+from app.rag.graph_store import remove_unsupported
+from app.workers import tasks
 from app.workers.tasks import index_document_task
 
 logger = logging.getLogger(__name__)
@@ -24,7 +27,7 @@ QUEUE_DOWN = "The indexing job could not be queued. Check that Redis is running,
 
 
 class DocumentError(Exception):
-    """kind is one of: not_found, wrong_type, too_large, empty."""
+    """kind is one of: not_found, wrong_type, too_large, empty, not_ready."""
 
     def __init__(self, kind: str, message: str):
         super().__init__(message)
@@ -96,6 +99,8 @@ def queue_indexing(db: Session, document: Document) -> Document:
     document.failure_reason = None
     document.chunk_count = 0
     document.embedded_count = 0
+    document.graph_status = None
+    document.graph_error = None
     db.commit()
     try:
         index_document_task.apply_async(args=[document.document_id], retry=False)
@@ -113,8 +118,73 @@ def delete_document(db: Session, user_id: int, document_id: int, settings: Setti
     document = own_document(db, user_id, document_id)
     path = settings.upload_dir / document.file_path
     db.delete(document)
+    db.flush()
+    remove_unsupported(db, user_id)  # graph entries no other document supports (FR-16)
     db.commit()
     try:
         path.unlink(missing_ok=True)
     except OSError:  # Windows: the worker may still be reading it
         logger.warning("Could not delete the file %s", path)
+
+
+# ---------- the knowledge graph of a document ----------
+
+
+def start_graph(db: Session, user_id: int, document_id: int) -> Document:
+    """Build the graph, or continue it: chunks that are already done are not read again."""
+    document = own_document(db, user_id, document_id)
+    if document.status != INDEXED:
+        raise DocumentError("not_ready", "The document is not indexed yet.")
+    tasks.queue_graph(document_id, tasks.get_session_factory())
+    db.refresh(document)
+    return document
+
+
+def graph_counts(db: Session, document_ids: list[int]) -> dict[int, dict[str, int]]:
+    """Per document: entities, relations, and chunks already read."""
+    counts = {i: {"entity_count": 0, "relation_count": 0, "extracted_count": 0} for i in document_ids}
+    for key, column, table in (
+        ("entity_count", GraphEntityChunk.entity_id, GraphEntityChunk),
+        ("relation_count", GraphRelationChunk.relation_id, GraphRelationChunk),
+    ):
+        rows = db.execute(
+            select(table.document_id, func.count(column.distinct()))
+            .where(table.document_id.in_(document_ids))
+            .group_by(table.document_id)
+        )
+        for document_id, number in rows:
+            counts[document_id][key] = number
+    rows = db.execute(
+        select(DocumentChunk.document_id, func.count())
+        .where(DocumentChunk.document_id.in_(document_ids), DocumentChunk.extracted_at.is_not(None))
+        .group_by(DocumentChunk.document_id)
+    )
+    for document_id, number in rows:
+        counts[document_id]["extracted_count"] = number
+    return counts
+
+
+def document_graph(db: Session, user_id: int, document_id: int) -> tuple[list[GraphEntity], list[GraphRelation]]:
+    """The entities and relations found in one document."""
+    own_document(db, user_id, document_id)
+    entities = db.scalars(
+        select(GraphEntity)
+        .where(
+            GraphEntity.user_id == user_id,
+            GraphEntity.entity_id.in_(
+                select(GraphEntityChunk.entity_id).where(GraphEntityChunk.document_id == document_id)
+            ),
+        )
+        .order_by(GraphEntity.entity_type, GraphEntity.name)
+    ).all()
+    relations = db.scalars(
+        select(GraphRelation)
+        .where(
+            GraphRelation.user_id == user_id,
+            GraphRelation.relation_id.in_(
+                select(GraphRelationChunk.relation_id).where(GraphRelationChunk.document_id == document_id)
+            ),
+        )
+        .order_by(GraphRelation.relation_id)
+    ).all()
+    return list(entities), list(relations)

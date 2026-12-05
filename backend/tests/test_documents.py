@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from app.core.config import Settings
 from app.models.document import DocumentChunk
-from app.rag import embeddings
+from app.rag import embeddings, extraction_llm
 from app.rag.chunking import split_pages
 from app.workers import tasks
 from app.workers.celery_app import celery_app
@@ -51,6 +51,11 @@ class FakeEmbedder:
         return vectors
 
 
+class NoGraph:
+    def invoke(self, messages):
+        return {"parsed": extraction_llm.Extraction(entities=[], relations=[]), "raw": None, "parsing_error": None}
+
+
 @pytest.fixture
 def test_settings(tmp_path):
     return Settings(
@@ -71,6 +76,8 @@ def embedder(monkeypatch, db_session, test_settings):
     monkeypatch.setitem(celery_app.conf, "task_always_eager", True)
     monkeypatch.setattr(tasks, "get_session_factory", lambda: (lambda: nullcontext(db_session)))
     monkeypatch.setattr(tasks, "get_settings", lambda: test_settings)
+    # indexing queues the graph job next; it has its own tests (test_graph.py)
+    monkeypatch.setattr(extraction_llm, "build_extractor", lambda tier, settings: NoGraph())
     return fake
 
 
