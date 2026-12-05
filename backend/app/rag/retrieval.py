@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
-from sqlalchemy import or_, select, text
+from sqlalchemy import func, or_, select, text
 
 from app.core.config import Settings
 from app.models.document import INDEXED, Document, DocumentChunk
@@ -106,6 +106,54 @@ class _Retrieval:
                 )
         return {"seeds": seeds[: self.settings.retrieval_seed_entities * 2]}
 
+    def _closest_chunks(self, db, vector: list[float]) -> dict[int, int]:
+        """The chunks closest to the question: chunk id -> its place (0 = closest)."""
+        distance = DocumentChunk.embedding.cosine_distance(vector)
+        ids = db.scalars(
+            select(DocumentChunk.chunk_id)
+            .join(Document, Document.document_id == DocumentChunk.document_id)
+            .where(*self._mine())
+            .order_by(distance)
+            .limit(self.settings.retrieval_max_chunks)
+        )
+        return {chunk_id: place for place, chunk_id in enumerate(ids)}
+
+    def _guard_hubs(self, db, rows, frontier: set[int], near: dict[int, int]) -> list:
+        """A very connected entity would pull in half the graph. From such a "hub" only a few
+        relations are followed: those supported by chunks close to the question first."""
+        if not rows:
+            return list(rows)
+        degree: dict[int, int] = {}
+        for column in (GraphRelation.source_entity_id, GraphRelation.target_entity_id):
+            counted = db.execute(
+                select(column, func.count()).where(column.in_(frontier)).group_by(column)
+            )
+            for entity_id, number in counted:
+                degree[entity_id] = degree.get(entity_id, 0) + number
+        hubs = {i for i, number in degree.items() if number > self.settings.retrieval_hub_degree}
+        if not hubs:
+            return list(rows)
+        place: dict[int, int] = {}  # relation -> place of its closest supporting chunk
+        for relation_id, chunk_id in db.execute(
+            select(GraphRelationChunk.relation_id, GraphRelationChunk.chunk_id).where(
+                GraphRelationChunk.chunk_id.in_(near),
+                GraphRelationChunk.relation_id.in_([r.relation_id for r in rows]),
+            )
+        ):
+            place[relation_id] = min(place.get(relation_id, near[chunk_id]), near[chunk_id])
+        used = dict.fromkeys(hubs, 0)
+        kept = []
+        for relation in sorted(rows, key=lambda r: (place.get(r.relation_id, len(near)), r.linked, r.relation_id)):
+            ends = {relation.source_entity_id, relation.target_entity_id} & frontier
+            if ends - hubs:  # reached from an ordinary entity too: always followed
+                kept.append(relation)
+                continue
+            hub = next(iter(ends))
+            if used[hub] < self.settings.retrieval_hub_neighbours:
+                used[hub] += 1
+                kept.append(relation)
+        return kept
+
     # ---- step 3 ----
     def expand(self, state: State) -> State:
         reached = {seed["entity_id"]: 0 for seed in state["seeds"]}
@@ -113,6 +161,7 @@ class _Retrieval:
         frontier = set(reached)
         limit = self.settings.retrieval_max_entities
         with self.session_factory() as db:
+            near = self._closest_chunks(db, state["vector"]) if frontier else {}
             for hop in range(1, self.settings.retrieval_hops + 1):
                 if not frontier:
                     break
@@ -127,6 +176,7 @@ class _Retrieval:
                     )
                     .order_by(GraphRelation.relation_id)
                 ).all()
+                rows = self._guard_hubs(db, rows, frontier, near)
                 found: set[int] = set()
                 for relation in rows:
                     ends = (relation.source_entity_id, relation.target_entity_id)
@@ -143,6 +193,7 @@ class _Retrieval:
                             "source": ends[0],
                             "target": ends[1],
                             "label": relation.relation_type,
+                            "linked": relation.linked,
                             "hop": hop,
                         },
                     )
@@ -260,7 +311,10 @@ def knowledge_prompt(sources: list[Source], relations: list[dict]) -> str:
     result = RULES + "\n\nSOURCES\n" + "\n\n".join(blocks)
     near = sorted(relations, key=lambda r: r["hop"])[:SNIPPET_RELATIONS]
     if near:
-        lines = "\n".join(f"- {r['source_name']} {r['label']} {r['target_name']}" for r in near)
+        lines = "\n".join(
+            f"- {r['source_name']} {r['label']} {r['target_name']}" + (" (guessed)" if r.get("linked") else "")
+            for r in near
+        )
         result += "\n\nRELATIONSHIPS (automatic, check them against the sources)\n" + lines
     return result
 
