@@ -19,7 +19,7 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [x] Alembic set up (`backend/alembic/`); migration 0001 enables pgvector, migration 0002 creates `users` (decisions A15)
   - [x] First table: `users` (all 9 columns of SDD 5.2), checked in PostgreSQL with `\d users`; downgrade and upgrade both work
   - [x] Frontend skeleton (Next.js, App Router, Tailwind): starter page replaced; `lib/` helpers and `components/` added (decisions A18)
-  - [ ] Redis connection from the app and Celery worker: Redis container runs, but no code uses it yet (comes with the first background job)
+  - [x] Redis and the Celery worker (used by indexing and graph jobs)
 - [~] **2. Login** (FR-1, FR-2): built and tested (99 tests pass; also tried on a live server). Two small items wait for your decision.
   - [x] Register (`POST /auth/register`): rejects a used email and a password under 8 characters; password stored as an argon2 hash
   - [x] Log in (`POST /auth/login`, JWT access token) and `GET /auth/me`
@@ -42,7 +42,7 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [x] **Palette "Deep teal and coral"** (decisions A28, Batch 1): tokens changed in `globals.css`, coral as the live point, teal as the primary, new logo files and favicon in use, contrast script passes on both themes (one light-theme focus-ring adjustment, see A28). Checked in the browser (light and dark, desktop and phone)
   - [x] **Form look refined** (decisions A28, addendum): crisp raised fields and cards, quiet cards, no pill switch on the auth pages, field icons, one solid button and a quiet switch link; same recipe on the project forms, board, notes, composer and search
   - [x] **Batch 2** (decisions A29): login and register redesigned (dark brand panel, Aceternity `background-beams`, Motion Primitives entrance; login picture = memory, register picture = routing; errors only after leaving a field or pressing the button, and cleared on edit), calm motion in the app (sidebar, drawer, side panel, new message, live dot, greeting), original SVG pictures for the empty chat, projects, tasks, memories, graph, 404 and error pages, the exception to rule A17 recorded. Lint, TypeScript and build pass; checked in a browser (reduced motion checked in code and CSS only)
-  - [ ] Use the side panel for sources (and later the live knowledge graph and memory conflicts)
+  - [~] Side panel: the graph of an answer is there; sources are under the reply; memory conflicts come with the Memory steps
 - [ ] **4. Memory** (FR-5 to FR-8)
   - [ ] Summarize finished chats and extract memories (background job)
   - [ ] Retrieve the top 5 relevant memories for a reply (and record them in `message_memories`)
@@ -110,7 +110,7 @@ Rules now in force (see `decisions.md` A6 to A9):
 ## Blocked / waiting
 - Docker: **no longer blocked** (installed and working; database and Redis containers are running).
 - Ollama: installed, with `qwen3.5:0.8b` (testing) and `nomic-embed-text`. Not blocked any more.
-- The OpenRouter key is empty in `backend/.env`: High-rated messages fail until you add it.
+- The OpenRouter key is empty in `backend/.env`: High-rated messages are answered by the smaller cloud model (A39) until you add it.
 - Your real-key test of Groq and OpenRouter on `/docs` (`POST /dev/route`).
 - Your decision on the `AGENTS.md` "feedback" block that `next dev` added (keep it, or remove `agentFeedback: true` from `frontend/next.config.ts`): see decisions A18.
 - Final design polish of all screens: at the end of the project (decisions A17).
@@ -126,7 +126,16 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [x] **4. Knowledge Base page** (A44): collections, documents, graph and search tabs; 362 tests; checked in a browser, light, dark and phone, with 3 documents and a made-up 800-entity graph
 - [x] **5. Chat** (A45): attach, scope menu, clickable citations, answer graph; 378 tests; checked in a browser
 - [x] **6. Sidebar** (A46): main sections, pinned chats, collapsed tooltips, phone drawer, Memory placeholder; migration 0011; 381 tests
-- [ ] 7. Final pass
+- [x] **7. Final pass:** 381 tests, lint, type check, build, migrations from an empty database and back; docs brought up to date
+
+## Left undone after the redesign
+- [ ] Upload inside a project (FR-14); project documents tab is still a placeholder
+- [ ] Memory (the page is a placeholder), Reports and Admin pages
+- [ ] Try on real models: `ollama`, `openrouter` and `router` extraction; rebuild and the hub guard
+- [ ] Tune the merge thresholds and the entity types with more real documents
+- [ ] Measure indexing time of a large file (PER-7), and a file near 20 MB
+- [ ] Check with a screen reader and on a real phone
+- [ ] Protect or remove the `/dev` endpoints (`/dev/search` already needs a login)
 
 ## Known limitations (knowledge base)
 - **Duplicates can remain.** Merging is cautious on purpose (A42): "Machine" and "Metro ticket vending machine", or "with Users" and "without Users", stay separate by rule. Existing documents keep their old graph until they are rebuilt.

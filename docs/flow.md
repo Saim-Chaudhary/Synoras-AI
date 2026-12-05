@@ -308,30 +308,16 @@ Not built yet.
 
 1. When a document becomes Indexed, a second job is queued (`documents.graph_status` = Pending). Documents indexed before this step have a **Build graph** button.
 2. The worker (`app/rag/graph_build.py`) reads the pieces that are not done, 3 at a time, and asks the model for entities and relations (`app/rag/extraction_llm.py`).
-3. Each piece is saved in one go (`app/rag/graph_store.py`): duplicates are merged, links to the piece are stored, `extracted_at` is set. One log row records model, time and estimated cost.
+3. Each piece is saved in one go (`app/rag/graph_store.py`): equal names are one entity, generic names are dropped, links to the piece are stored, `extracted_at` is set. One log row records model, time and estimated cost.
 4. Rate limit: wait, then pause and continue later by itself. A piece the model cannot read is logged and skipped.
 5. End: Ready, or Failed with a reason and **Retry graph**. The document stays searchable in every case.
-6. The Knowledge Base page shows the progress, the number of entities and relations, and a list (`GET /documents/{id}/graph`).
+6. The Knowledge Base page shows the progress and a badge with the numbers; the badge opens that document's graph.
 
 **After pulling new code, restart the worker:** unlike the backend server, it does not reload by itself.
 
-## Asking the knowledge base in chat
-
-1. The user ticks **Use knowledge base** under the message box (remembered for that chat) and sends a question.
-2. The backend rates the question as usual, then `app/rag/retrieval.py` finds entities, follows relations and collects sections. The browser shows each step.
-3. The sections are numbered and added to the instructions of the model. The answer streams in with [1], [2] citations.
-4. Under the reply: the cited file and page, the other sections searched, and in the routing line the search mode.
-
-## The live graph panel
-
-- The panel button (top right) opens **Knowledge graph**: your graph, drawn from `GET /graph`.
-- While a knowledge base answer is written, the events `entities_found` and `graph_expanded` light up the entities and relations used.
-- Click an entity (or pick it in the list) to see its type, description and documents. Fit, + and - move the view.
-- The Knowledge Base page shows the same graph, larger.
-
 ## Collections, limits and duplicate files
 
-- A document is in one collection or in "Unsorted". The API is `/collections`; the screens come in redesign stage 4.
+- A document is in one collection or in "Unsorted". The API is `/collections`; the screen is the Knowledge Base page.
 - On upload the server locks your knowledge base, then checks: same file already there (SHA-256)? your total limit? room in the collection? Only then is the file saved.
 - Deleting a document removes its pieces and graph links, then any entity or relation no other document supports, then the file. It also works while the document is still being indexed.
 
@@ -358,9 +344,11 @@ Not built yet.
 
 ## Asking with documents in chat
 
-1. Choose the scope next to the message box, or attach a file (it is uploaded, indexed and added to the scope).
-2. The message is sent with the scope; retrieval only looks inside it.
-3. Press a [n] to read the passage. The side panel shows the graph the answer used.
+1. **Choose** the scope next to the message box (No documents, All, a collection, Selected), or **attach** a file: it is uploaded, indexed and added to the scope.
+2. The message is sent with the scope. The backend rates the question as usual, then `app/rag/retrieval.py` embeds it, finds entities, follows relations and collects passages, only inside the scope. The browser shows each step.
+3. The passages are numbered and added to the model's instructions. The answer streams with [1], [2]; numbers without a source are removed at the end.
+4. Under the reply: the cited file and page (press to read the passage), the other passages searched, and the search mode in the routing line.
+5. The side panel shows only the part of the graph that answer used, with **Open in Knowledge Base**.
 
 ## The sidebar
 
