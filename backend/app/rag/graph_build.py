@@ -184,6 +184,9 @@ class _Run:
                 f"{PIECE_REASONS[self.failed[-1]]}. Press Retry graph."
             )
         if problem is not None:
+            with self.session_factory() as db:  # what was read still needs its scores
+                graph_quality.update_importance(db, self.user_id)
+                db.commit()
             if self.rebuild:  # nothing was changed: the old graph is still there
                 _set(self.session_factory, self.document_id, READY, REBUILD_KEPT + problem)
             else:
