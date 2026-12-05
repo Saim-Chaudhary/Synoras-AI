@@ -210,7 +210,7 @@ def start_graph(db: Session, user_id: int, document_id: int) -> Document:
 
 def graph_counts(db: Session, document_ids: list[int]) -> dict[int, dict[str, int]]:
     """Per document: entities, relations, and chunks already read."""
-    counts = {i: {"entity_count": 0, "relation_count": 0, "extracted_count": 0} for i in document_ids}
+    counts = {i: {"entity_count": 0, "relation_count": 0, "extracted_count": 0, "rebuilding": False} for i in document_ids}
     for key, column, table in (
         ("entity_count", GraphEntityChunk.entity_id, GraphEntityChunk),
         ("relation_count", GraphRelationChunk.relation_id, GraphRelationChunk),
@@ -229,6 +229,24 @@ def graph_counts(db: Session, document_ids: list[int]) -> dict[int, dict[str, in
     )
     for document_id, number in rows:
         counts[document_id]["extracted_count"] = number
+
+    # A rebuild: the graph is being built although every chunk was read before. Its progress is
+    # the number of new results waiting to be swapped in, not the old graph's pieces.
+    rows = db.execute(
+        select(
+            Document.document_id,
+            func.count(DocumentChunk.chunk_id),
+            func.count(DocumentChunk.extracted_at),
+            func.count(DocumentChunk.pending_extraction),
+        )
+        .join(DocumentChunk, DocumentChunk.document_id == Document.document_id)
+        .where(Document.document_id.in_(document_ids), Document.graph_status.in_(("Pending", "Extracting")))
+        .group_by(Document.document_id)
+    )
+    for document_id, total, extracted, waiting in rows:
+        if total and extracted == total:
+            counts[document_id]["rebuilding"] = True
+            counts[document_id]["extracted_count"] = waiting
     return counts
 
 

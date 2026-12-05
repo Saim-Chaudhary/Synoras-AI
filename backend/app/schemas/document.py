@@ -19,6 +19,7 @@ class DocumentOut(BaseModel):
     graph_status: str | None  # Pending, Extracting, Ready, Failed, or empty (not started)
     graph_error: str | None
     extracted_count: int = 0  # chunks the graph has read
+    rebuilding: bool = False  # the old graph is in use while a new one is read
     entity_count: int = 0
     relation_count: int = 0
     created_at: datetime

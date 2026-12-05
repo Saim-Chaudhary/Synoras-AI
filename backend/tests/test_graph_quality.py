@@ -309,3 +309,15 @@ def test_only_a_few_relations_of_a_hub_are_followed(client, db_session, models, 
     labels = [r["label"] for r in found["relations"]]
     assert len(labels) == 3
     assert "r12" in labels  # supported by a chunk close to the question, so it is preferred
+
+
+def test_a_rebuild_reports_its_own_progress(client, alice, db_session, named):
+    named.found = {"one": [("Solar Lab", "Organization")]}
+    document_id = upload(client, alice, "a.txt", "one")
+    document = db_session.get(Document, document_id)
+    document.graph_status = "Extracting"  # as while a rebuild runs
+    db_session.commit()
+
+    status = client.get(f"/documents/{document_id}", headers=alice).json()
+
+    assert status["rebuilding"] is True and status["extracted_count"] == 0 and status["chunk_count"] == 1
