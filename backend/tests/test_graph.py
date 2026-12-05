@@ -217,8 +217,9 @@ def test_the_same_entity_in_two_documents_is_stored_once(client, alice, db_sessi
     first = upload(client, alice, "a.txt", b"The Solar Lab designs pumps.")
     second = upload(client, alice, "b.txt", b"Dr Amina Khan leads the SOLAR LAB.")
 
-    mine = GraphEntity.normalized_name == normalize_name("Solar Lab")
-    [lab] = db_session.scalars(select(GraphEntity).where(mine)).all()
+    user_id = client.get("/auth/me", headers=alice).json()["user_id"]
+    mine = (GraphEntity.user_id == user_id, GraphEntity.normalized_name == normalize_name("Solar Lab"))
+    [lab] = db_session.scalars(select(GraphEntity).where(*mine)).all()
     assert "Solar Lab" in graph(client, alice, first)[0] & graph(client, alice, second)[0]
 
     # deleting one document keeps what the other still supports, and removes the rest
