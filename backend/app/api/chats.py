@@ -105,7 +105,7 @@ def get_turn(
     404 or 422 and not a broken stream. It also saves the user's message."""
     try:
         chat = chat_service.own_chat(db, user.user_id, chat_id)
-        return chat_service.prepare_turn(db, user.user_id, chat, body.action, body.text)
+        return chat_service.prepare_turn(db, user.user_id, chat, body.action, body.text, body.use_knowledge)
     except ChatError as error:
         raise http_error(error) from None
 
@@ -117,7 +117,8 @@ async def send_message(
     session_factory: SessionFactory = Depends(get_session_factory),
 ) -> AsyncIterator[ServerSentEvent]:
     """Send a message and receive the reply as a stream of Server-Sent Events:
-    start, fallback, token (many), done, or error. See services/chat_stream.py.
+    start, fallback, token (many), done, or error; with use_knowledge also the retrieval events
+    and sources. See services/chat_stream.py.
 
     The stream is a blocking generator. `pump` runs it in a thread and saves a half written reply
     when the browser disconnects (Stop generating), see services/event_pump.py."""

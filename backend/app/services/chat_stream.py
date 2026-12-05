@@ -9,6 +9,10 @@ Server-Sent Event. In order, a normal answer sends:
     done       the reply is saved: message id, tier used, time, tokens, estimated cost
     error      instead of done, if no model could answer
 
+With the knowledge base on (decisions A38), after `start` there are also the retrieval steps
+(SDD Table 4.2.1): retrieval_started, entities_found, graph_expanded, chunks_collected; and
+`sources` after the last token, before `done`.
+
 A new chat also gets a short title. It is written AFTER the reply, in its own background thread
 (services/title_service.py), so the stream ends at "done" and never waits for it.
 
@@ -21,26 +25,26 @@ Two rules shape the code (decisions A24):
 
 import logging
 import threading
-from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager
-from dataclasses import dataclass, field
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 
 from fastapi.sse import ServerSentEvent
-from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.models.chat import Chat, Message, Subtask
+from app.models.retrieval import MessageRetrieval
+from app.rag import retrieval
+from app.rag.embeddings import EmbeddingError
 from app.routing.classifier import Rating, rate
 from app.routing.model_client import ModelResult, StreamedReply, model_name_for
 from app.routing.router import FALLBACK_KINDS, tiers_from
 from app.routing.types import TIER_FOR_COMPLEXITY, ModelCallError, Tier
 from app.services import title_service
 from app.services.chat_service import Turn, now
+from app.services.chat_stream_types import SessionFactory
 from app.services.routing_note import routing_note
 
 logger = logging.getLogger(__name__)
-
-SessionFactory = Callable[[], AbstractContextManager[Session]]
 
 SUBTASK_DESCRIPTION_LENGTH = 500
 
@@ -61,6 +65,7 @@ class StreamState:
     planned: Tier | None = None
     saved: bool = False
     failures: list[str] = field(default_factory=list)
+    used: dict | None = None  # what retrieval found: {"sources", "entity_ids", "relation_ids"}
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def claim(self) -> bool:
@@ -77,6 +82,27 @@ def _failure_message(failures: list[str]) -> str:
     return "No model could answer. " + " | ".join(failures)
 
 
+def _source_list(used: dict, answer: str) -> list[dict]:
+    cited = retrieval.cited_numbers(answer)
+    return [
+        {
+            "number": s.number,
+            "document_id": s.document_id,
+            "chunk_id": s.chunk_id,
+            "file_name": s.file_name,
+            "page_no": s.page_no,
+            "cited": s.number in cited,
+        }
+        for s in used["sources"]
+    ]
+
+
+def _mode(used: dict) -> str:
+    if not used["sources"]:
+        return "none"
+    return "graph" if used["entity_ids"] else "similarity"
+
+
 def _save_reply(
     session_factory: SessionFactory,
     turn: Turn,
@@ -85,6 +111,7 @@ def _save_reply(
     result: ModelResult,
     failures: list[str],
     extra_note: str | None = None,
+    used: dict | None = None,
 ) -> int:
     """Save the reply as an assistant message and its routing row. Returns the message id."""
     with session_factory() as db:
@@ -104,6 +131,16 @@ def _save_reply(
                 note=routing_note(planned, result.tier, failures, extra_note, result.usage_estimated),
             )
         )
+        if used is not None:
+            db.add(
+                MessageRetrieval(
+                    message_id=message.message_id,
+                    mode=_mode(used),
+                    sources=_source_list(used, result.text),
+                    entity_ids=used["entity_ids"],
+                    relation_ids=used["relation_ids"],
+                )
+            )
         chat = db.get(Chat, turn.chat_id)
         if chat is not None:
             chat.updated_at = now()
@@ -128,6 +165,7 @@ def save_unfinished(turn: Turn, session_factory: SessionFactory, state: StreamSt
             reply.partial_result(),
             state.failures,
             "Stopped before the reply was finished.",
+            state.used,
         )
     except Exception:
         logger.exception("Could not save the partial reply of chat %s", turn.chat_id)
@@ -150,6 +188,13 @@ def stream_reply(
             reason=rating.reason,
             planned_tier=planned.value,
         )
+        if turn.use_knowledge:
+            try:
+                turn = yield from _retrieve(turn, settings, session_factory, state)
+            except EmbeddingError as error:
+                state.claim()  # nothing to save
+                yield _event("error", kind="retrieval", message=str(error), partial_saved=False)
+                return
         yield from _answer(turn, settings, session_factory, rating, planned, state)
     except Exception:
         # A bug must never crash the stream: the user gets a message and can retry.
@@ -163,6 +208,36 @@ def stream_reply(
     finally:
         # Also run by the endpoint when the browser disconnects (the generator may be closed late).
         save_unfinished(turn, session_factory, state)
+
+
+def _retrieve(turn: Turn, settings: Settings, session_factory: SessionFactory, state: StreamState):
+    """Run the retrieval graph, tell the browser after each step, and return the turn with the
+    sources added to the system prompt."""
+    found: dict = {}
+    for step, values in retrieval.retrieve(turn.user_id, turn.user_text, session_factory, settings):
+        found.update(values)
+        if step == "embed":
+            yield _event("retrieval_started", knowledge_base="personal", graph_ready=values["graph_ready"])
+        elif step == "entities":
+            yield _event("entities_found", entities=values["seeds"])
+        elif step == "expand":
+            yield _event("graph_expanded", entities=values["entities"], relations=values["relations"])
+        else:
+            yield _event(
+                "chunks_collected",
+                chunks=[
+                    {"chunk_id": s.chunk_id, "document_id": s.document_id, "file_name": s.file_name, "page_no": s.page_no}
+                    for s in values["sources"]
+                ],
+            )
+    state.used = {
+        "sources": found["sources"],
+        "entity_ids": [e["entity_id"] for e in found["entities"]],
+        "relation_ids": [r["relation_id"] for r in found["relations"]],
+    }
+    system, *history = turn.prompt
+    knowledge = retrieval.knowledge_prompt(found["sources"], found["relations"])
+    return replace(turn, prompt=[{**system, "content": system["content"] + "\n\n" + knowledge}, *history])
 
 
 def _answer(
@@ -188,6 +263,7 @@ def _answer(
                 message_id = _save_reply(
                     session_factory, turn, rating, planned, reply.partial_result(), state.failures,
                     f"Interrupted: {error.message}",
+                    state.used,
                 )
                 yield _event(
                     "error",
@@ -217,9 +293,17 @@ def _answer(
         assert result is not None
         if not state.claim():
             return  # the clean-up already saved the partial reply
-        message_id = _save_reply(session_factory, turn, rating, planned, result, state.failures)
+        message_id = _save_reply(session_factory, turn, rating, planned, result, state.failures, used=state.used)
         # Started before "done" is sent, so it still happens if the browser leaves right away.
         title_service.start_title_job(session_factory, turn, settings, message_id)
+        if state.used is not None:
+            yield _event(
+                "sources",
+                mode=_mode(state.used),
+                sources=_source_list(state.used, result.text),
+                entity_count=len(state.used["entity_ids"]),
+                relation_count=len(state.used["relation_ids"]),
+            )
         yield _event(
             "done",
             message_id=message_id,

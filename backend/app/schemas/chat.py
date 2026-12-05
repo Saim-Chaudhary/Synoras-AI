@@ -47,6 +47,23 @@ class RoutingOut(BaseModel):
     note: str | None
 
 
+class SourceOut(BaseModel):
+    number: int
+    document_id: int
+    file_name: str
+    page_no: int | None
+    cited: bool  # the answer refers to it
+
+
+class RetrievalOut(BaseModel):
+    """What a reply from the knowledge base used."""
+
+    mode: str  # "graph", "similarity" or "none"
+    entity_count: int
+    relation_count: int
+    sources: list[SourceOut]
+
+
 class MessageOut(BaseModel):
     message_id: int
     sender: Literal["user", "assistant"]
@@ -54,6 +71,7 @@ class MessageOut(BaseModel):
     model_used: str | None
     created_at: datetime
     routing: RoutingOut | None = None  # only for replies
+    retrieval: RetrievalOut | None = None  # only for knowledge base replies
 
 
 class ChatDetail(ChatOut):
@@ -72,3 +90,4 @@ class SendMessage(BaseModel):
 
     action: Literal["send", "regenerate", "edit"] = "send"
     text: str | None = Field(default=None, max_length=MAX_MESSAGE_LENGTH)
+    use_knowledge: bool = False  # answer from the knowledge base

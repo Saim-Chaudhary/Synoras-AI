@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 
 from app.models.chat import DEFAULT_TITLE, Chat, Message, Subtask
 from app.models.project import Project
-from app.schemas.chat import MessageOut, RoutingOut
+from app.models.retrieval import MessageRetrieval
+from app.schemas.chat import MessageOut, RetrievalOut, RoutingOut
 from app.services.project_service import project_context_text
 
 # How much of the conversation is sent to the model as context (FR-3). Free plans are small
@@ -115,6 +116,12 @@ def chat_messages(db: Session, chat_id: int) -> list[MessageOut]:
         .where(Message.chat_id == chat_id)
         .order_by(Message.message_id)
     ).all()
+    used = {
+        row.message_id: row
+        for row in db.scalars(
+            select(MessageRetrieval).where(MessageRetrieval.message_id.in_([m.message_id for m, _ in rows]))
+        )
+    }
     result = []
     for message, subtask in rows:
         routing = None
@@ -135,9 +142,21 @@ def chat_messages(db: Session, chat_id: int) -> list[MessageOut]:
                 model_used=message.model_used,
                 created_at=message.created_at,
                 routing=routing,
+                retrieval=retrieval_out(used.get(message.message_id)),
             )
         )
     return result
+
+
+def retrieval_out(row: MessageRetrieval | None) -> RetrievalOut | None:
+    if row is None:
+        return None
+    return RetrievalOut(
+        mode=row.mode,
+        entity_count=len(row.entity_ids),
+        relation_count=len(row.relation_ids),
+        sources=row.sources,
+    )
 
 
 @dataclass(frozen=True)
@@ -150,6 +169,7 @@ class Turn:
     user_message_id: int
     user_text: str
     prompt: list[dict]  # what is sent to the model: system prompt + recent history
+    use_knowledge: bool = False
 
 
 def build_prompt(history: list[tuple[str, str]], project_text: str | None = None) -> list[dict]:
@@ -171,7 +191,9 @@ def build_prompt(history: list[tuple[str, str]], project_text: str | None = None
     return messages
 
 
-def prepare_turn(db: Session, user_id: int, chat: Chat, action: str, text: str | None) -> Turn:
+def prepare_turn(
+    db: Session, user_id: int, chat: Chat, action: str, text: str | None, use_knowledge: bool = False
+) -> Turn:
     """Do everything that must happen before the answer is streamed, and save it.
 
     send        saves the new user message
@@ -221,6 +243,7 @@ def prepare_turn(db: Session, user_id: int, chat: Chat, action: str, text: str |
         user_id=user_id,
         user_message_id=user_message.message_id,
         user_text=user_message.text,
+        use_knowledge=use_knowledge,
         prompt=build_prompt(history, project_context_text(project) if project else None),
     )
     db.commit()  # keep the user's message even if the model cannot answer (FR-3)
