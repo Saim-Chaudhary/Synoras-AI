@@ -124,16 +124,14 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [x] **2. Graph data quality** (A42): merge rules, linking, generic filter, importance, safe rebuild, hub guard; migration 0009; 344 tests
 - [x] **3. Graph API for large graphs** (A43): filters, caps, neighbourhoods, detail, search, health, focus; migration 0010; 361 tests. The screens still use only the old parts (stage 4)
 - [x] **4. Knowledge Base page** (A44): collections, documents, graph and search tabs; 362 tests; checked in a browser, light, dark and phone, with 3 documents and a made-up 800-entity graph
-- [ ] 5. Chat: attach, scope, citations, focused graph
+- [x] **5. Chat** (A45): attach, scope menu, clickable citations, answer graph; 378 tests; checked in a browser
 - [ ] 6. Sidebar
 - [ ] 7. Final pass
 
 ## Known limitations (knowledge base)
 - **Duplicates can remain.** Merging is cautious on purpose (A42): "Machine" and "Metro ticket vending machine", or "with Users" and "without Users", stay separate by rule. Existing documents keep their old graph until they are rebuilt.
 - **A rebuild or build interrupted by killing the worker** can stay in "Extracting"; `POST /documents/{id}/graph` continues it.
-- **The chat side panel graph is still the old one** (stage 5 shows only what an answer used).
 - **Some relations are wrong or reversed.** Retrieval treats them as hints; the source text is what the answer must follow.
 - **The topic of a document can change the routing.** The classifier rates definition questions that contain topic words like "evaluation" as High ("What is evaluation without users?" counts as mixed signals). Without an OpenRouter key such a question now falls back to Groq (A39), but the rating itself is unchanged.
 - **Low questions are answered by the small local model**, which is slow on the test PC (23 to 47 s) and may follow the citation instruction poorly.
 - **A large graph is slow to appear** (about 8 s for 400 entities on the dev server) and the page is busy while it is laid out.
-- **The graph highlight is lost after a reload.** The sources under the reply are kept.

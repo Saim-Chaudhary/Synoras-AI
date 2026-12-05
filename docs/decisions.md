@@ -435,6 +435,15 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **Rebuild progress:** the status says it is rebuilding and counts the new results.
 - **Removed:** the per-document entity list (replaced by the Graph tab).
 
+### A45. Chat: attach files, document scope, clickable citations, answer graph
+- **Status:** Approved (by you, 2026-12-05). Redesign stage 5. Replaces the "Use knowledge base" tick box of A38 and the whole-graph side panel of A40.
+- **Scope:** No documents (default), All, one collection, or Selected documents; remembered per chat in the browser (an old tick carries over as "All"). Sent as `scope` with the message. Search, entity matching and relation following are all limited to it. A deleted collection or document simply finds nothing.
+- **Attach:** paperclip or drag and drop; uploads start at once into Unsorted (or the chosen collection) and stay in the knowledge base. The new file is added to the chat's scope ("Selected documents", unless the scope already covers it). A message may be sent before the file is ready; a note says the answer cannot use it.
+- **Citations:** numbers without a source are removed (`app/rag/citations.py`; code is left alone), when saving, when reading old replies, and in the `sources` event, which now carries the corrected text. `[n]` opens the passage (`GET /documents/chunks/{id}`), read live: after a delete or re-index it says the source is no longer available.
+- **Side panel:** only the part of the graph one answer used (newest, or "Show in graph" on an older one), the same after a reload. "Open in Knowledge Base" shows those entities there.
+- **"Use in chat"** now selects exactly that document.
+- **Not done:** a duplicate attached from chat is refused with a message and is not added to the scope.
+
 ---
 
 ## Part B: Problems found in the documents

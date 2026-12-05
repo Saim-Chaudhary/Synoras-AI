@@ -355,3 +355,9 @@ Not built yet.
 - **Documents tab:** `components/knowledge/documents-tab.tsx` and `document-row.tsx`.
 - **Graph tab:** `graph-tab.tsx`, `entity-search.tsx`, `entity-card.tsx`; drawing in `components/graph/graph-canvas.tsx`.
 - **Search tab:** passages only, no answer.
+
+## Asking with documents in chat
+
+1. Choose the scope next to the message box, or attach a file (it is uploaded, indexed and added to the scope).
+2. The message is sent with the scope; retrieval only looks inside it.
+3. Press a [n] to read the passage. The side panel shows the graph the answer used.
