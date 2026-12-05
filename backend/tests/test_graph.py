@@ -66,12 +66,31 @@ class FakeModel:
         self.calls: list[tuple[Tier, int]] = []
         self.errors: list[Exception] = []
         self.poison: str | None = None
+        self.same: list[int] = []  # answer to a merge check
+        self.links: list[tuple[str, str, str]] = []  # answer to the linking call
+        self.asked: list[tuple[str, str]] = []  # (schema name, user text) of those calls
+        self.prompts: list[str] = []  # system prompt of each extraction
+
+    def judge(self, schema):
+        model = self
+
+        class Judge:
+            def invoke(self, messages):
+                model.asked.append((schema.__name__, messages[1][1]))
+                if schema is extraction_llm.SamePairs:
+                    value = schema(same=model.same)
+                else:
+                    value = schema(relations=[{"source": a, "label": b, "target": c} for a, b, c in model.links])
+                return {"parsed": value, "raw": AIMessage(content=""), "parsing_error": None}
+
+        return Judge()
 
     def for_tier(self, tier):
         model = self
 
         class Bound:
             def invoke(self, messages):
+                model.prompts.append(messages[0][1])
                 pieces = re.split(r"\[Piece \d+\]\n", messages[1][1])[1:]
                 model.calls.append((tier, len(pieces)))
                 if model.errors:
@@ -117,7 +136,7 @@ def test_settings(tmp_path):
 def waits(monkeypatch):
     slept: list[float] = []
     real = graph_build.build_graph
-    monkeypatch.setattr(tasks, "build_graph", lambda *args: real(*args, sleep=slept.append))
+    monkeypatch.setattr(tasks, "build_graph", lambda *args, **kwargs: real(*args, sleep=slept.append, **kwargs))
     return slept
 
 
@@ -125,7 +144,11 @@ def waits(monkeypatch):
 def model(monkeypatch, db_session, test_settings):
     fake, embedder = FakeModel(), FakeEmbedder()
     monkeypatch.setattr(embeddings, "build_model", lambda settings: embedder)
-    monkeypatch.setattr(extraction_llm, "build_extractor", lambda tier, settings: fake.for_tier(tier))
+    monkeypatch.setattr(
+        extraction_llm,
+        "build_extractor",
+        lambda tier, settings, schema=Extraction: fake.for_tier(tier) if schema is Extraction else fake.judge(schema),
+    )
     monkeypatch.setitem(celery_app.conf, "task_always_eager", True)
     monkeypatch.setattr(tasks, "get_session_factory", lambda: (lambda: nullcontext(db_session)))
     monkeypatch.setattr(tasks, "get_settings", lambda: test_settings)
@@ -185,7 +208,7 @@ def test_indexing_is_followed_by_the_graph_with_counts_and_a_log(client, alice, 
     assert (document["entity_count"], document["relation_count"]) == (len(names), len(relations))
     assert all(size <= 2 for _, size in model.calls)  # batched
     assert {tier for tier, _ in model.calls} == {Tier.SMALL_CLOUD}  # groq is the default
-    rows = logs(db_session, document_id)
+    rows = [r for r in logs(db_session, document_id) if r.chunk_id is not None]  # not the linking call
     assert len(rows) == document["chunk_count"]
     assert {r.status for r in rows} == {"Success"} and all(r.cost > 0 for r in rows)
 
@@ -255,7 +278,7 @@ def test_a_bad_piece_is_logged_and_skipped_and_retry_reads_only_that_piece(clien
 def test_a_missing_key_fails_the_graph_only(client, alice, test_settings, monkeypatch):
     from app.routing.types import ModelCallError
 
-    def no_key(tier, settings):
+    def no_key(tier, settings, schema=None):
         raise ModelCallError("not_configured", "Set GROQ_API_KEY and GROQ_MODEL in backend/.env.", tier)
 
     monkeypatch.setattr(extraction_llm, "build_extractor", no_key)

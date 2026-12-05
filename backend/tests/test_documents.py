@@ -77,7 +77,7 @@ def embedder(monkeypatch, db_session, test_settings):
     monkeypatch.setattr(tasks, "get_session_factory", lambda: (lambda: nullcontext(db_session)))
     monkeypatch.setattr(tasks, "get_settings", lambda: test_settings)
     # indexing queues the graph job next; it has its own tests (test_graph.py)
-    monkeypatch.setattr(extraction_llm, "build_extractor", lambda tier, settings: NoGraph())
+    monkeypatch.setattr(extraction_llm, "build_extractor", lambda tier, settings, schema=None: NoGraph())
     return fake
 
 
