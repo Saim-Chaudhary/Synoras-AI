@@ -30,7 +30,7 @@ Most AI chat tools forget you the moment the conversation ends. **Synoras AI** i
 
 ## Status
 
-Active development. Each feature is built together with its web screen. **Working today:** register and login, streamed chat (Stop, Regenerate, edit, search, rename, delete, model fallback), project workspaces (task board, notes, project chats), and a personal Knowledge Base with GraphRAG: upload, knowledge graph, chat answers with cited sources, and a live graph panel. **Not built yet:** memory, project documents, the agent team, PDF reports, admin. The project Documents tab is a placeholder. The build order and details are in [`docs/progress.md`](docs/progress.md).
+Active development. Each feature is built together with its web screen. **Working today:** register and login, streamed chat (Stop, Regenerate, edit, search, rename, delete, model fallback), project workspaces (task board, notes, project chats), and a personal Knowledge Base with GraphRAG: collections, upload (also from the chat), a knowledge graph you can explore, and chat answers from the documents you choose, with clickable sources. **Not built yet:** memory, project documents, the agent team, PDF reports, admin. The project Documents tab is a placeholder. The build order and details are in [`docs/progress.md`](docs/progress.md).
 
 The web interface has a deep teal and coral look, light and dark themes, a phone layout, and calm motion that stops when your system asks for reduced motion.
 
@@ -166,7 +166,7 @@ docker compose -f docker/docker-compose.yml down
 ### Good to know
 
 - **Each computer has its own database.** The data lives in a Docker volume on that machine and is not copied by git. A new computer starts empty: `alembic upgrade head` builds the tables, and you register your users again.
-- **After you pull new code**, run `uv sync` and `uv run alembic upgrade head` in `backend/`, in case a library or table was added.
+- **After you pull new code**, run `uv sync` and `uv run alembic upgrade head` in `backend/`, and `npm install` in `frontend/`, in case a library or table was added. Then restart the backend, the worker and `npm run dev`.
 - **The database uses port 5433** (not the usual 5432) so it does not clash with a PostgreSQL installed on the computer. Redis uses 6379.
 - **Problems?**
   - *"Cannot connect to the Docker daemon"*: Docker Desktop is not running. Open it and wait.
