@@ -47,7 +47,7 @@ class Source:
 class State(TypedDict, total=False):
     vector: list[float]
     graph_ready: bool
-    seeds: list[dict]  # {"entity_id", "name", "score"}
+    seeds: list[dict]  # {"entity_id", "name", "entity_type", "score"}
     reached: dict[int, int]  # entity id -> how many steps away (0 = a seed)
     entities: list[dict]  # {"entity_id", "name", "hop"}
     relations: list[dict]  # {"relation_id", "source", "target", "label", "hop", names}
@@ -90,16 +90,20 @@ class _Retrieval:
         distance = GraphEntity.embedding.cosine_distance(state["vector"])
         with self.session_factory() as db:
             rows = db.execute(
-                select(GraphEntity.entity_id, GraphEntity.name, GraphEntity.normalized_name, distance)
+                select(
+                    GraphEntity.entity_id, GraphEntity.name, GraphEntity.normalized_name, GraphEntity.entity_type, distance
+                )
                 .where(GraphEntity.user_id == self.user_id, GraphEntity.embedding.is_not(None), supported)
                 .order_by(distance)
             ).all()
         asked = f" {normalize_name(re.sub(r'[^\w\s-]', ' ', self.question))} "
         seeds = []
-        for position, (entity_id, name, normalized, far) in enumerate(rows):
+        for position, (entity_id, name, normalized, kind, far) in enumerate(rows):
             named = len(normalized) > 3 and f" {normalized} " in asked  # written in the question
             if position < self.settings.retrieval_seed_entities or named:
-                seeds.append({"entity_id": entity_id, "name": name, "score": round(1 - float(far), 4)})
+                seeds.append(
+                    {"entity_id": entity_id, "name": name, "entity_type": kind, "score": round(1 - float(far), 4)}
+                )
         return {"seeds": seeds[: self.settings.retrieval_seed_entities * 2]}
 
     # ---- step 3 ----
@@ -143,12 +147,19 @@ class _Retrieval:
                         },
                     )
                 frontier = found
-            names = dict(
-                db.execute(
-                    select(GraphEntity.entity_id, GraphEntity.name).where(GraphEntity.entity_id.in_(reached))
-                ).all()
-            )
-        entities = [{"entity_id": i, "name": names.get(i, ""), "hop": hop} for i, hop in reached.items()]
+            known = {
+                entity_id: (name, kind)
+                for entity_id, name, kind in db.execute(
+                    select(GraphEntity.entity_id, GraphEntity.name, GraphEntity.entity_type).where(
+                        GraphEntity.entity_id.in_(reached)
+                    )
+                )
+            }
+        names = {entity_id: name for entity_id, (name, _) in known.items()}
+        entities = [
+            {"entity_id": i, "name": names.get(i, ""), "entity_type": known.get(i, ("", "Other"))[1], "hop": hop}
+            for i, hop in reached.items()
+        ]
         for relation in relations.values():
             relation["source_name"] = names.get(relation["source"], "")
             relation["target_name"] = names.get(relation["target"], "")
@@ -228,7 +239,7 @@ def retrieve(
 
 RULES = (
     "The user switched on their knowledge base. Answer ONLY from the numbered sources below.\n"
-    "- After each statement, cite the sources it comes from, like [1] or [2][3].\n"
+    "- After each statement, cite the sources it comes from, like [1] or [2][3], with plain square brackets.\n"
     "- If the sources do not contain the answer, say exactly: "
     '"Your documents do not contain the answer to this." You may add what related things they do say. '
     "Do not answer from your own knowledge.\n"

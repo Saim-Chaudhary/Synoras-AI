@@ -46,6 +46,16 @@ class DocumentGraph(BaseModel):
     relations: list[RelationOut]
 
 
+class GraphNode(EntityOut):
+    documents: list[str]  # file names the entity comes from
+
+
+class UserGraph(BaseModel):
+    entities: list[GraphNode]
+    relations: list[RelationOut]
+    total_entities: int
+
+
 class SearchRequest(BaseModel):
     query: str = Field(max_length=1000)
     top_k: int = Field(default=5, ge=1, le=20)
