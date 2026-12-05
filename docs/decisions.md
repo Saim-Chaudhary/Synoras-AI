@@ -415,6 +415,15 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **Measured** (two small test files, Groq): 1 extra call per document (linking, under 1 s, about $0.0001); the most possible is 3 (2 merge checks + 1 linking).
 - **Cannot be undone:** a merge joins two entities for good; only a rebuild of the documents separates them again.
 
+### A43. Graph API for large graphs
+- **Status:** Approved (by you, 2026-12-05). Redesign stage 3. Extends A40.
+- **Overview first:** `GET /graph` shows at most `max_nodes` (default 120, server cap 500; a bigger request is cut, not refused), the most important first, with `truncated` and totals. Unconnected entities are left out unless `include_unconnected`.
+- **Filters:** `collection_id`, `unsorted`, `document_id` (repeatable), `entity_type`, `min_connections`, `include_documents` (document nodes and mention counts, built from the link tables). `search` or `entity_id` shows a neighbourhood up to `depth` 3. `limit` still works as the old name of `max_nodes`.
+- **Scope:** an entity is in scope when a chunk of a chosen document mentions it; a relation when such a chunk supports it. Somebody else's ids are "not found".
+- **Other endpoints:** `/graph/entities/{id}` (mentions per document, connections, up to 20 source passages), `/graph/search` (prefix, part, then similar spelling with PostgreSQL `pg_trgm`), `/graph/health` (`duplicates=false` skips the slow part), `DELETE /graph/unconnected` (with a scope, only entities mentioned nowhere outside it), `POST /graph/focus` and `GET /graph/answers/{message_id}`.
+- **"Used" in an answer:** the closest matches (now saved as `message_retrievals.seed_ids`, migration 0010) plus entities of the cited chunks; entities relating two of them are added to connect the picture; at most 40. Replies saved before this have only their cited chunks.
+- **Speed** (fake graph, 2000 entities, 2600 relations): overview 84 ms; 500 nodes with documents 460 ms; neighbourhood 180 ms; detail, search and focus under 60 ms; health 37 ms without the duplicate search, 4.5 s with it.
+
 ---
 
 ## Part B: Problems found in the documents

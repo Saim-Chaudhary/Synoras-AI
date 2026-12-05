@@ -342,3 +342,9 @@ Not built yet.
 3. **Score:** importance = mentions + relations.
 
 **Rebuild graph:** the document is read again while the old graph stays in use; the new one replaces it only when every piece succeeded.
+
+## How the graph screens get data
+
+- Overview: `GET /graph` (top entities, "showing X of Y"). Narrow it with a collection, documents, types or a minimum number of connections.
+- Click or search: `GET /graph?entity_id=...&depth=2` shows the neighbourhood; `GET /graph/entities/{id}` the detail; `GET /graph/search?q=` the suggestions.
+- One chat answer: `GET /graph/answers/{message_id}` returns only its small connected piece.

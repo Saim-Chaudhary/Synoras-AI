@@ -122,7 +122,7 @@ Rules now in force (see `decisions.md` A6 to A9):
 ## Knowledge Base redesign in seven stages (started 2026-12-05)
 - [x] **1. Collections, limits, duplicate files, safe delete** (A41): backend and migration 0008; 313 tests. No screens yet.
 - [x] **2. Graph data quality** (A42): merge rules, linking, generic filter, importance, safe rebuild, hub guard; migration 0009; 344 tests
-- [ ] 3. Graph API for large graphs
+- [x] **3. Graph API for large graphs** (A43): filters, caps, neighbourhoods, detail, search, health, focus; migration 0010; 361 tests. The screens still use only the old parts (stage 4)
 - [ ] 4. Knowledge Base page
 - [ ] 5. Chat: attach, scope, citations, focused graph
 - [ ] 6. Sidebar
