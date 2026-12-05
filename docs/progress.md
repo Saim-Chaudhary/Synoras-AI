@@ -93,9 +93,20 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [ ] `system_log` for every admin action
   - [ ] Monitoring page: background job status and recent errors
 
+## GraphRAG build in five stages (started 2026-12-05)
+- [x] **Stage 1:** local model with thinking off (decisions A30) and the mascot (A31). 242 backend tests; checked in a browser, light and dark.
+- [ ] **Stage 2:** upload, chunks, embeddings (phase 5.1)
+- [ ] **Stage 3:** entity and relation extraction (phase 5.2)
+- [ ] **Stage 4:** graph retrieval in chat (phase 5.3)
+- [ ] **Stage 5:** live graph panel (phase 5.4)
+- [ ] **Follow-up after Stage 5:** project knowledge bases, upload inside a project (FR-14)
+- [ ] Later: wire the mascot's "saved" and "conflict" states (Memory steps)
+- [ ] Later: do not hold the chat's Stop button while a slow local model writes the title (A30)
+
 ## Blocked / waiting
 - Docker: **no longer blocked** (installed and working; database and Redis containers are running).
-- Ollama (local model): not installed yet. Until then the Low tier falls back to the smaller cloud model. It is also needed for the local embedding model of the Knowledge Base step (decisions A20).
+- Ollama: installed, with `qwen3.5:0.8b` (testing) and `nomic-embed-text`. Not blocked any more.
+- The OpenRouter key is empty in `backend/.env`: High-rated messages fail until you add it.
 - Your real-key test of Groq and OpenRouter on `/docs` (`POST /dev/route`).
 - Your decision on the `AGENTS.md` "feedback" block that `next dev` added (keep it, or remove `agentFeedback: true` from `frontend/next.config.ts`): see decisions A18.
 - Final design polish of all screens: at the end of the project (decisions A17).

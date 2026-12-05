@@ -179,6 +179,18 @@ Backend skeleton is built. For now we build the backend only and test it through
 
 **4. Rename, delete, search:** `PATCH /chats/{id}`, `DELETE /chats/{id}`, `GET /chats?q=text` (title or any message text, case-insensitive). All limited to the user's own chats.
 
+**Local model (Low tier):** `routing/model_client.py` builds Ollama with thinking off; `routing/think_filter.py` removes any `<think>` text. If it is too slow or does not fit in memory, the next tier up answers.
+
+**The mascot while you chat**
+- **User does:** sends a message and watches the little figure under it.
+- **Files, in order:**
+  1. `components/chat/chat-provider.tsx`: turns the stream events into a mascot state (thinking, routing with the tier, idle, error).
+  2. `components/chat/chat-mascot.tsx`: shows the mascot and "Thinking..." or "Writing..." under the messages.
+  3. `components/mascot/mascot.tsx`: eyes that follow the pointer, hover label, hop and tip on click.
+  4. `components/mascot/mascot-art.tsx`: the drawing. Poses and movement are in `app/globals.css`, section 8.
+  5. `components/app-shell/user-menu.tsx`: the "Show mascot" switch.
+- **Result:** the figure shows what the system is doing. `/dev/mascot` shows every pose.
+
 ## Memory
 Not built yet.
 

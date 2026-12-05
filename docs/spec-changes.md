@@ -139,3 +139,14 @@ These came up while changing the specs for GraphRAG (decisions A19). The specs a
 12. **G12. Privacy.** Extraction sends your document text to cloud models. BR-18 and BR-20 only decide which *user* may see a document, not which provider reads it, and OpenRouter's data policy for free models is not verified (decisions A10). Options: a per-document "local only" setting (needs Ollama), a warning at upload, or cloud extraction only for documents the user allows. Decide before real documents are used.
 13. **G13. Sources are not stored.** UC-8 POST-1 says the source references are "stored in the conversation", but no table stores them (this was already true before GraphRAG). GraphRAG adds the entities and relationships used. *Proposed (not added):* link tables per reply (chunks, entities, relationships), so a reopened conversation can show its sources, the highlight can be replayed, and the transparency report can list them. It is a fix and a new feature at the same time, so it needs your approval.
 14. **G14. Bookkeeping.** New IDs were appended instead of renumbering: FR-27, FR-28, BR-27, BR-28, PER-12, PER-13, USE-8, SI-9, SRS Tables 4.17a and 4.17b, SDD Table 4.2.1 and section 6.8. The numbers in PER-12 (1 second for 10,000 entities), PER-13 (1 second per event) and USE-8 (150 entities) are my proposals. The SDD figure titles were kept (the diagrams must be redrawn, see the list at the top). Whether the routing log (FR-23) shows extraction entries is G4.
+
+---
+
+# Changes approved on 2026-12-05 (the spec files themselves were not edited)
+
+| Where | Change | Reason |
+|---|---|---|
+| FR-27, BR-28, SDD 6.8 | The model for graph extraction is chosen by a setting, `EXTRACTION_PROVIDER` (default `groq`; `openrouter`, `ollama`). Per-chunk routing as the spec describes is the option `router`, built only if cheap. Every call is still logged. Not built yet. | Free-tier limits; your decision (A32) |
+| FR-14 | Project knowledge bases are built after the personal one, as a separate step | Smaller steps (A32) |
+| UI-2 / chat screen | A mascot shows the state of a reply; it is animated | Your design (A31) |
+| FR-21 | A local model that is too slow or does not fit in memory counts as unavailable | Weak test PC (A30) |
