@@ -69,7 +69,6 @@ def build_model(tier: Tier, settings: Settings):
         return ChatOllama(
             model=settings.ollama_model,
             base_url=settings.ollama_base_url,
-            think=False,
             num_predict=MAX_OUTPUT_TOKENS,
             reasoning=False,  # thinking OFF: slower, and small models spend all their tokens on it
             client_kwargs={"timeout": settings.ollama_timeout_seconds},
