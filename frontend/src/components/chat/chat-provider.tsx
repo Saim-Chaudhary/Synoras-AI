@@ -18,7 +18,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { moveKnowledgeChoice, readKnowledgeChoice } from "@/components/chat/use-knowledge-choice";
+import { moveScope, readScope, scopeBody } from "@/components/chat/use-scope";
 import type { MascotTier } from "@/components/mascot/mascot";
 import { ApiError } from "@/lib/api";
 import {
@@ -79,6 +79,7 @@ type State = {
   banner: string | null; // the last send failed (shown under the messages)
   mascot: ChatMascotState | null;
   graphTrace: GraphTrace | null; // what the latest knowledge base answer used (for the graph panel)
+  graphMessageId: number | null; // an older answer picked with "Show in graph"
 };
 
 const INITIAL: State = {
@@ -95,6 +96,7 @@ const INITIAL: State = {
   banner: null,
   mascot: null,
   graphTrace: null,
+  graphMessageId: null,
 };
 
 type Chat = State & {
@@ -106,6 +108,7 @@ type Chat = State & {
   startProjectChat: (project: ProjectRef) => void; // a new chat inside a project
   retryOpen: () => void;
   retryChats: () => void;
+  showAnswerGraph: (messageId: number) => void;
   setSearch: (query: string) => void;
   renameChat: (chatId: number, title: string) => Promise<string | null>;
   deleteChat: (chatId: number) => Promise<string | null>;
@@ -222,6 +225,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [state.search, loadChats]);
 
+  const showAnswerGraph = useCallback((graphMessageId: number) => setState((s) => ({ ...s, graphMessageId })), []);
   const setSearch = useCallback((search: string) => setState((s) => ({ ...s, search })), []);
   const retryChats = useCallback(() => {
     setState((s) => ({ ...s, chatsStatus: "loading", chatsError: null }));
@@ -245,6 +249,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           banner: null,
           mascot: null,
           graphTrace: null,
+          graphMessageId: null,
         }));
         return;
       }
@@ -259,6 +264,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         banner: null,
         mascot: null,
         graphTrace: null,
+        graphMessageId: null,
       }));
       try {
         const chat = await getChat(chatId);
@@ -339,6 +345,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         banner: null,
         mascot: { state: "thinking" },
         graphTrace: null,
+        graphMessageId: null,
         messages: prepareMessages(s.messages, action, text),
       }));
 
@@ -406,8 +413,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             messages: updateLast(s.messages, (m) => ({ ...m, notice: `Reading ${count} sections...` })),
           }));
         } else if (event.event === "sources") {
-          const retrieval = event.data;
-          setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, retrieval })) }));
+          const { text, ...retrieval } = event.data;
+          setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, text, retrieval })) }));
         } else if (event.event === "fallback") {
           const note = `${tierLabel(event.data.from_tier)} is unavailable, using ${tierLabel(event.data.to_tier)}...`;
           const tier = event.data.to_tier as MascotTier;
@@ -465,7 +472,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       };
 
       try {
-        const body = { action, text, use_knowledge: readKnowledgeChoice(chatId) };
+        const body = { action, text, scope: scopeBody(readScope(chatId)) };
         await streamMessage(chatId, body, handle, controller.signal);
         if (isActive() && !finished) interrupted("The connection closed before the reply was finished.");
       } catch (error) {
@@ -521,7 +528,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           });
           if (!chat) return;
           chatId = chat.chat_id;
-          moveKnowledgeChoice(chat.chat_id);
+          moveScope(chat.chat_id);
           setState((s) => ({
             ...s,
             activeChatId: chat.chat_id,
@@ -627,11 +634,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       startProjectChat,
       retryOpen,
       retryChats,
+      showAnswerGraph,
       setSearch,
       renameChat,
       deleteChat,
     }),
-    [state, send, stop, regenerate, editLast, newChat, startProjectChat, retryOpen, retryChats, setSearch, renameChat, deleteChat],
+    [state, send, stop, regenerate, editLast, newChat, startProjectChat, retryOpen, retryChats, showAnswerGraph, setSearch, renameChat, deleteChat],
   );
 
   return <ChatContext value={value}>{children}</ChatContext>;

@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 
 import { useChat } from "@/components/chat/chat-provider";
-import GraphView from "@/components/graph/graph-view";
+import AnswerGraph from "@/components/graph/answer-graph";
 import IconButton from "@/components/icon-button";
 import { CloseIcon } from "@/components/icons";
 import { NoMemoriesArt } from "@/components/illustrations/empty-states";
@@ -22,7 +22,11 @@ const TABS = [
 // The Knowledge graph tab lights up what the latest answer used (FR-28).
 export default function SidePanel() {
   const { panelOpen, closePanel } = useShell();
-  const { graphTrace, mascot } = useChat();
+  const { graphTrace, graphMessageId, messages, mascot } = useChat();
+  // the picked answer, or the newest one from the knowledge base; none while one is being written
+  const writing = messages.some((m) => m.pending);
+  const latest = [...messages].reverse().find((m) => m.sender === "assistant");
+  const answer = graphMessageId ?? (!writing && latest?.retrieval ? latest.id : null);
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("graph");
   const duration = useDuration(0.2); // 0 when the person asked for less motion
 
@@ -62,11 +66,10 @@ export default function SidePanel() {
           </div>
           <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             {tab === "graph" ? (
-              <GraphView
-                limit={150}
+              <AnswerGraph
+                messageId={answer}
                 trace={graphTrace}
                 mascot={mascot?.state === "thinking" ? "thinking" : "idle"}
-                canvasClass="h-[50dvh] min-h-64"
               />
             ) : (
               <section aria-label="Memories" className="flex flex-col items-center gap-2 py-6 text-center">

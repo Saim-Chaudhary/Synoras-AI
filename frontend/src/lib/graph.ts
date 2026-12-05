@@ -113,3 +113,42 @@ export function graphHealth(): Promise<HealthReport> {
 export function deleteUnconnected(): Promise<{ removed: number }> {
   return authFetch<{ removed: number }>("/graph/unconnected", { method: "DELETE" });
 }
+
+// ---------- one chat answer ----------
+
+export type FocusGraph = {
+  entities: GraphNode[];
+  relations: GraphEdge[];
+  used_entity_ids: number[]; // the others only connect them
+  truncated: boolean;
+};
+
+export function answerGraph(messageId: number): Promise<FocusGraph> {
+  return authFetch<FocusGraph>(`/graph/answers/${messageId}`);
+}
+
+export function focusGraph(entityIds: number[]): Promise<FocusGraph> {
+  return authFetch<FocusGraph>("/graph/focus", { method: "POST", body: { entity_ids: entityIds } });
+}
+
+// "Open in Knowledge Base": the entities are handed to the next page, once.
+const FOCUS_KEY = "synoras_graph_focus";
+
+export function setGraphFocus(entityIds: number[]): void {
+  try {
+    window.sessionStorage.setItem(FOCUS_KEY, JSON.stringify(entityIds));
+  } catch {
+    // storage blocked: the Knowledge Base opens normally
+  }
+}
+
+export function takeGraphFocus(): number[] {
+  try {
+    const stored = window.sessionStorage.getItem(FOCUS_KEY);
+    window.sessionStorage.removeItem(FOCUS_KEY);
+    const ids: unknown = stored ? JSON.parse(stored) : [];
+    return Array.isArray(ids) ? ids.filter((id): id is number => Number.isInteger(id)) : [];
+  } catch {
+    return [];
+  }
+}

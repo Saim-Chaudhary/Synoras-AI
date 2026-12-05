@@ -58,3 +58,36 @@ export function usePersistedBoolean(
 
   return [value, setValue];
 }
+
+// The same for a short text (for example the chat's document scope).
+const strings = new Map<string, string>();
+
+export function readPersistedString(key: string, fallback: string): string {
+  const remembered = strings.get(key);
+  if (remembered !== undefined) return remembered;
+  try {
+    return window.localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writePersistedString(key: string, value: string): void {
+  strings.set(key, value);
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // storage blocked: the value lives only until the page is closed
+  }
+  listeners.forEach((listener) => listener());
+}
+
+export function usePersistedString(key: string, fallback: string): [string, (value: string) => void] {
+  const value = useSyncExternalStore(
+    subscribe,
+    () => readPersistedString(key, fallback),
+    () => fallback,
+  );
+  const setValue = useCallback((next: string) => writePersistedString(key, next), [key]);
+  return [value, setValue];
+}

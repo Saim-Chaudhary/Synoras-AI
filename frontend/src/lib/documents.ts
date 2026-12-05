@@ -65,6 +65,17 @@ export function rebuildDocumentGraph(documentId: number): Promise<KnowledgeDocum
   return authFetch<KnowledgeDocument>(`/documents/${documentId}/rebuild-graph`, { method: "POST" });
 }
 
+export function getDocument(documentId: number): Promise<KnowledgeDocument> {
+  return authFetch<KnowledgeDocument>(`/documents/${documentId}`);
+}
+
+export type Passage = { chunk_id: number; file_name: string; page_no: number | null; text: string };
+
+// The text behind one citation.
+export function getPassage(chunkId: number): Promise<Passage> {
+  return authFetch<Passage>(`/documents/chunks/${chunkId}`);
+}
+
 export function searchDocuments(query: string): Promise<SearchHit[]> {
   return authFetch<SearchHit[]>("/dev/search", { method: "POST", body: { query } });
 }

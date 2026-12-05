@@ -25,6 +25,7 @@ export type Routing = {
 export type ReplySource = {
   number: number; // the [n] in the answer
   document_id: number;
+  chunk_id: number | null;
   file_name: string;
   page_no: number | null;
   cited: boolean;

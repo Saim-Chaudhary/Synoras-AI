@@ -3,13 +3,14 @@
 import { useState } from "react";
 
 import { AnimatedMark } from "@/components/animated-mark";
+import { useShell } from "@/components/app-shell/shell-context";
 import { buttonClass } from "@/components/button";
 import { ICON_BUTTON_CLASS } from "@/components/icon-button";
 import { PencilIcon, RefreshIcon } from "@/components/icons";
 import { useShowMascot } from "@/components/mascot/use-show-mascot";
 import { formatCost, formatSeconds, plannedTierFromNote, tierLabel } from "@/lib/format";
 
-import type { UiMessage } from "./chat-provider";
+import { useChat, type UiMessage } from "./chat-provider";
 import CopyButton from "./copy-button";
 import Markdown from "./markdown";
 import ReplySources, { retrievalSummary } from "./reply-sources";
@@ -58,6 +59,9 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, on
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [showMascot] = useShowMascot(); // then the mascot below the messages shows the progress
+  const [source, setSource] = useState<number | null>(null); // the cited passage being read
+  const { showAnswerGraph } = useChat();
+  const { panelOpen, togglePanel } = useShell();
 
   if (message.sender === "user") {
     if (editing) {
@@ -129,10 +133,28 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, on
     <div className="space-y-2">
       {message.text && (
         <div className="text-[15px] leading-[26px]">
-          <Markdown text={message.text} />
+          <Markdown
+            text={message.text}
+            citations={message.retrieval?.sources.map((s) => s.number)}
+            onCite={setSource}
+          />
         </div>
       )}
-      {message.retrieval && !message.pending && <ReplySources retrieval={message.retrieval} />}
+      {message.retrieval && !message.pending && (
+        <ReplySources
+          retrieval={message.retrieval}
+          open={source}
+          onOpen={setSource}
+          onShowGraph={
+            message.id === null
+              ? undefined
+              : () => {
+                  showAnswerGraph(message.id!);
+                  if (!panelOpen) togglePanel();
+                }
+          }
+        />
+      )}
       {message.pending && !showMascot && (
         <p className="flex items-center gap-2 text-sm text-ink-muted">
           {/* Thinking: the moving logo. Writing: a small coral dot that pulses (the "live point"). */}

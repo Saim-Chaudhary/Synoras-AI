@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { buttonClass } from "@/components/button";
 import { setChatDraft } from "@/components/chat/chat-draft";
 import { useChat } from "@/components/chat/chat-provider";
-import { chooseKnowledgeForNewChat } from "@/components/chat/use-knowledge-choice";
+import { writeScope, type Scope as ChatScope } from "@/components/chat/use-scope";
 import CollectionsPanel, { type Scope } from "@/components/knowledge/collections-panel";
 import { chipStatus, type RowActions } from "@/components/knowledge/document-row";
 import DocumentsTab from "@/components/knowledge/documents-tab";
@@ -34,7 +34,7 @@ import {
   uploadDocument,
   type KnowledgeDocument,
 } from "@/lib/documents";
-import { graphHealth, type Health } from "@/lib/graph";
+import { graphHealth, takeGraphFocus, type Health } from "@/lib/graph";
 import { useLoad } from "@/lib/use-load";
 
 const POLL_MS = 1500; // how often to ask for progress while something is being worked on
@@ -65,6 +65,17 @@ export default function KnowledgePage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string[]>([]);
   const [flash, setFlash] = useState<"saved" | "error" | null>(null);
+  const [fromAnswer, setFromAnswer] = useState<number[]>([]); // "Open in Knowledge Base"
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const ids = takeGraphFocus();
+      if (!ids.length) return;
+      setFromAnswer(ids);
+      setTab("Graph");
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const [showMascot] = useShowMascot();
   const before = useRef(new Map<number, boolean>()); // was it busy last time we looked?
 
@@ -141,15 +152,16 @@ export default function KnowledgePage() {
   }
 
   // A new chat with the knowledge base on and the question already started.
-  function askInChat(draft: string) {
+  function askInChat(draft: string, scope: ChatScope) {
     newChat();
-    chooseKnowledgeForNewChat();
+    writeScope(null, scope);
     setChatDraft(draft);
     router.push("/chat");
   }
 
   const actions: RowActions = {
-    useInChat: (item) => askInChat(`About "${item.file_name}": `),
+    useInChat: (item) =>
+      askInChat(`About "${item.file_name}": `, { mode: "documents", documentIds: [item.document_id] }),
     move: (ids, collectionId) =>
       change(async () => {
         for (const id of ids) await moveDocument(id, collectionId);
@@ -289,13 +301,15 @@ export default function KnowledgePage() {
             )}
             {tab === "Graph" && (
               <GraphTab
-                key={`${current}-${graphDocument}`}
+                key={`${current}-${graphDocument}-${fromAnswer.join()}`}
                 scope={current}
                 documents={shown}
                 onlyDocument={graphDocument}
                 refreshKey={graphKey}
                 mascot={mascot}
-                onAsk={(name) => askInChat(`Explain what my documents say about "${name}".`)}
+                onAsk={(name) => askInChat(`Explain what my documents say about "${name}".`, { mode: "all" })}
+                fromAnswer={fromAnswer}
+                onLeaveAnswer={() => setFromAnswer([])}
               />
             )}
             {tab === "Search" && <SearchTab />}

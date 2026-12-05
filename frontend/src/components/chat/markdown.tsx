@@ -61,6 +61,22 @@ const heading = (Tag: keyof typeof HEADING_CLASS) =>
     return <Tag className={`${HEADING_CLASS[Tag]} text-ink`}>{children}</Tag>;
   };
 
+// "[2]" becomes a link to #cite-2, but only for numbers that have a source, and never in code.
+const CODE = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`)/;
+
+function linkCitations(text: string, numbers: number[]): string {
+  return text
+    .split(CODE)
+    .map((part, index) =>
+      index % 2
+        ? part
+        : part.replace(/\[(\d+)\](?!\()/g, (found, number) =>
+            numbers.includes(Number(number)) ? `[\\[${number}\\]](#cite-${number})` : found,
+          ),
+    )
+    .join("");
+}
+
 const COMPONENTS: Components = {
   pre: ({ node }) => <CodeBlock node={node as TreeNode | undefined} />,
   code: ({ children }) => (
@@ -94,11 +110,34 @@ const COMPONENTS: Components = {
 
 const PLUGINS = [remarkGfm];
 
-export default function Markdown({ text }: { text: string }) {
+type Props = {
+  text: string;
+  citations?: number[]; // source numbers that can be opened
+  onCite?: (number: number) => void;
+};
+
+export default function Markdown({ text, citations = [], onCite }: Props) {
+  const components: Components = {
+    ...COMPONENTS,
+    a: ({ href, children }) =>
+      href?.startsWith("#cite-") && onCite ? (
+        <button
+          type="button"
+          onClick={() => onCite(Number(href.slice(6)))}
+          className="rounded-control px-0.5 font-medium text-accent underline underline-offset-2"
+        >
+          {children}
+        </button>
+      ) : (
+        <a href={href} target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2">
+          {children}
+        </a>
+      ),
+  };
   return (
     <div className="space-y-4 break-words">
-      <ReactMarkdown remarkPlugins={PLUGINS} components={COMPONENTS}>
-        {text}
+      <ReactMarkdown remarkPlugins={PLUGINS} components={components}>
+        {citations.length ? linkCitations(text, citations) : text}
       </ReactMarkdown>
     </div>
   );

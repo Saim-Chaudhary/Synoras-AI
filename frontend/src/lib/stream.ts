@@ -40,7 +40,7 @@ export type ServerEvent =
       event: "chunks_collected";
       data: { chunks: { chunk_id: number; document_id: number; file_name: string; page_no: number | null }[] };
     }
-  | { event: "sources"; data: Retrieval }
+  | { event: "sources"; data: Retrieval & { text: string } } // text: with stray numbers removed
   | { event: "token"; data: { text: string } }
   | {
       event: "done";
@@ -87,7 +87,7 @@ function parseFrame(frame: string): ServerEvent | null {
 // (wrong chat, empty message, server down). Pass an AbortSignal to stop listening (the Stop button).
 export async function streamMessage(
   chatId: number,
-  body: { action: SendAction; text?: string; use_knowledge?: boolean },
+  body: { action: SendAction; text?: string; scope?: { mode: string; collection_id?: number; document_ids?: number[] } },
   onEvent: (event: ServerEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {

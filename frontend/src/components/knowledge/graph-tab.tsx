@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api";
 import type { KnowledgeDocument } from "@/lib/documents";
 import {
   deleteUnconnected,
+  focusGraph,
   getEntity,
   graphHealth,
   viewGraph,
@@ -34,7 +35,25 @@ type Props = {
   refreshKey: string;
   mascot: MascotState;
   onAsk: (name: string) => void;
+  fromAnswer: number[]; // show just these (opened from a chat answer)
+  onLeaveAnswer: () => void;
 };
+
+// Just the entities of a chat answer, in the shape of a normal view.
+async function answerView(entityIds: number[]): Promise<UserGraph> {
+  const found = await focusGraph(entityIds);
+  return {
+    entities: found.entities,
+    relations: found.relations,
+    total_entities: found.entities.length,
+    total_relations: found.relations.length,
+    matching_entities: found.entities.length,
+    truncated: found.truncated,
+    max_nodes: found.entities.length,
+    documents: [],
+    mentions: [],
+  };
+}
 
 const CHIP = "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm";
 
@@ -46,7 +65,8 @@ function toggled<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 }
 
-export default function GraphTab({ scope, documents, onlyDocument, refreshKey, mascot, onAsk }: Props) {
+export default function GraphTab(props: Props) {
+  const { scope, documents, onlyDocument, refreshKey, mascot, onAsk, fromAnswer, onLeaveAnswer } = props;
   const [chosenDocuments, setChosenDocuments] = useState<number[]>(onlyDocument ? [onlyDocument] : []);
   const [types, setTypes] = useState<string[]>([]);
   const [maxNodes, setMaxNodes] = useState(120);
@@ -70,7 +90,7 @@ export default function GraphTab({ scope, documents, onlyDocument, refreshKey, m
     setLoading(true);
     try {
       const [view, report] = await Promise.all([
-        viewGraph({
+        fromAnswer.length ? answerView(fromAnswer) : viewGraph({
           collectionId: typeof scope === "number" ? scope : undefined,
           unsorted: scope === "unsorted",
           documentIds: chosenDocuments,
@@ -98,7 +118,7 @@ export default function GraphTab({ scope, documents, onlyDocument, refreshKey, m
     } finally {
       setLoading(false);
     }
-  }, [scope, chosenDocuments, types, focus, depth, maxNodes, minConnections, showDocuments, unconnected, refreshKey, version]);
+  }, [scope, chosenDocuments, types, focus, depth, maxNodes, minConnections, showDocuments, unconnected, refreshKey, version, fromAnswer]);
   useLoad(load);
 
   function pick(entityId: number | null) {
@@ -278,6 +298,11 @@ export default function GraphTab({ scope, documents, onlyDocument, refreshKey, m
               ? `Showing ${graph.entities.length} of ${graph.matching_entities} entities (the most important)`
               : `Showing ${graph.entities.length} of ${graph.total_entities} entities`}
         </p>
+        {fromAnswer.length > 0 && (
+          <button type="button" onClick={onLeaveAnswer} className={buttonClass("secondary")}>
+            Show the whole graph
+          </button>
+        )}
         {focus !== null && (
           <button type="button" onClick={() => pick(null)} className={buttonClass("secondary")}>
             Back to overview

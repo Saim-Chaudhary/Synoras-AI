@@ -11,6 +11,7 @@ import { useChat } from "./chat-provider";
 import Composer from "./composer";
 import EmptyChat from "./empty-chat";
 import MessageItem from "./message-item";
+import { useAttachments } from "./use-attachments";
 
 // The middle of the app: the messages (or the greeting, a loading text, or an error) and the message box.
 export default function ChatScreen() {
@@ -18,6 +19,8 @@ export default function ChatScreen() {
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const [draft, setDraft] = useState(""); // the text in the message box
+  const attachments = useAttachments(activeChatId);
+  const [dragging, setDragging] = useState(false);
 
   // Another page may have left a question to start with ("Ask about this").
   useEffect(() => {
@@ -103,7 +106,25 @@ export default function ChatScreen() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // Files can be dropped anywhere on the chat.
+    <div
+      data-testid="chat-drop"
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        const files = Array.from(event.dataTransfer.files);
+        if (files.length) void attachments.add(files);
+      }}
+      className={`flex h-full min-h-0 flex-col ${dragging ? "bg-accent-soft" : ""}`}
+    >
       {/* Screen readers hear "writing" and "finished", not every word as it arrives. */}
       <p className="sr-only" role="status">
         {phase === "streaming" ? "Writing a reply" : ""}
@@ -117,7 +138,8 @@ export default function ChatScreen() {
             {banner}
           </p>
         )}
-        <Composer value={draft} onChange={setDraft} />
+        {dragging && <p role="status" className="mb-2 text-center text-sm text-ink">Drop the files to attach them.</p>}
+        <Composer value={draft} onChange={setDraft} attachments={attachments} />
       </div>
     </div>
   );
