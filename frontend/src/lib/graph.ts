@@ -93,10 +93,6 @@ export function viewGraph(query: ViewQuery): Promise<UserGraph> {
   return authFetch<UserGraph>(`/graph?${params}`);
 }
 
-export function getGraph(limit: number): Promise<UserGraph> {
-  return viewGraph({ maxNodes: limit });
-}
-
 export function getEntity(entityId: number): Promise<EntityDetail> {
   return authFetch<EntityDetail>(`/graph/entities/${entityId}`);
 }
