@@ -26,10 +26,12 @@ from sqlalchemy import func, or_, select, text
 from app.core.config import Settings
 from app.models.document import INDEXED, Document, DocumentChunk
 from app.models.graph import GraphEntity, GraphEntityChunk, GraphRelation, GraphRelationChunk
+from app.rag.citations import cited_numbers, clean_citations  # noqa: F401  (used by the chat stream)
 from app.rag.embeddings import embed_query
 from app.rag.graph_build import READY
 from app.rag.graph_store import normalize_name
 from app.services.chat_stream_types import SessionFactory
+from app.services.graph_service import Scope
 
 SNIPPET_RELATIONS = 25  # how many relations are written into the prompt
 
@@ -55,19 +57,37 @@ class State(TypedDict, total=False):
 
 
 class _Retrieval:
-    def __init__(self, user_id: int, question: str, session_factory: SessionFactory, settings: Settings):
+    def __init__(
+        self, user_id: int, question: str, session_factory: SessionFactory, settings: Settings, scope: Scope
+    ):
+        self.scope = scope
         self.user_id = user_id
         self.question = question
         self.session_factory = session_factory
         self.settings = settings
 
     def _mine(self):
-        """Which documents may be searched: the user's own, personal, fully indexed."""
+        """Which documents may be searched: the user's own, personal, fully indexed, and inside the
+        scope chosen for the chat (all, one collection, or chosen documents)."""
+        chosen = []
+        if self.scope.collection_id is not None:
+            chosen.append(Document.collection_id == self.scope.collection_id)
+        if self.scope.document_ids:
+            chosen.append(Document.document_id.in_(self.scope.document_ids))
         return (
+            *chosen,
             Document.user_id == self.user_id,
             Document.project_id.is_(None),
             Document.status == INDEXED,
             Document.embedding_model == self.settings.embedding_model,
+        )
+
+    def _supported_relations(self):
+        """Relations that a searchable chunk states: following any other would leave the scope."""
+        return GraphRelation.relation_id.in_(
+            select(GraphRelationChunk.relation_id)
+            .join(Document, Document.document_id == GraphRelationChunk.document_id)
+            .where(*self._mine())
         )
 
     # ---- step 1 ----
@@ -126,7 +146,7 @@ class _Retrieval:
         degree: dict[int, int] = {}
         for column in (GraphRelation.source_entity_id, GraphRelation.target_entity_id):
             counted = db.execute(
-                select(column, func.count()).where(column.in_(frontier)).group_by(column)
+                select(column, func.count()).where(column.in_(frontier), self._supported_relations()).group_by(column)
             )
             for entity_id, number in counted:
                 degree[entity_id] = degree.get(entity_id, 0) + number
@@ -169,6 +189,7 @@ class _Retrieval:
                     select(GraphRelation)
                     .where(
                         GraphRelation.user_id == self.user_id,
+                        self._supported_relations(),
                         or_(
                             GraphRelation.source_entity_id.in_(frontier),
                             GraphRelation.target_entity_id.in_(frontier),
@@ -269,10 +290,14 @@ class _Retrieval:
 
 
 def retrieve(
-    user_id: int, question: str, session_factory: SessionFactory, settings: Settings
+    user_id: int,
+    question: str,
+    session_factory: SessionFactory,
+    settings: Settings,
+    scope: Scope | None = None,
 ) -> Iterator[tuple[str, State]]:
     """Run the four steps. Yields (step name, what it found) after each one."""
-    run = _Retrieval(user_id, question, session_factory, settings)
+    run = _Retrieval(user_id, question, session_factory, settings, scope or Scope())
     graph = StateGraph(State)
     steps = ["embed", "entities", "expand", "collect"]
     for name in steps:
@@ -317,11 +342,3 @@ def knowledge_prompt(sources: list[Source], relations: list[dict]) -> str:
         )
         result += "\n\nRELATIONSHIPS (automatic, check them against the sources)\n" + lines
     return result
-
-
-# "[1]", "[1, 3]" and the lenticular form some models write: "【2】"
-_CITATION = re.compile(r"[\[【]\s*(\d+(?:\s*,\s*\d+)*)[^\[\]【】]{0,30}?[\]】]")
-
-
-def cited_numbers(answer: str) -> set[int]:
-    return {int(number) for group in _CITATION.findall(answer) for number in group.split(",")}

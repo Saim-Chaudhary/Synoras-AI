@@ -287,3 +287,15 @@ def rebuild_graph(db: Session, user_id: int, document_id: int) -> Document:
     tasks.queue_graph(document_id, tasks.get_session_factory(), rebuild=document.graph_status == "Ready")
     db.refresh(document)
     return document
+
+
+def own_passage(db: Session, user_id: int, chunk_id: int) -> dict:
+    row = db.execute(
+        select(DocumentChunk, Document.file_name)
+        .join(Document, Document.document_id == DocumentChunk.document_id)
+        .where(DocumentChunk.chunk_id == chunk_id, Document.user_id == user_id)
+    ).first()
+    if row is None:  # deleted or re-indexed since the answer was written, or not yours
+        raise DocumentError("not_found", "This source is no longer available.")
+    chunk, file_name = row
+    return {"chunk_id": chunk.chunk_id, "file_name": file_name, "page_no": chunk.page_no, "text": chunk.text}

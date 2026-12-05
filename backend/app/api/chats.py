@@ -4,6 +4,7 @@ Every endpoint needs a login (get_current_user) and only sees the user's own cha
 """
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -105,7 +106,15 @@ def get_turn(
     404 or 422 and not a broken stream. It also saves the user's message."""
     try:
         chat = chat_service.own_chat(db, user.user_id, chat_id)
-        return chat_service.prepare_turn(db, user.user_id, chat, body.action, body.text, body.use_knowledge)
+        turn = chat_service.prepare_turn(
+            db, user.user_id, chat, body.action, body.text, body.use_knowledge or body.scope is not None
+        )
+        scope = body.scope
+        if scope is None or scope.mode == "all":
+            return turn
+        if scope.mode == "collection":
+            return replace(turn, collection_id=scope.collection_id)
+        return replace(turn, document_ids=tuple(scope.document_ids))
     except ChatError as error:
         raise http_error(error) from None
 

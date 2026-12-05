@@ -11,7 +11,7 @@ from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.models.document import Document
 from app.models.user import User
-from app.schemas.document import DocumentGraph, DocumentMove, DocumentOut
+from app.schemas.document import DocumentGraph, DocumentMove, DocumentOut, Passage
 from app.services import collection_service, document_service
 from app.services.document_service import DocumentError
 
@@ -50,6 +50,15 @@ def upload_document(
 @router.get("", response_model=list[DocumentOut])
 def list_documents(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return with_counts(db, document_service.list_documents(db, user.user_id))
+
+
+@router.get("/chunks/{chunk_id}", response_model=Passage)
+def passage(chunk_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The text of one source of an answer (its [n])."""
+    try:
+        return document_service.own_passage(db, user.user_id, chunk_id)
+    except DocumentError as error:
+        raise http_error(error) from None
 
 
 @router.get("/{document_id}", response_model=DocumentOut)

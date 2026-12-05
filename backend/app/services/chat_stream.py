@@ -43,6 +43,7 @@ from app.routing.types import TIER_FOR_COMPLEXITY, ModelCallError, Tier
 from app.services import title_service
 from app.services.chat_service import Turn, now
 from app.services.chat_stream_types import SessionFactory
+from app.services.graph_service import Scope
 from app.services.routing_note import routing_note
 
 logger = logging.getLogger(__name__)
@@ -98,6 +99,11 @@ def _source_list(used: dict, answer: str) -> list[dict]:
     ]
 
 
+def _clean(used: dict, answer: str) -> str:
+    """Remove source numbers that point to nothing."""
+    return retrieval.clean_citations(answer, {s.number for s in used["sources"]})
+
+
 def _mode(used: dict) -> str:
     if not used["sources"]:
         return "none"
@@ -115,8 +121,9 @@ def _save_reply(
     used: dict | None = None,
 ) -> int:
     """Save the reply as an assistant message and its routing row. Returns the message id."""
+    text = result.text if used is None else _clean(used, result.text)
     with session_factory() as db:
-        message = Message(chat_id=turn.chat_id, sender="assistant", text=result.text, model_used=result.model)
+        message = Message(chat_id=turn.chat_id, sender="assistant", text=text, model_used=result.model)
         db.add(message)
         db.flush()
         db.add(
@@ -216,7 +223,8 @@ def _retrieve(turn: Turn, settings: Settings, session_factory: SessionFactory, s
     """Run the retrieval graph, tell the browser after each step, and return the turn with the
     sources added to the system prompt."""
     found: dict = {}
-    for step, values in retrieval.retrieve(turn.user_id, turn.user_text, session_factory, settings):
+    scope = Scope(collection_id=turn.collection_id, document_ids=turn.document_ids)
+    for step, values in retrieval.retrieve(turn.user_id, turn.user_text, session_factory, settings, scope):
         found.update(values)
         if step == "embed":
             yield _event("retrieval_started", knowledge_base="personal", graph_ready=values["graph_ready"])
@@ -301,6 +309,7 @@ def _answer(
         if state.used is not None:
             yield _event(
                 "sources",
+                text=_clean(state.used, result.text),  # replaces what was streamed
                 mode=_mode(state.used),
                 sources=_source_list(state.used, result.text),
                 entity_count=len(state.used["entity_ids"]),

@@ -52,6 +52,13 @@ class DocumentGraph(BaseModel):
     relations: list[RelationOut]
 
 
+class Passage(BaseModel):
+    chunk_id: int
+    file_name: str
+    page_no: int | None
+    text: str
+
+
 class SearchRequest(BaseModel):
     query: str = Field(max_length=1000)
     top_k: int = Field(default=5, ge=1, le=20)

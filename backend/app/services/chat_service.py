@@ -15,6 +15,7 @@ from app.models.chat import DEFAULT_TITLE, Chat, Message, Subtask
 from app.models.project import Project
 from app.models.retrieval import MessageRetrieval
 from app.schemas.chat import MessageOut, RetrievalOut, RoutingOut
+from app.rag.citations import clean_citations
 from app.services.project_service import project_context_text
 
 # How much of the conversation is sent to the model as context (FR-3). Free plans are small
@@ -134,11 +135,15 @@ def chat_messages(db: Session, chat_id: int) -> list[MessageOut]:
                 estimated_cost_usd=subtask.cost,
                 note=subtask.note,
             )
+        found = used.get(message.message_id)
+        text = message.text
+        if found is not None:  # also tidies replies saved before numbers were checked
+            text = clean_citations(text, {s["number"] for s in found.sources})
         result.append(
             MessageOut(
                 message_id=message.message_id,
                 sender=message.sender,  # type: ignore[arg-type]
-                text=message.text,
+                text=text,
                 model_used=message.model_used,
                 created_at=message.created_at,
                 routing=routing,
@@ -170,6 +175,8 @@ class Turn:
     user_text: str
     prompt: list[dict]  # what is sent to the model: system prompt + recent history
     use_knowledge: bool = False
+    collection_id: int | None = None  # scope: only this collection
+    document_ids: tuple[int, ...] = ()  # scope: only these documents
 
 
 def build_prompt(history: list[tuple[str, str]], project_text: str | None = None) -> list[dict]:

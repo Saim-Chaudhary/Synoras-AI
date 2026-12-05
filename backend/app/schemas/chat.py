@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 # Same limit as the column. Spaces around the title are removed.
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
@@ -50,6 +50,7 @@ class RoutingOut(BaseModel):
 class SourceOut(BaseModel):
     number: int
     document_id: int
+    chunk_id: int | None = None
     file_name: str
     page_no: int | None
     cited: bool  # the answer refers to it
@@ -79,6 +80,22 @@ class ChatDetail(ChatOut):
     messages: list[MessageOut]
 
 
+class KnowledgeScope(BaseModel):
+    """Which documents an answer may use."""
+
+    mode: Literal["all", "collection", "documents"]
+    collection_id: int | None = None
+    document_ids: list[int] = Field(default=[], max_length=200)
+
+    @model_validator(mode="after")
+    def complete(self):
+        if self.mode == "collection" and self.collection_id is None:
+            raise ValueError("Say which collection.")
+        if self.mode == "documents" and not self.document_ids:
+            raise ValueError("Choose at least one document.")
+        return self
+
+
 class SendMessage(BaseModel):
     """What the user wants to do in a chat.
 
@@ -90,4 +107,5 @@ class SendMessage(BaseModel):
 
     action: Literal["send", "regenerate", "edit"] = "send"
     text: str | None = Field(default=None, max_length=MAX_MESSAGE_LENGTH)
-    use_knowledge: bool = False  # answer from the knowledge base
+    use_knowledge: bool = False  # answer from the knowledge base (all documents)
+    scope: KnowledgeScope | None = None  # or only from these; it switches the knowledge base on
