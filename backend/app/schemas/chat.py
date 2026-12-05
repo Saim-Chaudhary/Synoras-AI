@@ -15,8 +15,17 @@ class ChatCreate(BaseModel):
     title: Title | None = None  # empty: the chat starts as "New chat" and gets a title from its first message
 
 
-class ChatRename(BaseModel):
-    title: Title
+class ChatUpdate(BaseModel):
+    """Rename a chat, pin or unpin it, or both."""
+
+    title: Title | None = None
+    pinned: bool | None = None
+
+    @model_validator(mode="after")
+    def something(self):
+        if self.title is None and self.pinned is None:
+            raise ValueError("Send a title or pinned.")
+        return self
 
 
 class ProjectRef(BaseModel):
@@ -32,6 +41,7 @@ class ChatOut(BaseModel):
     chat_id: int
     project_id: int | None = None  # empty for a personal chat
     title: str
+    pinned: bool = False
     created_at: datetime
     updated_at: datetime
 

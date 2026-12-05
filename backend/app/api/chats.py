@@ -16,7 +16,7 @@ from app.core.config import Settings, get_settings
 from app.db.session import get_db, get_session_factory
 from app.models.project import Project
 from app.models.user import User
-from app.schemas.chat import ChatCreate, ChatDetail, ChatOut, ChatRename, ProjectRef, SendMessage
+from app.schemas.chat import ChatCreate, ChatDetail, ChatOut, ChatUpdate, ProjectRef, SendMessage
 from app.services import chat_service
 from app.services.chat_service import ChatError, Turn
 from app.services.chat_stream import SessionFactory, stream_reply
@@ -68,6 +68,7 @@ def open_chat(chat_id: int, user: User = Depends(get_current_user), db: Session 
         project_id=chat.project_id,
         project=ProjectRef(project_id=project.project_id, title=project.title) if project else None,
         title=chat.title,
+        pinned=chat.pinned,
         created_at=chat.created_at,
         updated_at=chat.updated_at,
         messages=chat_service.chat_messages(db, chat.chat_id),
@@ -75,14 +76,14 @@ def open_chat(chat_id: int, user: User = Depends(get_current_user), db: Session 
 
 
 @router.patch("/{chat_id}", response_model=ChatOut)
-def rename_chat(
+def update_chat(
     chat_id: int,
-    body: ChatRename,
+    body: ChatUpdate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     try:
-        return chat_service.rename_chat(db, user.user_id, chat_id, body.title)
+        return chat_service.update_chat(db, user.user_id, chat_id, body.title, body.pinned)
     except ChatError as error:
         raise http_error(error) from None
 

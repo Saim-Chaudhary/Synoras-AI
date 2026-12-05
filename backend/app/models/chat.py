@@ -10,6 +10,7 @@ Where this differs from the SDD data dictionary (decisions A23):
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
@@ -18,6 +19,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -40,6 +42,7 @@ class Chat(Base):
     # Empty for a personal chat. Deleting the project deletes its chats too (BR-13, decisions A27).
     project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.project_id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(150), server_default=DEFAULT_TITLE)
+    pinned: Mapped[bool] = mapped_column(Boolean, server_default=false())  # listed first in the sidebar
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

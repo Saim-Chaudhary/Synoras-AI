@@ -86,13 +86,17 @@ def list_chats(
             Message.chat_id == Chat.chat_id, Message.text.ilike(pattern, escape="\\")
         )
         statement = statement.where(or_(Chat.title.ilike(pattern, escape="\\"), in_a_message))
-    statement = statement.order_by(Chat.updated_at.desc(), Chat.chat_id.desc()).limit(limit)
+    statement = statement.order_by(Chat.pinned.desc(), Chat.updated_at.desc(), Chat.chat_id.desc()).limit(limit)
     return list(db.scalars(statement))
 
 
-def rename_chat(db: Session, user_id: int, chat_id: int, title: str) -> Chat:
+def update_chat(db: Session, user_id: int, chat_id: int, title: str | None, pinned: bool | None) -> Chat:
+    """Rename and/or pin. Neither counts as activity, so the chat keeps its date."""
     chat = own_chat(db, user_id, chat_id)
-    chat.title = title
+    if title is not None:
+        chat.title = title
+    if pinned is not None:
+        chat.pinned = pinned
     db.commit()
     db.refresh(chat)
     return chat
