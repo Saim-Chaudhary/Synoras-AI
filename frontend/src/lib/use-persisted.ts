@@ -28,6 +28,22 @@ function subscribe(callback: () => void): () => void {
   };
 }
 
+// For code outside a component. Always change a value through here, never through localStorage
+// directly: the copy kept in memory would otherwise still hold the old value.
+export function readPersistedBoolean(key: string, fallback: boolean): boolean {
+  return read(key, fallback);
+}
+
+export function writePersistedBoolean(key: string, value: boolean): void {
+  memory.set(key, value);
+  try {
+    window.localStorage.setItem(key, value ? "1" : "0");
+  } catch {
+    // storage blocked: the value lives only until the page is closed
+  }
+  listeners.forEach((listener) => listener());
+}
+
 export function usePersistedBoolean(
   key: string,
   fallback: boolean,
@@ -38,18 +54,7 @@ export function usePersistedBoolean(
     () => fallback, // what the server renders
   );
 
-  const setValue = useCallback(
-    (next: boolean) => {
-      memory.set(key, next);
-      try {
-        window.localStorage.setItem(key, next ? "1" : "0");
-      } catch {
-        // storage blocked: the value lives only until the page is closed
-      }
-      listeners.forEach((listener) => listener());
-    },
-    [key],
-  );
+  const setValue = useCallback((next: boolean) => writePersistedBoolean(key, next), [key]);
 
   return [value, setValue];
 }

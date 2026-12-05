@@ -10,6 +10,7 @@
 
 import { API_BASE_URL, ApiError, readError } from "@/lib/api";
 import { clearToken, getToken } from "@/lib/auth";
+import type { Retrieval } from "@/lib/chats";
 
 // The events the backend sends, in this order (see backend/app/services/chat_stream.py).
 export type ServerEvent =
@@ -25,6 +26,21 @@ export type ServerEvent =
       };
     }
   | { event: "fallback"; data: { from_tier: string; to_tier: string; reason: string } }
+  // Only with "Use knowledge base" (SDD Table 4.2.1):
+  | { event: "retrieval_started"; data: { knowledge_base: string; graph_ready: boolean } }
+  | { event: "entities_found"; data: { entities: { entity_id: number; name: string; score: number }[] } }
+  | {
+      event: "graph_expanded";
+      data: {
+        entities: { entity_id: number; name: string; hop: number }[];
+        relations: { relation_id: number; source: number; target: number; label: string; hop: number }[];
+      };
+    }
+  | {
+      event: "chunks_collected";
+      data: { chunks: { chunk_id: number; document_id: number; file_name: string; page_no: number | null }[] };
+    }
+  | { event: "sources"; data: Retrieval }
   | { event: "token"; data: { text: string } }
   | {
       event: "done";
@@ -71,7 +87,7 @@ function parseFrame(frame: string): ServerEvent | null {
 // (wrong chat, empty message, server down). Pass an AbortSignal to stop listening (the Stop button).
 export async function streamMessage(
   chatId: number,
-  body: { action: SendAction; text?: string },
+  body: { action: SendAction; text?: string; use_knowledge?: boolean },
   onEvent: (event: ServerEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {

@@ -12,6 +12,7 @@ import { formatCost, formatSeconds, plannedTierFromNote, tierLabel } from "@/lib
 import type { UiMessage } from "./chat-provider";
 import CopyButton from "./copy-button";
 import Markdown from "./markdown";
+import ReplySources, { retrievalSummary } from "./reply-sources";
 
 // The small note under each reply: tier used, model, complexity, time and estimated cost.
 // Numbers are in the mono face so the columns of digits line up from one reply to the next.
@@ -28,6 +29,7 @@ function RoutingNote({ message }: { message: UiMessage }) {
   ];
   if (planned && planned !== routing.tier) parts.push(`fell back from ${tierLabel(planned)}`);
   if (message.stopped) parts.push("stopped");
+  if (message.retrieval) parts.push(retrievalSummary(message.retrieval));
   return (
     <p className="font-mono text-xs tabular-nums leading-5 text-ink-faint" data-testid="routing-note">
       {parts.join(" · ")}
@@ -122,6 +124,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, on
           <Markdown text={message.text} />
         </div>
       )}
+      {message.retrieval && !message.pending && <ReplySources retrieval={message.retrieval} />}
       {message.pending && !showMascot && (
         <p className="flex items-center gap-2 text-sm text-ink-muted">
           {/* Thinking: the moving logo. Writing: a small coral dot that pulses (the "live point"). */}

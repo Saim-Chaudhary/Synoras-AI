@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { moveKnowledgeChoice, readKnowledgeChoice } from "@/components/chat/use-knowledge-choice";
 import type { MascotTier } from "@/components/mascot/mascot";
 import { ApiError } from "@/lib/api";
 import {
@@ -28,6 +29,7 @@ import {
   renameChat as renameChatApi,
   type ChatSummary,
   type ProjectRef,
+  type Retrieval,
   type Routing,
   type ServerMessage,
 } from "@/lib/chats";
@@ -44,6 +46,7 @@ export type UiMessage = {
   sender: "user" | "assistant";
   text: string;
   routing: Routing | null; // tier, time and estimated cost (replies only)
+  retrieval: Retrieval | null; // sources, for a reply from the knowledge base
   pending: boolean; // the reply is still being written
   stopped: boolean; // the user pressed Stop
   failed: boolean; // the user's message could not be sent
@@ -120,6 +123,7 @@ function fromServer(message: ServerMessage): UiMessage {
     sender: message.sender,
     text: message.text,
     routing: message.routing,
+    retrieval: message.retrieval,
     pending: false,
     stopped: false,
     failed: false,
@@ -135,6 +139,7 @@ function blank(sender: "user" | "assistant", text: string, pending: boolean): Ui
     sender,
     text,
     routing: null,
+    retrieval: null,
     pending,
     stopped: false,
     failed: false,
@@ -334,6 +339,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       let started = false; // the server has accepted the message
       let finished = false; // a "done" or "error" event arrived
 
+      let plannedTier: MascotTier = "local";
+      // While the knowledge base is searched, the reply says what is happening.
+      const searching = (notice: string) =>
+        setState((s) => ({
+          ...s,
+          mascot: { state: "thinking" },
+          messages: updateLast(s.messages, (m) => ({ ...m, notice })),
+        }));
+
       const interrupted = (message: string) =>
         setState((s) => ({
           ...s,
@@ -359,7 +373,24 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             return { ...s, messages };
           });
           const tier = event.data.planned_tier as MascotTier;
+          plannedTier = tier;
           setState((s) => ({ ...s, mascot: { state: "routing", tier } }));
+        } else if (event.event === "retrieval_started") {
+          searching("Searching your documents...");
+        } else if (event.event === "entities_found") {
+          searching(`Found ${event.data.entities.length} related entities...`);
+        } else if (event.event === "graph_expanded") {
+          searching(`Following ${event.data.relations.length} relations...`);
+        } else if (event.event === "chunks_collected") {
+          const count = event.data.chunks.length;
+          setState((s) => ({
+            ...s,
+            mascot: { state: "routing", tier: plannedTier },
+            messages: updateLast(s.messages, (m) => ({ ...m, notice: `Reading ${count} sections...` })),
+          }));
+        } else if (event.event === "sources") {
+          const retrieval = event.data;
+          setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, retrieval })) }));
         } else if (event.event === "fallback") {
           const note = `${tierLabel(event.data.from_tier)} is unavailable, using ${tierLabel(event.data.to_tier)}...`;
           const tier = event.data.to_tier as MascotTier;
@@ -417,7 +448,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       };
 
       try {
-        await streamMessage(chatId, { action, text }, handle, controller.signal);
+        const body = { action, text, use_knowledge: readKnowledgeChoice(chatId) };
+        await streamMessage(chatId, body, handle, controller.signal);
         if (isActive() && !finished) interrupted("The connection closed before the reply was finished.");
       } catch (error) {
         if (!isActive()) return;
@@ -472,6 +504,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           });
           if (!chat) return;
           chatId = chat.chat_id;
+          moveKnowledgeChoice(chat.chat_id);
           setState((s) => ({
             ...s,
             activeChatId: chat.chat_id,

@@ -5,6 +5,7 @@ import { type FormEvent, type KeyboardEvent } from "react";
 import { ArrowUpIcon, StopIcon } from "@/components/icons";
 
 import { useChat } from "./chat-provider";
+import { useKnowledgeChoice } from "./use-knowledge-choice";
 
 // The message box at the bottom of the chat. Enter sends, Shift+Enter makes a new line.
 // While a reply is being written the Send button becomes "Stop generating" (amber: the live point).
@@ -15,7 +16,8 @@ type Props = {
 };
 
 export default function Composer({ value, onChange }: Props) {
-  const { phase, send, stop } = useChat();
+  const { phase, send, stop, activeChatId } = useChat();
+  const [useKnowledge, setUseKnowledge] = useKnowledgeChoice(activeChatId);
   const streaming = phase === "streaming";
 
   function submit(event?: FormEvent) {
@@ -52,7 +54,16 @@ export default function Composer({ value, onChange }: Props) {
           className="block max-h-52 w-full resize-none overflow-y-auto bg-transparent px-2 py-1 text-[15px] leading-6 text-ink [field-sizing:content] focus:outline-none"
         />
         <div className="mt-2 flex items-center justify-between gap-3">
-          <p className="hidden px-2 text-xs text-ink-faint sm:block">Enter to send, Shift+Enter for a new line</p>
+          <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 px-2 text-sm text-ink-muted">
+            <input
+              type="checkbox"
+              checked={useKnowledge}
+              onChange={(event) => setUseKnowledge(event.target.checked)}
+              className="size-4 accent-accent"
+            />
+            Use knowledge base
+          </label>
+          <p className="hidden px-2 text-xs text-ink-faint lg:block">Enter to send, Shift+Enter for a new line</p>
           {streaming ? (
             <button
               type="button"

@@ -21,6 +21,22 @@ export type Routing = {
   note: string | null;
 };
 
+// What a reply from the knowledge base used.
+export type ReplySource = {
+  number: number; // the [n] in the answer
+  document_id: number;
+  file_name: string;
+  page_no: number | null;
+  cited: boolean;
+};
+
+export type Retrieval = {
+  mode: "graph" | "similarity" | "none";
+  entity_count: number;
+  relation_count: number;
+  sources: ReplySource[];
+};
+
 export type ServerMessage = {
   message_id: number;
   sender: "user" | "assistant";
@@ -28,6 +44,7 @@ export type ServerMessage = {
   model_used: string | null;
   created_at: string;
   routing: Routing | null;
+  retrieval: Retrieval | null;
 };
 
 // The project a chat belongs to (shown in the chat's header).
