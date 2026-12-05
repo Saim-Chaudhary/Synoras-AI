@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     openrouter_model: str = ""  # stronger cloud tier (High)
     ollama_model: str = ""  # local tier (Low); empty until Ollama is installed
     ollama_base_url: str = "http://localhost:11434"
+    # A small PC loads and runs a local model slowly, so it gets longer than the cloud models.
+    ollama_timeout_seconds: int = 120
 
     # Local defaults for the services Docker will run later.
     # Docker maps the container's 5432 to port 5433 on your PC (a Windows PostgreSQL uses 5432).

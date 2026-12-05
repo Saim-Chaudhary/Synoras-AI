@@ -24,6 +24,7 @@ from langchain_openai import ChatOpenAI
 
 from app.core.config import Settings, get_settings
 from app.routing.pricing import estimate_cost
+from app.routing.think_filter import ThinkFilter, strip_think
 from app.routing.types import ModelCallError, Tier
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
@@ -69,7 +70,8 @@ def build_model(tier: Tier, settings: Settings):
             model=settings.ollama_model,
             base_url=settings.ollama_base_url,
             num_predict=MAX_OUTPUT_TOKENS,
-            client_kwargs={"timeout": REQUEST_TIMEOUT_SECONDS},
+            reasoning=False,  # thinking OFF: slower, and small models spend all their tokens on it
+            client_kwargs={"timeout": settings.ollama_timeout_seconds},
         )
 
     if tier is Tier.SMALL_CLOUD:
@@ -135,6 +137,17 @@ def to_call_error(error: Exception, tier: Tier, settings: Settings) -> ModelCall
             "Install Ollama and start it.",
             tier,
         )
+    # The local model is there but cannot answer: too slow, or (status 500) it does not fit in
+    # the computer's memory. "unavailable" lets the next tier up answer instead.
+    if tier is Tier.LOCAL and (
+        isinstance(error, httpx.TimeoutException)
+        or (isinstance(error, ollama.ResponseError) and error.status_code >= 500)
+    ):
+        return ModelCallError(
+            "unavailable",
+            f"Local model '{name}' could not answer (too slow, or not enough free memory).",
+            tier,
+        )
     if isinstance(error, ollama.ResponseError) and error.status_code == 404:
         return ModelCallError(
             "model_not_found",
@@ -179,6 +192,8 @@ def call_model(
 
     seconds = round(time.perf_counter() - started, 3)
     text = _text_of(response)
+    if tier is Tier.LOCAL:
+        text = strip_think(text)
     if not text:
         raise ModelCallError(
             "other",
@@ -275,14 +290,20 @@ class StreamedReply:
         for attempt in range(MAX_RETRIES + 1):
             stream = None
             full = None
+            # Only the local tier needs the think filter (see think_filter.py).
+            think = ThinkFilter() if self.tier is Tier.LOCAL else None
             try:
                 stream = iter(model.stream(self.messages))
                 for chunk in stream:
                     full = chunk if full is None else full + chunk
-                    piece = chunk.text
+                    piece = think.feed(chunk.text) if think else chunk.text
                     if piece:
                         self.text += piece
                         yield piece
+                rest = think.flush() if think else ""
+                if rest:
+                    self.text += rest
+                    yield rest
                 break
             except ModelCallError:
                 raise
