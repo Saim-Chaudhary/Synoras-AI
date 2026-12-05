@@ -31,6 +31,18 @@ class Settings(BaseSettings):
     # A small PC loads and runs a local model slowly, so it gets longer than the cloud models.
     ollama_timeout_seconds: int = 120
 
+    # Documents (knowledge base). Uploaded files are kept on disk in upload_dir; the database
+    # keeps only their path.
+    upload_dir: Path = ENV_FILE.parent / "uploads"
+    max_upload_mb: int = 20  # FR-14
+    chunk_size: int = 1000  # characters in one piece of a document
+    chunk_overlap: int = 150  # characters two neighbouring pieces share
+    # Embeddings come from a local Ollama model (decisions A20). Use the SAME model on every PC.
+    # The database column holds exactly 768 numbers: another size needs a new migration.
+    embedding_model: str = "nomic-embed-text"
+    embedding_dimensions: int = 768
+    embedding_batch_size: int = 16
+
     # Local defaults for the services Docker will run later.
     # Docker maps the container's 5432 to port 5433 on your PC (a Windows PostgreSQL uses 5432).
     # 127.0.0.1, not "localhost": "localhost" tries IPv6 first, and Docker only listens on IPv4.
