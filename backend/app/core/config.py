@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     # keeps only their path.
     upload_dir: Path = ENV_FILE.parent / "uploads"
     max_upload_mb: int = 20  # FR-14
+    max_documents_per_user: int = 200
+    max_documents_per_collection: int = 50  # "Unsorted" has no limit of its own
     chunk_size: int = 1000  # characters in one piece of a document
     chunk_overlap: int = 150  # characters two neighbouring pieces share
     # Embeddings come from a local Ollama model (decisions A20). Use the SAME model on every PC.

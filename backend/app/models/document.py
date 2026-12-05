@@ -30,6 +30,8 @@ class Document(Base):
         CheckConstraint("file_type IN ('PDF', 'TXT', 'MD')", name="file_type_valid"),
         CheckConstraint("graph_status IN ('Pending', 'Extracting', 'Ready', 'Failed')", name="graph_status_valid"),
         Index("ix_documents_user_id_project_id", "user_id", "project_id"),
+        Index("ix_documents_collection_id", "collection_id"),
+        Index("ix_documents_user_id_file_hash", "user_id", "file_hash"),
     )
 
     document_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -37,6 +39,10 @@ class Document(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"))
     # Empty = the personal knowledge base. Project uploads come later (FR-14).
     project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.project_id", ondelete="CASCADE"))
+    # Empty = "Unsorted". Deleting a collection empties it (decisions A41).
+    collection_id: Mapped[int | None] = mapped_column(ForeignKey("collections.collection_id", ondelete="SET NULL"))
+    # SHA-256 of the file, to refuse the same file twice. Empty only if an old file could not be read.
+    file_hash: Mapped[str | None] = mapped_column(String(64))
     file_name: Mapped[str] = mapped_column(String(200))  # the name the user's file had
     file_path: Mapped[str] = mapped_column(String(255))  # where it is, inside the upload folder
     file_type: Mapped[str] = mapped_column(String(10))
