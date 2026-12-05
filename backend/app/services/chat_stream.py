@@ -7,8 +7,10 @@ Server-Sent Event. In order, a normal answer sends:
     fallback   (only if a tier could not answer) which tier failed and which is tried next
     token      one piece of the reply text, as many times as the model writes pieces
     done       the reply is saved: message id, tier used, time, tokens, estimated cost
-    title      (only after the first message of a chat) the new chat title
     error      instead of done, if no model could answer
+
+A new chat also gets a short title. It is written AFTER the reply, in its own background thread
+(services/title_service.py), so the stream ends at "done" and never waits for it.
 
 Two rules shape the code (decisions A24):
   * Before the first token we may still switch to the next tier up. After it we may not: the user
@@ -24,28 +26,23 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 
 from fastapi.sse import ServerSentEvent
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.models.chat import DEFAULT_TITLE, Chat, Message, Subtask
+from app.models.chat import Chat, Message, Subtask
 from app.routing.classifier import Rating, rate
 from app.routing.model_client import ModelResult, StreamedReply, model_name_for
-from app.routing.router import FALLBACK_KINDS, call_with_fallback, tiers_from
+from app.routing.router import FALLBACK_KINDS, tiers_from
 from app.routing.types import TIER_FOR_COMPLEXITY, ModelCallError, Tier
+from app.services import title_service
 from app.services.chat_service import Turn, now
+from app.services.routing_note import routing_note
 
 logger = logging.getLogger(__name__)
 
 SessionFactory = Callable[[], AbstractContextManager[Session]]
 
 SUBTASK_DESCRIPTION_LENGTH = 500
-TITLE_MAX_LENGTH = 60
-TITLE_PROMPT = (
-    "Write a short title for a chat that starts with the message below. "
-    "Use at most 6 words, no quotes and no full stop at the end. "
-    "Reply with the title only.\n\nMessage:\n{text}"
-)
 
 
 def _event(name: str, **data) -> ServerSentEvent:
@@ -80,17 +77,6 @@ def _failure_message(failures: list[str]) -> str:
     return "No model could answer. " + " | ".join(failures)
 
 
-def _note(planned: Tier, used: Tier, failures: list[str], extra: str | None, estimated: bool) -> str | None:
-    parts = []
-    if failures:
-        parts.append(f"Planned {planned.value}, answered by {used.value}. Unavailable: " + " | ".join(failures))
-    if estimated:
-        parts.append("Token counts estimated from the text length (the provider sent none).")
-    if extra:
-        parts.append(extra)
-    return " ".join(parts) or None
-
-
 def _save_reply(
     session_factory: SessionFactory,
     turn: Turn,
@@ -115,7 +101,7 @@ def _save_reply(
                 model_used=result.model,
                 response_time=result.seconds,
                 cost=result.estimated_cost_usd,
-                note=_note(planned, result.tier, failures, extra_note, result.usage_estimated),
+                note=routing_note(planned, result.tier, failures, extra_note, result.usage_estimated),
             )
         )
         chat = db.get(Chat, turn.chat_id)
@@ -123,64 +109,6 @@ def _save_reply(
             chat.updated_at = now()
         db.commit()
         return message.message_id
-
-
-def _clean_title(text: str) -> str:
-    first_line = text.strip().splitlines()[0] if text.strip() else ""
-    title = first_line.strip().strip("\"'`*# ").rstrip(".")
-    return title[:TITLE_MAX_LENGTH].strip()
-
-
-def _fallback_title(user_text: str) -> str:
-    text = " ".join(user_text.split())
-    return text if len(text) <= 40 else text[:39].rstrip() + "…"
-
-
-def _make_title(session_factory: SessionFactory, turn: Turn, settings: Settings, reply_id: int) -> str | None:
-    """Give a new chat a short title from its first message, using the Low tier (or the next tier
-    up if it is unavailable). Returns the title, or None when the chat already has its own title."""
-    with session_factory() as db:
-        chat = db.get(Chat, turn.chat_id)
-        user_messages = db.scalar(
-            select(func.count()).select_from(Message).where(
-                Message.chat_id == turn.chat_id, Message.sender == "user"
-            )
-        )
-        if chat is None or chat.title != DEFAULT_TITLE or user_messages != 1:
-            return None  # renamed already, or not the first message
-
-    title = ""
-    try:
-        result, failures = call_with_fallback(
-            tiers_from(Tier.LOCAL), TITLE_PROMPT.format(text=turn.user_text[:1000]), settings
-        )
-        title = _clean_title(result.text)
-        with session_factory() as db:
-            db.add(
-                Subtask(
-                    message_id=reply_id,
-                    kind="title",
-                    description="Generate a chat title",
-                    complexity="Low",
-                    tier=result.tier.value,
-                    model_used=result.model,
-                    response_time=result.seconds,
-                    cost=result.estimated_cost_usd,
-                    note=_note(Tier.LOCAL, result.tier, failures, None, False),
-                )
-            )
-            db.commit()
-    except ModelCallError as error:
-        logger.info("Chat title: no model could write it (%s)", error.message)
-
-    title = title or _fallback_title(turn.user_text)
-    with session_factory() as db:
-        chat = db.get(Chat, turn.chat_id)
-        if chat is None or chat.title != DEFAULT_TITLE:
-            return None  # the user renamed it while the title was being written
-        chat.title = title
-        db.commit()
-    return title
 
 
 def save_unfinished(turn: Turn, session_factory: SessionFactory, state: StreamState) -> None:
@@ -290,6 +218,8 @@ def _answer(
         if not state.claim():
             return  # the clean-up already saved the partial reply
         message_id = _save_reply(session_factory, turn, rating, planned, result, state.failures)
+        # Started before "done" is sent, so it still happens if the browser leaves right away.
+        title_service.start_title_job(session_factory, turn, settings, message_id)
         yield _event(
             "done",
             message_id=message_id,
@@ -306,7 +236,4 @@ def _answer(
             actual_cost_usd=result.actual_cost_usd,
             usage_estimated=result.usage_estimated,
         )
-        title = _make_title(session_factory, turn, settings, message_id)
-        if title:
-            yield _event("title", chat_id=turn.chat_id, title=title)
         return

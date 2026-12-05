@@ -117,7 +117,7 @@ async def send_message(
     session_factory: SessionFactory = Depends(get_session_factory),
 ) -> AsyncIterator[ServerSentEvent]:
     """Send a message and receive the reply as a stream of Server-Sent Events:
-    start, fallback, token (many), done, title, or error. See services/chat_stream.py.
+    start, fallback, token (many), done, or error. See services/chat_stream.py.
 
     The stream is a blocking generator. `pump` runs it in a thread and saves a half written reply
     when the browser disconnects (Stop generating), see services/event_pump.py."""

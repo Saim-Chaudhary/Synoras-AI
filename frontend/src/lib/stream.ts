@@ -44,7 +44,6 @@ export type ServerEvent =
         usage_estimated: boolean;
       };
     }
-  | { event: "title"; data: { chat_id: number; title: string } }
   | {
       event: "error";
       data: { kind: string; message: string; partial_saved: boolean; message_id?: number };

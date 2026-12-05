@@ -1,5 +1,6 @@
 """POST /chats/{id}/messages: the streamed reply, with fake models (no network, no tokens)."""
 
+import threading
 from contextlib import nullcontext
 
 import httpx
@@ -9,7 +10,7 @@ from sqlalchemy import func, select
 
 from app.models.chat import Chat, Message, Subtask
 from app.routing.types import ModelCallError, Tier
-from app.services import chat_service
+from app.services import chat_service, title_service
 from app.services.chat_stream import stream_reply
 from tests.chat_helpers import (
     HIGH,
@@ -81,7 +82,7 @@ def test_the_stream_has_the_expected_events_and_saves_everything(client, alice, 
     status, events = send(client, alice, chat_id, LOW)
 
     assert status == 200
-    assert names(events) == ["start", "token", "token", "token", "done", "title"]
+    assert names(events) == ["start", "token", "token", "token", "done"]
     start = events[0][1]
     assert start["complexity"] == "Low" and start["planned_tier"] == "local"
     assert "".join(data["text"] for name, data in events if name == "token") == "Hello there!"
@@ -93,7 +94,6 @@ def test_the_stream_has_the_expected_events_and_saves_everything(client, alice, 
     assert done["seconds"] >= 0
     assert (done["tokens_in"], done["tokens_out"]) == (12, 34)
     assert done["estimated_cost_usd"] == 0.0 and done["actual_cost_usd"] == 0.0
-    assert dict(events)["title"]["title"] == "Greeting"
 
     opened = client.get(f"/chats/{chat_id}", headers=alice).json()
     assert opened["title"] == "Greeting"
@@ -190,7 +190,7 @@ def test_local_not_installed_falls_back_to_the_small_cloud_tier_and_says_so(clie
 
     _, events = send(client, alice, chat_id, LOW)
 
-    assert names(events) == ["start", "fallback", "token", "token", "done", "title"]
+    assert names(events) == ["start", "fallback", "token", "token", "done"]
     fallback = dict(events)["fallback"]
     assert (fallback["from_tier"], fallback["to_tier"]) == ("local", "small_cloud")
     assert "Ollama is not installed" in fallback["reason"]
@@ -396,13 +396,16 @@ def test_sending_needs_a_login(client, chat_id, models):
 # ---------- titles (decisions A24) ----------
 
 
+def title_of(client, headers, chat_id: int) -> str:
+    return client.get(f"/chats/{chat_id}", headers=headers).json()["title"]
+
+
 def test_the_title_is_only_made_after_the_first_message(client, alice, chat_id, models):
     fake = FakeChat(replies=(("a1",), ("a2",)), title="First title")
     models[Tier.LOCAL] = fake
-    _, first = send(client, alice, chat_id, "hello")
-    _, second = send(client, alice, chat_id, "hello again")
-    assert "title" in names(first)
-    assert "title" not in names(second)
+    send(client, alice, chat_id, "hello")
+    send(client, alice, chat_id, "hello again")
+    assert title_of(client, alice, chat_id) == "First title"
     assert len(fake.invoke_calls) == 1
 
 
@@ -410,8 +413,7 @@ def test_a_title_the_user_chose_is_never_replaced(client, alice, models):
     chat_id = client.post("/chats", json={"title": "My own title"}, headers=alice).json()["chat_id"]
     fake = FakeChat()
     models[Tier.LOCAL] = fake
-    _, events = send(client, alice, chat_id, "hello")
-    assert "title" not in names(events)
+    send(client, alice, chat_id, "hello")
     assert fake.invoke_calls == []  # no model call was spent on it
     assert client.get(f"/chats/{chat_id}", headers=alice).json()["title"] == "My own title"
 
@@ -419,14 +421,43 @@ def test_a_title_the_user_chose_is_never_replaced(client, alice, models):
 def test_if_the_title_model_fails_the_title_is_the_start_of_the_message(client, alice, chat_id, models):
     models[Tier.LOCAL] = FakeChat(title_error=ModelCallError("other", "no title today", Tier.LOCAL))
     _, events = send(client, alice, chat_id, "hello there my friend")
-    assert dict(events)["title"]["title"] == "hello there my friend"
+    assert title_of(client, alice, chat_id) == "hello there my friend"
     assert "done" in names(events)  # the answer was not affected
 
 
 def test_a_messy_title_from_the_model_is_cleaned(client, alice, chat_id, models):
     models[Tier.LOCAL] = FakeChat(title='"**Trip planning for Lahore.**"\nHere is why...')
+    send(client, alice, chat_id, "hello")
+    assert title_of(client, alice, chat_id) == "Trip planning for Lahore"
+
+
+def test_the_stream_ends_without_waiting_for_the_title(client, alice, chat_id, models, monkeypatch):
+    """The title model is held back. The reply stream must still finish (so the Stop button goes
+    away), the chat keeps its old title, and the new one appears once the model answers."""
+    release = threading.Event()
+    threads = []
+
+    class SlowTitle(FakeChat):
+        def invoke(self, prompt):
+            assert release.wait(10), "the stream waited for the title"
+            return super().invoke(prompt)
+
+    def real_thread(job):
+        thread = threading.Thread(target=job, daemon=True)
+        threads.append(thread)
+        thread.start()
+        return thread
+
+    monkeypatch.setattr(title_service, "run_in_background", real_thread)
+    models[Tier.LOCAL] = SlowTitle(title="Late title")
+
     _, events = send(client, alice, chat_id, "hello")
-    assert dict(events)["title"]["title"] == "Trip planning for Lahore"
+
+    assert names(events)[-1] == "done"
+    assert threads[0].is_alive()  # the stream is over, the title is still being written
+    release.set()
+    threads[0].join(10)
+    assert title_of(client, alice, chat_id) == "Late title"
 
 
 # ---------- privacy ----------

@@ -57,6 +57,10 @@ type Phase = "idle" | "loading" | "streaming";
 export type ChatMascotState = { state: "idle" | "thinking" | "routing" | "error"; tier?: MascotTier };
 const MASCOT_ERROR_MS = 6000;
 
+// A new chat's title is written after the reply (title_service.py), so we ask for it a few times:
+// often at first, then slowly, for about three minutes (a local model can be that slow).
+const TITLE_WAITS_MS = [1000, 1500, 2000, 3000, 4000, 6000, 8000, ...Array<number>(16).fill(10000)];
+
 type State = {
   chats: ChatSummary[];
   chatsStatus: "loading" | "ready" | "error";
@@ -292,6 +296,28 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [state.mascot]);
 
+  // Runs on its own, next to everything else: the old title stays until the new one arrives.
+  const watchTitle = useCallback(async (chatId: number) => {
+    for (const wait of TITLE_WAITS_MS) {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      let title: string;
+      try {
+        title = (await getChat(chatId)).title;
+      } catch (error) {
+        // deleted or logged out: stop asking. Anything else may pass, so try again.
+        if (error instanceof ApiError && (error.status === 404 || error.status === 401)) return;
+        continue;
+      }
+      if (title === NEW_CHAT_TITLE) continue;
+      setState((s) => ({
+        ...s,
+        title: s.activeChatId === chatId ? title : s.title,
+        chats: s.chats.map((c) => (c.chat_id === chatId ? { ...c, title } : c)),
+      }));
+      return;
+    }
+  }, []);
+
   const runStream = useCallback(
     async (chatId: number, action: SendAction, text?: string) => {
       const controller = new AbortController();
@@ -319,14 +345,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         }));
 
       const handle = (event: ServerEvent) => {
-        if (event.event === "title") {
-          setState((s) => ({
-            ...s,
-            title: s.activeChatId === event.data.chat_id ? event.data.title : s.title,
-            chats: s.chats.map((c) => (c.chat_id === event.data.chat_id ? { ...c, title: event.data.title } : c)),
-          }));
-          return;
-        }
         if (!isActive()) return;
 
         if (event.event === "start") {
@@ -357,6 +375,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           }));
         } else if (event.event === "done") {
           finished = true;
+          if (stateRef.current.title === NEW_CHAT_TITLE) void watchTitle(chatId);
           const d = event.data;
           const routing: Routing = {
             complexity: d.complexity,
@@ -431,7 +450,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         if (isActive()) setState((s) => (s.phase === "streaming" ? { ...s, phase: "idle" } : s));
       }
     },
-    [goToLogin],
+    [goToLogin, watchTitle],
   );
 
   const send = useCallback(
