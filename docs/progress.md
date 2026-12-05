@@ -66,10 +66,9 @@ Rules now in force (see `decisions.md` A6 to A9):
     - [ ] Tune the merge threshold with more documents (duplicate names can remain)
     - [ ] Test with `EXTRACTION_PROVIDER=ollama`, `openrouter` and `router` on real models
     - [ ] Quality-check rerun on the stronger model (G3)
-  - [ ] **Phase 5.3 Graph retrieval** (FR-17, BR-27, PER-12)
-    - [ ] LangGraph graph of steps: embed, entities found, graph expanded (2 steps), chunks collected, answer; fallback to similarity search
-    - [ ] Answer with source references; "the documents do not contain an answer" message; everything scoped to the user and project
-    - [ ] Streamed answer over Server-Sent Events with the events of SDD Table 4.2.1
+  - [x] **Phase 5.3 Graph retrieval** (FR-17, BR-27; decisions A38; PER-12 not measured)
+    - [x] LangGraph retrieval with similarity fallback; cited sources; stream events; toggle per chat
+    - [ ] Test on a larger document: the 6-piece test document is sent whole, so it cannot show what the graph adds
   - [ ] **Phase 5.4 Live graph panel** (FR-28, USE-8, PER-13)
     - [ ] Endpoint that returns the graph for the panel (at most 150 entities by default)
     - [ ] Chat side panel with the tabs Memories and Knowledge graph; graph drawn with Cytoscape.js (approved); highlight driven by the events (instant color change, no animation)
@@ -103,7 +102,7 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [x] **Stage 1:** local model with thinking off (decisions A30) and the mascot (A31). 242 backend tests; checked in a browser, light and dark.
 - [x] **Stage 2:** upload, chunks, embeddings (phase 5.1; decisions A35). 261 backend tests; tried with real Ollama, Celery worker and browser
 - [x] **Stage 3:** entity and relation extraction (phase 5.2; decisions A36). 273 backend tests; real Groq run on the 2-piece sample
-- [ ] **Stage 4:** graph retrieval in chat (phase 5.3)
+- [x] **Stage 4:** graph retrieval in chat (phase 5.3; decisions A38). 290 backend tests; real questions on the HCI assignment
 - [ ] **Stage 5:** live graph panel (phase 5.4)
 - [ ] **Follow-up after Stage 5:** project knowledge bases, upload inside a project (FR-14)
 - [ ] Later: wire the mascot's "saved" and "conflict" states (Memory steps)
@@ -120,3 +119,9 @@ Rules now in force (see `decisions.md` A6 to A9):
 ## Optional, later
 - [ ] Password reset (needs an email service; not in version 1.0)
 - [ ] Testing the memory conflict detector (target 85% precision, 80% recall) and routing savings (target 30%)
+
+## Known limitations (knowledge base)
+- **Duplicate entities are not always merged.** "Machine" and "Metro ticket vending machine" score 0.917, under the threshold of 0.93. Lowering it is not safe: "Evaluation with Users" and "Evaluation without Users" (0.89) must stay apart. **Idea for later:** let a model judge pairs that are close but below the threshold ("same thing or not?").
+- **Some relations are wrong or reversed.** Retrieval treats them as hints; the source text is what the answer must follow.
+- **A document question rated High fails without an OpenRouter key** ("What is evaluation without users?" is rated High because of mixed signals). Add the key, or later let High fall back to the smaller cloud model.
+- **Low questions are answered by the small local model**, which is slow on the test PC (23 to 47 s) and may follow the citation instruction poorly.

@@ -314,3 +314,10 @@ Not built yet.
 6. The Knowledge Base page shows the progress, the number of entities and relations, and a list (`GET /documents/{id}/graph`).
 
 **After pulling new code, restart the worker:** unlike the backend server, it does not reload by itself.
+
+## Asking the knowledge base in chat
+
+1. The user ticks **Use knowledge base** under the message box (remembered for that chat) and sends a question.
+2. The backend rates the question as usual, then `app/rag/retrieval.py` finds entities, follows relations and collects sections. The browser shows each step.
+3. The sections are numbered and added to the instructions of the model. The answer streams in with [1], [2] citations.
+4. Under the reply: the cited file and page, the other sections searched, and in the routing line the search mode.
