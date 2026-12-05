@@ -65,6 +65,15 @@ class Settings(BaseSettings):
 
     # Two entities of the same type this similar are merged (0 to 1). 0 = merge equal names only.
     entity_merge_similarity: float = 0.93
+    # Between this and the value above, the model is asked "same thing?" (decisions A42).
+    entity_merge_ask_similarity: float = 0.85
+    merge_max_questions: int = 20  # pairs asked per document (10 pairs in one call)
+    known_names_limit: int = 40  # names already known, given to the model while extracting
+    link_max_entities: int = 40  # sent to the one linking call per document
+    link_max_relations: int = 15  # new cross-piece relations kept per document
+    # An entity with more relations than this is a "hub": only a few of them are followed in chat.
+    retrieval_hub_degree: int = 8
+    retrieval_hub_neighbours: int = 4
 
     # Local defaults for the services Docker will run later.
     # Docker maps the container's 5432 to port 5433 on your PC (a Windows PostgreSQL uses 5432).

@@ -10,7 +10,7 @@ every chunk that mentions it. Where this differs from the SDD (decisions A36):
 from datetime import datetime
 
 from pgvector.sqlalchemy import VECTOR
-from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, false, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -40,6 +40,8 @@ class GraphEntity(Base):
     entity_type: Mapped[str] = mapped_column(String(50))
     description: Mapped[str] = mapped_column(Text, server_default="")
     embedding: Mapped[list[float] | None] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS))
+    # chunks that mention it + its relations; decides what is shown first (decisions A42)
+    importance: Mapped[float] = mapped_column(Float, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -58,6 +60,8 @@ class GraphRelation(Base):
     target_entity_id: Mapped[int] = mapped_column(ForeignKey("graph_entities.entity_id", ondelete="CASCADE"))
     relation_type: Mapped[str] = mapped_column(String(100))  # the label, for example "is part of"
     description: Mapped[str] = mapped_column(Text, server_default="")
+    # proposed by the cross-piece linking pass, not stated in one piece of text
+    linked: Mapped[bool] = mapped_column(Boolean, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -71,6 +75,8 @@ class GraphEntityChunk(Base):
     entity_id: Mapped[int] = mapped_column(ForeignKey("graph_entities.entity_id", ondelete="CASCADE"), primary_key=True)
     chunk_id: Mapped[int] = mapped_column(ForeignKey("document_chunks.chunk_id", ondelete="CASCADE"), primary_key=True)
     document_id: Mapped[int] = mapped_column(ForeignKey("documents.document_id", ondelete="CASCADE"))
+    # how THIS chunk described the entity, so a deleted document's words can be dropped
+    description: Mapped[str] = mapped_column(Text, server_default="")
 
 
 class GraphRelationChunk(Base):
