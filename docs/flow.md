@@ -348,3 +348,10 @@ Not built yet.
 - Overview: `GET /graph` (top entities, "showing X of Y"). Narrow it with a collection, documents, types or a minimum number of connections.
 - Click or search: `GET /graph?entity_id=...&depth=2` shows the neighbourhood; `GET /graph/entities/{id}` the detail; `GET /graph/search?q=` the suggestions.
 - One chat answer: `GET /graph/answers/{message_id}` returns only its small connected piece.
+
+## The Knowledge Base page
+
+- **Left:** All documents, Unsorted, your collections. The choice limits the Documents and Graph tabs; uploads go into the chosen collection.
+- **Documents tab:** `components/knowledge/documents-tab.tsx` and `document-row.tsx`.
+- **Graph tab:** `graph-tab.tsx`, `entity-search.tsx`, `entity-card.tsx`; drawing in `components/graph/graph-canvas.tsx`.
+- **Search tab:** passages only, no answer.

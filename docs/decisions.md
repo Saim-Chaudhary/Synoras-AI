@@ -424,6 +424,17 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **"Used" in an answer:** the closest matches (now saved as `message_retrievals.seed_ids`, migration 0010) plus entities of the cited chunks; entities relating two of them are added to connect the picture; at most 40. Replies saved before this have only their cited chunks.
 - **Speed** (fake graph, 2000 entities, 2600 relations): overview 84 ms; 500 nodes with documents 460 ms; neighbourhood 180 ms; detail, search and focus under 60 ms; health 37 ms without the duplicate search, 4.5 s with it.
 
+### A44. The Knowledge Base page, redesigned
+- **Status:** Approved (by you, 2026-12-05). Redesign stage 4.
+- **Layout:** collections on the left (a drop-down on phones), tabs Documents, Graph, Search.
+- **Documents:** drop zone, limit meter, filter and sort, status chips (Indexing, Building graph, Ready, Failed, No graph), health badge that opens that document's graph, per-document actions, bulk move and delete. Bulk actions only touch documents that are currently listed.
+- **Graph:** overview first, filters behind a "Filters" panel, entity search with suggestions, click or search shows the neighbourhood and a detail card, "Ask about this".
+- **A17 exception: `cytoscape-fcose`** (layout plugin), kept after a comparison on made-up graphs: 120 nodes 240 ms and 102 crossing edges against 848 ms and 163 with the built-in layout; 800 nodes 2.0 s, 171 overlaps and 4900 crossings against 8.3 s, 920 and 24000. No animation. Its types are declared in `src/types/`.
+- **Large graphs:** only 25 important entities are named until zoomed in or pointed at; above 200 entities lines have no arrows.
+- **"Use in chat" and "Ask about this"** open a new chat with the knowledge base on and the question started. They search the **whole** knowledge base until the scope menu of stage 5.
+- **Rebuild progress:** the status says it is rebuilding and counts the new results.
+- **Removed:** the per-document entity list (replaced by the Graph tab).
+
 ---
 
 ## Part B: Problems found in the documents

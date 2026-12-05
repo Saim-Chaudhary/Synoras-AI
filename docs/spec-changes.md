@@ -164,3 +164,5 @@ These came up while changing the specs for GraphRAG (decisions A19). The specs a
 **Knowledge Base redesign, stage 2 (decisions A42):** merging also uses a model question and name rules (SDD 6.8 merges equal name and type only); a cross-piece linking call; generic entities are dropped; new columns `importance`, `linked`, mention `description`, `pending_extraction`, `graph_built_at`; graph rebuild endpoints.
 
 **Knowledge Base redesign, stage 3 (decisions A43):** graph endpoints with filters, caps, search, health and clean-up beyond FR-28; the `pg_trgm` database extension; `message_retrievals.seed_ids`.
+
+**Knowledge Base redesign, stage 4 (decisions A44):** a new Knowledge Base screen with collections and three tabs, and the `cytoscape-fcose` layout plugin (an exception to A17).
