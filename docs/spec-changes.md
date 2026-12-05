@@ -160,3 +160,5 @@ These came up while changing the specs for GraphRAG (decisions A19). The specs a
 **Built in Stage 5 (decisions A39, A40), differing from the SDD:** a not-configured provider may fall back to a weaker model (FR-21, SDD 6.2); the Knowledge Base page shows up to 400 entities (the panel 150); the highlight is live only, not stored with the message in the panel; the panel's tabs are Knowledge graph and Memories.
 
 **Knowledge Base redesign, stage 1 (decisions A41), added beyond the SDD:** a `collections` table; `documents.collection_id` and `file_hash`; limits on the number of documents; duplicate files are refused.
+
+**Knowledge Base redesign, stage 2 (decisions A42):** merging also uses a model question and name rules (SDD 6.8 merges equal name and type only); a cross-piece linking call; generic entities are dropped; new columns `importance`, `linked`, mention `description`, `pending_extraction`, `graph_built_at`; graph rebuild endpoints.

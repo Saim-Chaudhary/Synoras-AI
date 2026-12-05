@@ -400,6 +400,21 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **Safe delete:** mention counts are not stored, they are counted from the link tables. A per-user database lock (`app/db/locks.py`) makes delete wait for the graph job's save (and the reverse), and stops two uploads passing the limit checks together.
 - **Known limit:** an entity kept because another document supports it keeps its old description, which may come from the deleted document (to be handled with graph rebuild, stage 2).
 
+### A42. Graph data quality and safe rebuild
+- **Status:** Approved (by you, 2026-12-05). Redesign stage 2. Replaces the merging rules of A36.
+- **Known names:** each extraction call gets the 40 most important names of the same collection, to reuse.
+- **Never merge** (`app/rag/graph_rules.py`, checked first): a single word that is also inside a longer name ("Machine" / "Metro ticket vending machine"); a negation or opposite on one side (with/without, no, un-, high/low); different numbers (added by Claude). When unsure, two entities stay.
+- **Merging** is a pass after saving, same type only: similarity >= 0.93 merges; 0.85 to 0.93 is asked as yes/no, 10 pairs in one call, at most 20 pairs per document; a failed question keeps both.
+- **Generic entities** are not stored: type Other, shorter than 3 characters, or only filler words. Short capital acronyms (UX, AI, HCI) are kept.
+- **Linking pass:** one call per document over at most 40 entities; relations are kept only between listed entities that never share a piece and are not yet related (at most 15), with `graph_relations.linked = true`, shown to the chat model as "(guessed)".
+- **Importance** = number of chunks that mention the entity + number of its relations (stored, recomputed after changes).
+- **Descriptions** are also kept per mention, so a delete drops the removed document's words. Mentions saved before this have none, so their entity description stays as it is.
+- **Safe rebuild** (`POST /documents/{id}/rebuild-graph`, `/collections/{id}/rebuild-graph`): results wait in `document_chunks.pending_extraction`; when every piece has one, the document's links are replaced in one transaction. Otherwise the old graph stays, the status stays Ready with a short note, and the next rebuild continues with the missing pieces.
+- **Hub guard:** from an entity with more than 8 relations only 4 are followed, those supported by the chunks closest to the question first.
+- **Document nodes** need no new table: the link tables already say which document mentions which entity (shown from stage 3).
+- **Measured** (two small test files, Groq): 1 extra call per document (linking, under 1 s, about $0.0001); the most possible is 3 (2 merge checks + 1 linking).
+- **Cannot be undone:** a merge joins two entities for good; only a rebuild of the documents separates them again.
+
 ---
 
 ## Part B: Problems found in the documents

@@ -334,3 +334,11 @@ Not built yet.
 - A document is in one collection or in "Unsorted". The API is `/collections`; the screens come in redesign stage 4.
 - On upload the server locks your knowledge base, then checks: same file already there (SHA-256)? your total limit? room in the collection? Only then is the file saved.
 - Deleting a document removes its pieces and graph links, then any entity or relation no other document supports, then the file. It also works while the document is still being indexed.
+
+## After the pieces are read (graph quality)
+
+1. **Merge:** equal names are one entity already. Close ones are merged, unless a name rule forbids it; borderline pairs are asked to the model.
+2. **Link:** one call suggests relations between entities from different pieces (marked as guessed).
+3. **Score:** importance = mentions + relations.
+
+**Rebuild graph:** the document is read again while the old graph stays in use; the new one replaces it only when every piece succeeded.

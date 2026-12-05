@@ -121,7 +121,7 @@ Rules now in force (see `decisions.md` A6 to A9):
 
 ## Knowledge Base redesign in seven stages (started 2026-12-05)
 - [x] **1. Collections, limits, duplicate files, safe delete** (A41): backend and migration 0008; 313 tests. No screens yet.
-- [ ] 2. Graph data quality
+- [x] **2. Graph data quality** (A42): merge rules, linking, generic filter, importance, safe rebuild, hub guard; migration 0009; 344 tests
 - [ ] 3. Graph API for large graphs
 - [ ] 4. Knowledge Base page
 - [ ] 5. Chat: attach, scope, citations, focused graph
@@ -129,7 +129,9 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [ ] 7. Final pass
 
 ## Known limitations (knowledge base)
-- **Near-duplicate names are only merged at similarity 0.93 or more.** "Machine" and "Metro ticket vending machine" (0.917) **must stay separate**, and so must "Evaluation with Users" and "Evaluation without Users" (0.89). An earlier note here called the first pair a duplicate to be merged: that was wrong. Redesign stage 2 adds fixed "never merge" rules for such cases, and a model check for close pairs.
+- **Duplicates can remain.** Merging is cautious on purpose (A42): "Machine" and "Metro ticket vending machine", or "with Users" and "without Users", stay separate by rule. Existing documents keep their old graph until they are rebuilt.
+- **A rebuild or build interrupted by killing the worker** can stay in "Extracting"; `POST /documents/{id}/graph` continues it.
+- **During a rebuild the progress count looks complete** (it counts the old graph's pieces); fix with the new page (stage 4).
 - **Some relations are wrong or reversed.** Retrieval treats them as hints; the source text is what the answer must follow.
 - **The topic of a document can change the routing.** The classifier rates definition questions that contain topic words like "evaluation" as High ("What is evaluation without users?" counts as mixed signals). Without an OpenRouter key such a question now falls back to Groq (A39), but the rating itself is unchanged.
 - **Low questions are answered by the small local model**, which is slow on the test PC (23 to 47 s) and may follow the citation instruction poorly.
