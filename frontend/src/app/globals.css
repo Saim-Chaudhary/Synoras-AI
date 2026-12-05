@@ -123,6 +123,39 @@ html {
   --mascot-core: #ff8a65;
 }
 
+/* The knowledge graph (components/graph): one color per entity type, plus lines, labels and the
+   coral "live point" that marks what an answer used. Plain hex values on purpose: the graph is
+   drawn on a canvas that cannot read color-mix(). */
+:root {
+  --graph-person: #b45309;
+  --graph-organization: #1d4ed8;
+  --graph-concept: #0f766e;
+  --graph-method: #7e22ce;
+  --graph-technology: #475569;
+  --graph-place: #4d7c0f;
+  --graph-event: #be185d;
+  --graph-other: #6a8782;
+  --graph-edge: #6a8782;
+  --graph-label: #0e1b1a;
+  --graph-ground: #f4f9f8;
+  --graph-highlight: #d2472a;
+}
+
+[data-theme="dark"] {
+  --graph-person: #fbbf24;
+  --graph-organization: #7aa7ff;
+  --graph-concept: #2dd4bf;
+  --graph-method: #c99bff;
+  --graph-technology: #a8b8cc;
+  --graph-place: #a3d95a;
+  --graph-event: #ff8fc7;
+  --graph-other: #86a8a2;
+  --graph-edge: #4f7a74;
+  --graph-label: #e4f1ef;
+  --graph-ground: #091413;
+  --graph-highlight: #ff8a65;
+}
+
 /* 4. Tailwind class names for the tokens above: bg-canvas, text-ink, border-line-strong, ...
    Shape scale (one rule, never broken): controls 10px, cards and bubbles 16px, code blocks 12px,
    composer 24px, pills and round buttons fully round. */
@@ -160,6 +193,14 @@ html {
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-success-line: var(--success-line);
+  --color-graph-person: var(--graph-person);
+  --color-graph-organization: var(--graph-organization);
+  --color-graph-concept: var(--graph-concept);
+  --color-graph-method: var(--graph-method);
+  --color-graph-technology: var(--graph-technology);
+  --color-graph-place: var(--graph-place);
+  --color-graph-event: var(--graph-event);
+  --color-graph-other: var(--graph-other);
 
   --radius-control: 0.625rem;
   --radius-card: 1rem;

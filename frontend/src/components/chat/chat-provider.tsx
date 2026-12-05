@@ -34,6 +34,7 @@ import {
   type ServerMessage,
 } from "@/lib/chats";
 import { tierLabel } from "@/lib/format";
+import type { GraphTrace } from "@/lib/graph";
 import { createProjectChat } from "@/lib/projects";
 import { streamMessage, type SendAction, type ServerEvent } from "@/lib/stream";
 
@@ -77,6 +78,7 @@ type State = {
   loadError: string | null; // the open chat could not be loaded
   banner: string | null; // the last send failed (shown under the messages)
   mascot: ChatMascotState | null;
+  graphTrace: GraphTrace | null; // what the latest knowledge base answer used (for the graph panel)
 };
 
 const INITIAL: State = {
@@ -92,6 +94,7 @@ const INITIAL: State = {
   loadError: null,
   banner: null,
   mascot: null,
+  graphTrace: null,
 };
 
 type Chat = State & {
@@ -241,6 +244,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           loadError: null,
           banner: null,
           mascot: null,
+          graphTrace: null,
         }));
         return;
       }
@@ -254,6 +258,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         loadError: null,
         banner: null,
         mascot: null,
+        graphTrace: null,
       }));
       try {
         const chat = await getChat(chatId);
@@ -333,6 +338,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         phase: "streaming",
         banner: null,
         mascot: { state: "thinking" },
+        graphTrace: null,
         messages: prepareMessages(s.messages, action, text),
       }));
 
@@ -379,8 +385,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           searching("Searching your documents...");
         } else if (event.event === "entities_found") {
           searching(`Found ${event.data.entities.length} related entities...`);
+          const found = event.data.entities;
+          setState((s) => ({
+            ...s,
+            graphTrace: {
+              seeds: found.map((e) => e.entity_id),
+              entities: found.map((e) => ({ ...e, hop: 0 })),
+              relations: [],
+            },
+          }));
         } else if (event.event === "graph_expanded") {
           searching(`Following ${event.data.relations.length} relations...`);
+          const { entities, relations } = event.data;
+          setState((s) => ({ ...s, graphTrace: { seeds: s.graphTrace?.seeds ?? [], entities, relations } }));
         } else if (event.event === "chunks_collected") {
           const count = event.data.chunks.length;
           setState((s) => ({

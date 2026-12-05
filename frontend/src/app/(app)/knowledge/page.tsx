@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { buttonClass } from "@/components/button";
+import GraphView from "@/components/graph/graph-view";
 import DocumentRow from "@/components/knowledge/document-row";
 import SearchResults from "@/components/knowledge/search-results";
 import Mascot, { type MascotState } from "@/components/mascot/mascot";
@@ -166,6 +167,11 @@ export default function KnowledgePage() {
   }
 
   const mascot: MascotState = flash ?? (uploading || reading ? "thinking" : "idle");
+  // The graph is loaded again when a document's graph finishes or a document goes away.
+  const graphKey = (documents ?? [])
+    .filter((d) => d.graph_status !== "Extracting")
+    .map((d) => `${d.document_id}:${d.entity_count}:${d.relation_count}`)
+    .join(",");
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
@@ -229,6 +235,17 @@ export default function KnowledgePage() {
             <DocumentRow key={document.document_id} document={document} onReindex={reindex} onDelete={remove} onBuildGraph={buildGraph} />
           ))}
         </ul>
+      </section>
+
+      <section aria-labelledby="graph-heading" className="mt-10">
+        <h2 id="graph-heading" className="text-lg font-semibold text-ink">
+          Knowledge graph
+        </h2>
+        <div className="mt-3">
+          {documents !== null && (
+            <GraphView limit={400} refreshKey={graphKey} mascot={mascot} canvasClass="h-[32rem] max-h-[70dvh]" />
+          )}
+        </div>
       </section>
 
       <section aria-labelledby="search-heading" className="mt-10">

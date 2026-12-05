@@ -28,11 +28,11 @@ export type ServerEvent =
   | { event: "fallback"; data: { from_tier: string; to_tier: string; reason: string } }
   // Only with "Use knowledge base" (SDD Table 4.2.1):
   | { event: "retrieval_started"; data: { knowledge_base: string; graph_ready: boolean } }
-  | { event: "entities_found"; data: { entities: { entity_id: number; name: string; score: number }[] } }
+  | { event: "entities_found"; data: { entities: { entity_id: number; name: string; entity_type: string; score: number }[] } }
   | {
       event: "graph_expanded";
       data: {
-        entities: { entity_id: number; name: string; hop: number }[];
+        entities: { entity_id: number; name: string; entity_type: string; hop: number }[];
         relations: { relation_id: number; source: number; target: number; label: string; hop: number }[];
       };
     }
