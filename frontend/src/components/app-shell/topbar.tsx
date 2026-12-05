@@ -13,6 +13,7 @@ import ThemeToggle from "./theme-toggle";
 // What the bar says outside the chat screens (the chat shows its own title).
 function pageTitle(pathname: string): string {
   if (pathname === "/projects/new") return "New project";
+  if (pathname === "/knowledge") return "Knowledge Base";
   return "Projects";
 }
 

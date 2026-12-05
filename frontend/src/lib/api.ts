@@ -22,13 +22,15 @@ export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
 
 type Options = {
   method?: HttpMethod;
-  body?: unknown; // sent as JSON
+  body?: unknown; // sent as JSON (or as it is, for a file upload in FormData)
   token?: string | null; // sent as "Authorization: Bearer <token>"
 };
 
 export async function apiFetch<T>(path: string, options: Options = {}): Promise<T> {
   const headers: Record<string, string> = {};
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  // For FormData the browser writes the Content-Type itself (it adds the part separator).
+  const isForm = options.body instanceof FormData;
+  if (options.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (options.token) headers["Authorization"] = `Bearer ${options.token}`;
 
   let response: Response;
@@ -36,7 +38,7 @@ export async function apiFetch<T>(path: string, options: Options = {}): Promise<
     response = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? "GET",
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: isForm ? (options.body as FormData) : options.body === undefined ? undefined : JSON.stringify(options.body),
     });
   } catch {
     throw new ApiError(0, "Cannot reach the server. Is the backend running?");

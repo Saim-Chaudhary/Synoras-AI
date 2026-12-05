@@ -20,6 +20,7 @@ import Logo from "@/components/logo";
 import { useDuration } from "@/components/motion/safe-motion";
 
 import ChatHistory from "./chat-history";
+import KnowledgeLink from "./knowledge-link";
 import ProjectsSection from "./projects-section";
 import { useShell } from "./shell-context";
 import UserMenu from "./user-menu";
@@ -99,6 +100,7 @@ function SidebarContent({ topRight, onNavigate }: { topRight: ReactNode; onNavig
       <nav aria-label="Chats, projects and memory" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         <ChatHistory onNavigate={onNavigate} />
         <ProjectsSection onNavigate={onNavigate} />
+        <KnowledgeLink onNavigate={onNavigate} />
         <Section title="Memory" emptyText="Nothing remembered yet." />
       </nav>
 
