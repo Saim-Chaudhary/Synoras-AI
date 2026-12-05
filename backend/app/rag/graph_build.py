@@ -30,7 +30,7 @@ from app.rag.extraction_llm import BadAnswer, Entity, Extraction, Relation
 from app.routing.classifier import rate
 from app.routing.router import FALLBACK_KINDS, tiers_from
 from app.routing.types import TIER_FOR_COMPLEXITY, Complexity, ModelCallError, Tier
-from app.services.chat_stream import SessionFactory
+from app.services.chat_stream_types import SessionFactory
 
 logger = logging.getLogger(__name__)
 

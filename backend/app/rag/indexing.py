@@ -15,7 +15,7 @@ from app.rag.chunking import split_pages
 from app.rag.embeddings import EmbeddingError, embed_chunks
 from app.rag.extract import NO_TEXT, ExtractionError, extract_pages
 from app.rag.graph_store import remove_unsupported
-from app.services.chat_stream import SessionFactory
+from app.services.chat_stream_types import SessionFactory
 
 logger = logging.getLogger(__name__)
 

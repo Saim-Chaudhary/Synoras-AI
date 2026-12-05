@@ -54,6 +54,13 @@ class Settings(BaseSettings):
     extraction_retry_seconds: float = 5.0  # first wait; it doubles each time
     extraction_pause_seconds: int = 120  # after a pause, try again this much later
     extraction_max_pauses: int = 10
+    # Knowledge base answers in chat (graph retrieval).
+    retrieval_seed_entities: int = 5  # entities closest to the question
+    retrieval_hops: int = 2  # how far relations are followed
+    retrieval_max_entities: int = 50
+    retrieval_vector_chunks: int = 3  # closest chunks that are always included
+    retrieval_max_chunks: int = 6  # all chunks given to the model (free plans are small)
+
     # Two entities of the same type this similar are merged (0 to 1). 0 = merge equal names only.
     entity_merge_similarity: float = 0.93
 
