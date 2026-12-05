@@ -168,8 +168,8 @@ Backend skeleton is built. For now we build the backend only and test it through
   2. `services/chat_service.py` `build_prompt`: system prompt + recent history (20 messages, 8000 characters, oldest dropped first).
   3. `services/event_pump.py` `pump`: runs the generator below in a thread and hands its events to the web server (decisions A24 explains why).
   4. `services/chat_stream.py` `stream_reply`: `routing/classifier.py` rates the message -> tier -> `routing/model_client.py` `StreamedReply` streams from the model; `routing/router.py` `tiers_from` gives the order of tiers to try (a failing tier falls back one tier up, before the first word only).
-  5. Events sent, in order: `start` (complexity, planned tier), `fallback` (only if a tier failed), `token` (many), `done` (message id, tier, model, seconds, tokens, estimated cost), `title` (first message only). `error` replaces `done` if no model could answer.
-  6. The full reply is saved in `messages` (with `model_used`) and one row in `subtasks` (kind `reply`). A title is made with the Low tier (logged as kind `title`).
+  5. Events sent, in order: `start` (complexity, planned tier), `fallback` (only if a tier failed), `token` (many), `done` (message id, tier, model, seconds, tokens, estimated cost). `error` replaces `done` if no model could answer.
+  6. The full reply is saved in `messages` (with `model_used`) and one row in `subtasks` (kind `reply`). After the first reply a title is written in a background thread (`services/title_service.py`) with the Low tier (logged as kind `title`). The stream does not wait for it: the browser asks `GET /chats/{id}` again until the new title is there, and shows the old one meanwhile (A33).
 - **Browser side:** `lib/stream.ts` reads the events (`fetch`, because `EventSource` cannot send the login header or POST) -> `chat-provider.tsx` updates the messages -> `message-item.tsx` and `markdown.tsx` draw them.
 - **Result:** the reply is on screen and saved; the note under it shows tier, model, complexity, time and estimated cost.
 
@@ -283,3 +283,23 @@ Not built yet.
   1. `path/to/file` — its job in one line.
   2. `path/to/next_file` — its job in one line.
 - **Result:** what the user sees or what is saved.
+
+## Knowledge base (documents)
+
+**Before using it:** `ollama pull nomic-embed-text`, and start the worker from `backend/`:
+`uv run celery -A app.workers.celery_app worker --pool=solo --loglevel=info`
+
+**1. Upload** (page `/knowledge`): the browser sends the file to `POST /documents`.
+- The server checks the type and size, saves the file in `backend/uploads/` under a random name, adds a row with status Processing, and puts a job in Redis.
+
+**2. Indexing** (the worker, `app/rag/indexing.py`):
+- reads the text (PDF page by page, TXT and Markdown as they are);
+- cuts it into overlapping pieces;
+- asks Ollama for a vector for each piece, 16 at a time, and saves them; the progress number goes up after each batch;
+- ends with Indexed, or Failed with a reason you can read.
+
+**3. Watching:** while something is Processing, the page asks for the list every 1.5 s. The mascot thinks, then looks happy (saved) or sorry (failed).
+
+**4. Search:** `POST /dev/search` turns the question into a vector and returns the closest pieces of YOUR indexed documents, with file name, page and similarity. No model writes an answer yet.
+
+**5. Delete:** removes the row, its pieces and the file. **Re-index** runs step 2 again.

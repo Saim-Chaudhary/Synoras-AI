@@ -150,3 +150,5 @@ These came up while changing the specs for GraphRAG (decisions A19). The specs a
 | FR-14 | Project knowledge bases are built after the personal one, as a separate step | Smaller steps (A32) |
 | UI-2 / chat screen | A mascot shows the state of a reply; it is animated | Your design (A31) |
 | FR-21 | A local model that is too slow or does not fit in memory counts as unavailable | Weak test PC (A30) |
+
+**Built in Stage 2 (decisions A35), differing from the SDD:** extra columns on `documents` (`failure_reason`, `chunk_count`, `embedded_count`, `embedding_model`) and `document_chunks` (`position`); a re-index endpoint; chat titles are written after the reply in the background (A33), so the chat stream has no `title` event.

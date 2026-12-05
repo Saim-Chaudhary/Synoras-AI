@@ -30,7 +30,7 @@ Most AI chat tools forget you the moment the conversation ends. **Synoras AI** i
 
 ## Status
 
-Active development. Each feature is built together with its web screen. **Working today:** register and login, streamed chat (Stop, Regenerate, edit, search, rename, delete, model fallback), and project workspaces (task board, notes, project chats). **Not built yet:** memory, documents (GraphRAG), the agent team, PDF reports, admin. The Documents tab is a placeholder. The build order and details are in [`docs/progress.md`](docs/progress.md).
+Active development. Each feature is built together with its web screen. **Working today:** register and login, streamed chat (Stop, Regenerate, edit, search, rename, delete, model fallback), project workspaces (task board, notes, project chats), and a personal Knowledge Base (upload, indexing, similarity search). **Not built yet:** memory, GraphRAG answers from documents, the agent team, PDF reports, admin. The project Documents tab is a placeholder. The build order and details are in [`docs/progress.md`](docs/progress.md).
 
 The web interface has a deep teal and coral look, light and dark themes, a phone layout, and calm motion that stops when your system asks for reduced motion.
 
@@ -115,6 +115,15 @@ uv run pytest                  # optional: runs the tests
 uv run fastapi dev app/main.py
 ```
 
+For the Knowledge Base you also need [Ollama](https://ollama.com) with the embedding model, and a **worker** that indexes uploads. Run it in its own terminal, from `backend/`:
+
+```bash
+ollama pull nomic-embed-text   # first time only
+uv run celery -A app.workers.celery_app worker --pool=solo --loglevel=info
+```
+
+`--pool=solo` is needed on Windows. Without the worker, uploads stay in "Processing".
+
 Open <http://127.0.0.1:8000/docs>. Try `GET /health` and `GET /health/db` (it should say `"database": "reachable"`). The `/dev` endpoints there are temporary test tools with no login: use them only on your own machine.
 
 ### 6. Start the website (frontend)
@@ -166,7 +175,7 @@ docker compose -f docker/docker-compose.yml down
   - *The browser console shows a CORS error*: open the site as `http://localhost:3000`, or set `FRONTEND_ORIGIN` in `backend/.env` to the address in your browser's address bar and restart the backend.
   - *`/health/db` says `unreachable`*: run the `ps` command from step 4 and check that the database is `healthy`.
   - *A model call says "Free limit reached"*: free plans allow few requests (OpenRouter free models: 50 a day). Wait and try again.
-- **Ollama (the local model) is optional for now.** Without it, simple messages use the Groq model instead.
+- **Ollama** is needed for the Knowledge Base (embeddings). For chat it is optional: without a local model, simple messages use the Groq model instead.
 
 ## Stack
 

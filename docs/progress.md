@@ -49,12 +49,14 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [ ] Memories page: view, edit, delete, confirm, version history, on/off switch
   - [ ] Confidence decay (daily job, `exp(-DECAY_RATE × days since last confirmed)`) and "needs re-verification"
 - [ ] **5. Documents and GraphRAG** (FR-14 to FR-17, FR-27, FR-28; decisions A19). Split into four phases. Each phase gets its own sample UI and tests. **All open questions are answered (decisions A20).** Phase 5.1 needs **Ollama installed first** (the embedding model is local). Phases 5.3 and 5.4 also need the Chat step (3) first, because they use its streaming.
-  - [ ] **Phase 5.1 Chunks and embeddings** (FR-14, FR-15, FR-16; PER-7)
-    - [ ] **WAITING (Ollama not installed):** install Ollama, then choose the local embedding model and its vector size with Context7 (one model for chunks, memories and entities)
-    - [ ] Upload with validation (PDF, TXT, MD, up to 20 MB), and the document list in the sample UI
-    - [ ] Background indexing (extract text, chunk, embed, store in `document_chunks`): status Processing, then Indexed or Failed
-    - [ ] Document list: delete, re-index
-    - [ ] Plain similarity search over chunks with source references (this is also the fallback while a graph is not ready)
+  - [x] **Phase 5.1 Chunks and embeddings** (FR-14 personal only, FR-15, FR-16; PER-7 not measured)
+    - [x] `nomic-embed-text`, 768 numbers
+    - [x] Upload with validation (PDF, TXT, MD, up to 20 MB) and the Knowledge Base page
+    - [x] Background indexing (Celery): status Processing, then Indexed or Failed
+    - [x] Document list: delete, re-index
+    - [x] Plain similarity search with source references (`/dev/search`)
+    - [ ] Upload inside a project (follow-up after Stage 5)
+    - [ ] Measure indexing time for a large document (PER-7)
   - [ ] **Phase 5.2 Entity extraction** (FR-27; FR-22, BR-28)
     - [ ] Tables and migration: `graph_entities`, `graph_relations`, `graph_entity_chunks`, `graph_relation_chunks`, `graph_extraction_log`, `documents.graph_status`, `document_chunks.extracted_at`
     - [ ] Extraction with the LangChain graph transformer (add `langchain-experimental` and `langchain-community` at the start of this phase: approved), through the classifier and router, 2 retries, quality check (answer is non-empty, valid in the expected format and not a refusal; otherwise retry on the stronger tier), one log row per call with model, time and cost
@@ -95,13 +97,13 @@ Rules now in force (see `decisions.md` A6 to A9):
 
 ## GraphRAG build in five stages (started 2026-12-05)
 - [x] **Stage 1:** local model with thinking off (decisions A30) and the mascot (A31). 242 backend tests; checked in a browser, light and dark.
-- [ ] **Stage 2:** upload, chunks, embeddings (phase 5.1)
+- [x] **Stage 2:** upload, chunks, embeddings (phase 5.1; decisions A35). 261 backend tests; tried with real Ollama, Celery worker and browser
 - [ ] **Stage 3:** entity and relation extraction (phase 5.2)
 - [ ] **Stage 4:** graph retrieval in chat (phase 5.3)
 - [ ] **Stage 5:** live graph panel (phase 5.4)
 - [ ] **Follow-up after Stage 5:** project knowledge bases, upload inside a project (FR-14)
 - [ ] Later: wire the mascot's "saved" and "conflict" states (Memory steps)
-- [ ] Later: do not hold the chat's Stop button while a slow local model writes the title (A30)
+- [x] The chat's Stop button no longer waits for the title: it is written in the background (A33)
 
 ## Blocked / waiting
 - Docker: **no longer blocked** (installed and working; database and Redis containers are running).

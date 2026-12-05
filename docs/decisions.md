@@ -322,6 +322,27 @@ Status is one of: `Proposed` (waiting for your approval), `Approved`, `Resolved`
 - `LLMGraphTransformer` comparison is time-boxed; skip it if it does not install or run quickly.
 - "Use knowledge base" is off by default and remembered per chat.
 
+### A33. Chat titles are written in the background
+- **Problem:** the title needs its own model call (Local first). The reply stream waited for it, so the Stop button stayed on screen after the reply was finished.
+- **Decision:** after saving the reply the stream starts a background thread (`services/title_service.py`) and ends at `done`. The `title` stream event is gone. The browser asks `GET /chats/{id}` again (after 1 s, then less often, for about 3 minutes) and shows the old title until the new one arrives.
+- **Alternatives:** FastAPI `BackgroundTasks` (run only after a fully sent response, so a disconnect could skip them); a Celery job (chat would then need the worker running); a second push channel (more code for one word).
+- **Limit:** a server restart during that thread loses the title, and the chat stays "New chat".
+
+### A34. Gotcha: never use `.module.css` in the frontend
+The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every CSS file, **including `.module.css`**. It drops the CSS module class names: `styles.anything` is `undefined`, with no error, and lint, TypeScript and the build all still pass. Put styles in `src/app/globals.css` with a prefix (as the mascot does with `pebble-`).
+
+### A35. Knowledge base, phase 5.1: upload, chunks, embeddings
+- **Status:** Built (Stage 2, 2026-12-05).
+- **Tables** (migration 0005): `documents` and `document_chunks` as in SDD 5.2, with extra columns: `failure_reason` (A20 called it `status_message`; renamed as you asked), `chunk_count` and `embedded_count` (progress), `embedding_model` (vectors of two models cannot be compared, so search skips other models), `document_chunks.position`. `graph_status` and `extracted_at` are added with the graph stage, in their own migration.
+- **Embeddings:** `nomic-embed-text`, 768 numbers, prefixes `search_document: ` and `search_query: `. The size is fixed in the database: another size needs a new migration and re-indexing.
+- **Index:** HNSW with cosine distance. Search sets `hnsw.iterative_scan = strict_order`, so filtering to one user's chunks cannot leave out results.
+- **Chunks:** 1000 characters with 150 shared, cut page by page so each chunk has one page number.
+- **Jobs:** Celery with Redis; solo pool on Windows. Indexing can be run again safely. If the job cannot be queued the document is marked Failed with the reason. If the worker is not running it waits in Processing.
+- **Files:** `backend/uploads/<user id>/<random name>`; the user's file name is only kept in the database. Type is checked by extension and content; limit 20 MB.
+- **`/dev/search`** needs a login, unlike the other `/dev` endpoints, because it returns document text.
+- **Added:** `POST /documents/{id}/reindex` (FR-16).
+- **Limits:** the whole upload is received before the size check; one worker only is assumed; scanned PDFs are not read (no OCR).
+
 ---
 
 ## Part B: Problems found in the documents
