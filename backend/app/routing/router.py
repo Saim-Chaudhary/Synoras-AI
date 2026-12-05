@@ -91,6 +91,25 @@ def tiers_from(planned: Tier) -> list[Tier]:
     return list(TIER_ORDER[TIER_ORDER.index(planned) :])
 
 
+def next_tier(failed: Tier, kind: str, tried: list[Tier]) -> Tier | None:
+    """Which tier to try after `failed`. `tried` holds every tier tried so far, including it.
+
+    Normally only UPWARD (a stronger model). One exception (decisions A39): when a provider is
+    not configured (no key or model name) and nothing is above, step DOWN to the nearest tier
+    not tried yet, so a High question still gets an answer without an OpenRouter key. A rate
+    limit or an outage never moves a question to a weaker model by itself.
+    """
+    if kind not in FALLBACK_KINDS:
+        return None
+    index = TIER_ORDER.index(failed)
+    going_down = any(TIER_ORDER.index(tier) > index for tier in tried)
+    if not going_down and index + 1 < len(TIER_ORDER):
+        return TIER_ORDER[index + 1]
+    if going_down or kind == "not_configured":
+        return next((tier for tier in reversed(TIER_ORDER[:index]) if tier not in tried), None)
+    return None
+
+
 def call_with_fallback(
     tiers: list[Tier], prompt: str | list, settings: Settings | None = None
 ) -> tuple[ModelResult, list[str]]:

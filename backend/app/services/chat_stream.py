@@ -17,7 +17,8 @@ A new chat also gets a short title. It is written AFTER the reply, in its own ba
 (services/title_service.py), so the stream ends at "done" and never waits for it.
 
 Two rules shape the code (decisions A24):
-  * Before the first token we may still switch to the next tier up. After it we may not: the user
+  * Before the first token we may still switch to the next tier up (or, for a provider that is
+    not configured, down: router.next_tier, decisions A39). After it we may not: the user
     has already read the text, so a failure then keeps the partial reply and says so.
   * The stream opens its OWN database session. The request's session can already be closed by
     the time a stopped stream runs its clean-up.
@@ -37,7 +38,7 @@ from app.rag import retrieval
 from app.rag.embeddings import EmbeddingError
 from app.routing.classifier import Rating, rate
 from app.routing.model_client import ModelResult, StreamedReply, model_name_for
-from app.routing.router import FALLBACK_KINDS, tiers_from
+from app.routing.router import next_tier
 from app.routing.types import TIER_FOR_COMPLEXITY, ModelCallError, Tier
 from app.services import title_service
 from app.services.chat_service import Turn, now
@@ -248,8 +249,10 @@ def _answer(
     planned: Tier,
     state: StreamState,
 ) -> Iterator[ServerSentEvent]:
-    tiers = tiers_from(planned)
-    for index, tier in enumerate(tiers):
+    tier: Tier | None = planned
+    tried: list[Tier] = []
+    while tier is not None:
+        tried.append(tier)
         reply = StreamedReply(tier, turn.prompt, settings)
         state.reply = reply
         try:
@@ -275,13 +278,10 @@ def _answer(
                 return
             state.failures.append(f"{tier.value}: {error.message}")
             state.reply = None
-            if error.kind in FALLBACK_KINDS and index + 1 < len(tiers):
-                yield _event(
-                    "fallback",
-                    from_tier=tier.value,
-                    to_tier=tiers[index + 1].value,
-                    reason=error.message,
-                )
+            following = next_tier(tier, error.kind, tried)
+            if following is not None:
+                yield _event("fallback", from_tier=tier.value, to_tier=following.value, reason=error.message)
+                tier = following
                 continue
             state.claim()  # nothing to save: no model answered
             yield _event(

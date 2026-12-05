@@ -14,6 +14,8 @@ import CopyButton from "./copy-button";
 import Markdown from "./markdown";
 import ReplySources, { retrievalSummary } from "./reply-sources";
 
+const TIER_RANK: Record<string, number> = { local: 0, small_cloud: 1, strong_cloud: 2 };
+
 // The small note under each reply: tier used, model, complexity, time and estimated cost.
 // Numbers are in the mono face so the columns of digits line up from one reply to the next.
 function RoutingNote({ message }: { message: UiMessage }) {
@@ -27,7 +29,13 @@ function RoutingNote({ message }: { message: UiMessage }) {
     formatSeconds(routing.seconds),
     `est. ${formatCost(routing.estimated_cost_usd)}`,
   ];
-  if (planned && planned !== routing.tier) parts.push(`fell back from ${tierLabel(planned)}`);
+  if (planned && planned !== routing.tier) {
+    // Going down means the question was rated for a stronger model than the one that answered.
+    const down = TIER_RANK[planned] > TIER_RANK[routing.tier];
+    parts.push(
+      down ? `fell back from ${routing.complexity} (${tierLabel(planned)} unavailable)` : `fell back from ${tierLabel(planned)}`,
+    );
+  }
   if (message.stopped) parts.push("stopped");
   if (message.retrieval) parts.push(retrievalSummary(message.retrieval));
   return (

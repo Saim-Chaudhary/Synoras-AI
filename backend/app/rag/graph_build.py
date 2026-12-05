@@ -28,7 +28,7 @@ from app.rag import extraction_llm, graph_store
 from app.rag.embeddings import EmbeddingError, embed_chunks
 from app.rag.extraction_llm import BadAnswer, Entity, Extraction, Relation
 from app.routing.classifier import rate
-from app.routing.router import FALLBACK_KINDS, tiers_from
+from app.routing.router import next_tier
 from app.routing.types import TIER_FOR_COMPLEXITY, Complexity, ModelCallError, Tier
 from app.services.chat_stream_types import SessionFactory
 
@@ -181,14 +181,18 @@ class _Run:
         """Ask the model, waiting on rate limits and trying a bad answer once more.
         With EXTRACTION_PROVIDER=router an unavailable tier falls back upward, like chat."""
         texts = [piece.text for piece in batch]
-        tiers = tiers_from(batch[0].tier) if self.settings.extraction_provider == "router" else [batch[0].tier]
+        routed = self.settings.extraction_provider == "router"
+        tier = batch[0].tier
+        tried = [tier]
         waits = bad = 0
         while True:
             try:
-                return extraction_llm.ask(texts, tiers[0], self.settings), waits + bad > 0
+                return extraction_llm.ask(texts, tier, self.settings), waits + bad > 0
             except ModelCallError as error:
-                if len(tiers) > 1 and error.kind in FALLBACK_KINDS:
-                    tiers = tiers[1:]
+                following = next_tier(tier, error.kind, tried) if routed else None
+                if following is not None:
+                    tier = following
+                    tried.append(tier)
                     continue
                 if error.kind not in {"rate_limited", "unreachable", "server_error"}:
                     raise

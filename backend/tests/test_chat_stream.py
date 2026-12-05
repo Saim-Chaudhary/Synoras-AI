@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models.chat import Chat, Message, Subtask
+from app.routing.router import next_tier
 from app.routing.types import ModelCallError, Tier
 from app.services import chat_service, title_service
 from app.services.chat_stream import stream_reply
@@ -469,3 +470,38 @@ def test_user_b_cannot_stream_into_user_as_chat(client, alice, chat_id, models):
     status, response = send(client, bob, chat_id, "hello")
     assert status == 404
     assert client.get(f"/chats/{chat_id}", headers=alice).json()["messages"] == []
+
+
+# ---------- a provider that is not configured (decisions A39) ----------
+
+
+def test_high_without_an_openrouter_key_is_answered_by_the_smaller_cloud_model(client, alice, chat_id, models):
+    models[Tier.STRONG_CLOUD] = unavailable(Tier.STRONG_CLOUD, "not_configured", "Set OPENROUTER_API_KEY")
+    models[Tier.SMALL_CLOUD] = FakeChat(replies=(("From groq",),))
+    models[Tier.LOCAL] = FakeChat()  # only used for the title
+
+    _, events = send(client, alice, chat_id, HIGH)
+
+    assert names(events) == ["start", "fallback", "token", "done"]
+    fallback = dict(events)["fallback"]
+    assert (fallback["from_tier"], fallback["to_tier"]) == ("strong_cloud", "small_cloud")
+    done = dict(events)["done"]
+    assert (done["complexity"], done["planned_tier"], done["tier"]) == ("High", "strong_cloud", "small_cloud")
+    assert done["fallback_used"] is True and "OPENROUTER" in done["fallback_reason"]
+    routing = client.get(f"/chats/{chat_id}", headers=alice).json()["messages"][-1]["routing"]
+    assert "Planned strong_cloud, answered by small_cloud" in routing["note"]
+
+
+@pytest.mark.parametrize(
+    ("failed", "kind", "tried", "expected"),
+    [
+        (Tier.STRONG_CLOUD, "not_configured", [Tier.STRONG_CLOUD], Tier.SMALL_CLOUD),
+        (Tier.SMALL_CLOUD, "rate_limited", [Tier.STRONG_CLOUD, Tier.SMALL_CLOUD], Tier.LOCAL),
+        (Tier.STRONG_CLOUD, "rate_limited", [Tier.STRONG_CLOUD], None),  # never down for a limit
+        (Tier.STRONG_CLOUD, "not_configured", list(Tier), None),  # everything was tried
+        (Tier.SMALL_CLOUD, "not_configured", [Tier.SMALL_CLOUD], Tier.STRONG_CLOUD),  # up first
+        (Tier.STRONG_CLOUD, "other", [Tier.STRONG_CLOUD], None),
+    ],
+)
+def test_which_tier_is_tried_next(failed, kind, tried, expected):
+    assert next_tier(failed, kind, tried) == expected
