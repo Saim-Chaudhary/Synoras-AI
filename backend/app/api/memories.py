@@ -1,0 +1,232 @@
+"""/memories and /settings/memory: what Synoras remembers about me (FR-5 to FR-10).
+
+Every endpoint needs a login and only sees the user's own memories (BR-1, BR-14). A memory,
+version or conflict of somebody else is answered 404, like one that does not exist.
+"""
+
+from datetime import datetime
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from app.core.clock import get_now
+from app.core.config import Settings, get_settings
+from app.db.session import get_db
+from app.memory import store
+from app.memory.store import MemoryProblem
+from app.models.memory import Memory, MemoryConflict
+from app.models.user import User
+from app.rag.embeddings import EmbeddingError
+from app.schemas.memory import (
+    ConflictOut,
+    DeleteAll,
+    MemoryCreate,
+    MemoryOut,
+    MemorySetting,
+    MemorySettingUpdate,
+    MemoryUpdate,
+    ResolveBody,
+    VersionOut,
+)
+
+router = APIRouter(prefix="/memories", tags=["memory"])
+settings_router = APIRouter(prefix="/settings", tags=["memory"])
+
+STATUS_FOR_KIND = {"not_found": 404, "invalid": 422, "secret": 422, "conflict": 409, "full": 409}
+
+
+def problem(error: MemoryProblem | EmbeddingError) -> HTTPException:
+    if isinstance(error, EmbeddingError):
+        return HTTPException(status_code=503, detail=str(error))
+    return HTTPException(status_code=STATUS_FOR_KIND[error.kind], detail=error.message)
+
+
+def to_out(memory: Memory, settings: Settings, now: datetime) -> MemoryOut:
+    return MemoryOut(
+        memory_id=memory.memory_id, text=memory.text, type=memory.type, category=memory.category,
+        status=memory.status,
+        confidence=round(store.effective_confidence(memory, settings, now), 4),
+        days_until_check=(None if memory.status == "archived" else round(store.check_in_days(memory, settings, now) or 0.0, 1)),
+        last_confirmed_at=memory.last_confirmed_at, created_at=memory.created_at, updated_at=memory.updated_at,
+        source_chat_id=memory.source_chat_id, source_message_id=memory.source_message_id,
+    )
+
+
+def conflict_out(conflict: MemoryConflict, existing_text: str) -> ConflictOut:
+    return ConflictOut(
+        conflict_id=conflict.conflict_id, existing_memory_id=conflict.existing_memory_id, existing_text=existing_text,
+        new_text=conflict.new_text, new_type=conflict.new_type, new_category=conflict.new_category,
+        status=conflict.status, resolution=conflict.resolution, created_at=conflict.created_at,
+        resolved_at=conflict.resolved_at,
+    )
+
+
+# Fixed paths first: "/memories/conflicts" must not be read as a memory id.
+
+
+@router.get("", response_model=list[MemoryOut])
+def list_memories(
+    status: Literal["active", "needs_check", "archived"] | None = None,
+    type: Literal["stable", "slow", "fast"] | None = None,
+    search: str | None = Query(default=None, max_length=200),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    """My memories, newest change first, with their confidence and the days left before a check."""
+    found = store.list_memories(db, user.user_id, settings, now, status, type, search)
+    return [to_out(m, settings, now) for m in found]
+
+
+@router.post("", response_model=MemoryOut, status_code=201)
+def add_memory(
+    body: MemoryCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    try:
+        memory = store.add_by_hand(db, user.user_id, body.text, body.type, body.category, settings, now)
+    except (MemoryProblem, EmbeddingError) as error:
+        raise problem(error) from None
+    return to_out(memory, settings, now)
+
+
+@router.delete("", status_code=200)
+def delete_all(
+    body: DeleteAll,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete every memory I have. The body must be {"confirm": true}."""
+    if not body.confirm:
+        raise HTTPException(status_code=400, detail='Send {"confirm": true} to delete all memories.')
+    return {"deleted": store.delete_all(db, user.user_id)}
+
+
+@router.get("/conflicts", response_model=list[ConflictOut])
+def list_conflicts(
+    status: Literal["pending", "resolved"] = "pending",
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return [conflict_out(c, m.text) for c, m in store.pending_conflicts(db, user.user_id, status)]
+
+
+@router.post("/conflicts/{conflict_id}/resolve", response_model=ConflictOut)
+def resolve_conflict(
+    conflict_id: int,
+    body: ResolveBody,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    try:
+        conflict = store.resolve_conflict(db, user.user_id, conflict_id, body.resolution, settings, now)
+        memory = store.own_memory(db, user.user_id, conflict.existing_memory_id)
+    except (MemoryProblem, EmbeddingError) as error:
+        raise problem(error) from None
+    return conflict_out(conflict, memory.text)
+
+
+@router.get("/recheck", response_model=list[MemoryOut])
+def recheck(
+    chat_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    """Memories to ask "is this still true?" about in this chat. At most 2 different ones per chat
+    (a reload gives the same ones back while they are unanswered)."""
+    try:
+        found = store.recheck(db, user.user_id, chat_id, settings, now)
+    except MemoryProblem as error:
+        raise problem(error) from None
+    return [to_out(m, settings, now) for m in found]
+
+
+@router.patch("/{memory_id}", response_model=MemoryOut)
+def update_memory(
+    memory_id: int,
+    body: MemoryUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    """Edit the text, type or category (the old text stays in the history and the memory counts
+    as confirmed), or archive / un-archive it with status."""
+    try:
+        memory = store.edit(db, user.user_id, memory_id, settings, now, body.text, body.type, body.category, body.status)
+    except (MemoryProblem, EmbeddingError) as error:
+        raise problem(error) from None
+    return to_out(memory, settings, now)
+
+
+@router.post("/{memory_id}/confirm", response_model=MemoryOut)
+def confirm_memory(
+    memory_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    """"Yes, this is still true": confidence goes back to 100%."""
+    try:
+        memory = store.confirm_by_user(db, user.user_id, memory_id, now)
+    except MemoryProblem as error:
+        raise problem(error) from None
+    return to_out(memory, settings, now)
+
+
+@router.delete("/{memory_id}", status_code=204)
+def delete_memory(memory_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    try:
+        store.delete_memory(db, user.user_id, memory_id)
+    except MemoryProblem as error:
+        raise problem(error) from None
+    return Response(status_code=204)
+
+
+@router.get("/{memory_id}/versions", response_model=list[VersionOut])
+def memory_versions(memory_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    try:
+        return store.versions(db, user.user_id, memory_id)
+    except MemoryProblem as error:
+        raise problem(error) from None
+
+
+@router.post("/{memory_id}/restore/{version_id}", response_model=MemoryOut)
+def restore_version(
+    memory_id: int,
+    version_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    try:
+        memory = store.restore(db, user.user_id, memory_id, version_id, settings, now)
+    except (MemoryProblem, EmbeddingError) as error:
+        raise problem(error) from None
+    return to_out(memory, settings, now)
+
+
+@settings_router.get("/memory", response_model=MemorySetting)
+def get_memory_setting(user: User = Depends(get_current_user)):
+    return MemorySetting(memory_enabled=user.auto_memory)
+
+
+@settings_router.patch("/memory", response_model=MemorySetting)
+def set_memory_setting(body: MemorySettingUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Switch memory on or off. Off: nothing new is collected and nothing is added to answers;
+    the memories already saved stay and can still be read, edited and deleted."""
+    user.auto_memory = body.enabled
+    db.commit()
+    return MemorySetting(memory_enabled=user.auto_memory)

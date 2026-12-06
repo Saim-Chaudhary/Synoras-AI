@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import auth, chats, collections, dev_routing, dev_search, documents, graph, health, projects
+from app.api import auth, chats, collections, dev_routing, dev_search, documents, graph, health, memories, projects
 from app.core.config import get_settings
 from app.core.security import AuthConfigError
 
@@ -34,5 +34,7 @@ app.include_router(projects.router)
 app.include_router(documents.router)
 app.include_router(collections.router)
 app.include_router(graph.router)
+app.include_router(memories.router)
+app.include_router(memories.settings_router)
 app.include_router(dev_search.router)  # needs a login: it returns document text
 app.include_router(dev_routing.router)  # temporary test endpoints, see dev_routing.py
