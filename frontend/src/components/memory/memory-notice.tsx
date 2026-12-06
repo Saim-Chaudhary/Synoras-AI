@@ -49,7 +49,11 @@ export default function MemoryNotice() {
             </button>
           </p>
         ))}
-        {saved.length === 0 && removed > 0 && conflicts === 0 && <p className="py-2 text-ink-muted">Removed from memory.</p>}
+        {removed > 0 && (
+          <p className="py-2 text-ink-muted">
+            {removed === 1 ? "Removed from memory." : `Removed ${removed} memories.`}
+          </p>
+        )}
         {conflicts > 0 && (
           <p className="flex flex-wrap items-center gap-x-2">
             <AlertIcon className="size-4 shrink-0" />
