@@ -7,6 +7,7 @@ import { useShell } from "@/components/app-shell/shell-context";
 import { buttonClass } from "@/components/button";
 import { ICON_BUTTON_CLASS } from "@/components/icon-button";
 import { PencilIcon, RefreshIcon } from "@/components/icons";
+import UsedMemories from "@/components/memory/used-memories";
 import { useShowMascot } from "@/components/mascot/use-show-mascot";
 import { formatCost, formatSeconds, plannedTierFromNote, tierLabel } from "@/lib/format";
 
@@ -155,6 +156,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, on
           }
         />
       )}
+      {!message.pending && message.memoriesUsed.length > 0 && <UsedMemories memories={message.memoriesUsed} />}
       {message.pending && !showMascot && (
         <p className="flex items-center gap-2 text-sm text-ink-muted">
           {/* Thinking: the moving logo. Writing: a small coral dot that pulses (the "live point"). */}

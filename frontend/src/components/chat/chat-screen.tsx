@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { buttonClass } from "@/components/button";
+import MemoryNotice from "@/components/memory/memory-notice";
+import MemoryRecheck from "@/components/memory/memory-recheck";
 import { Appear } from "@/components/motion/safe-motion";
 
 import { takeChatDraft } from "./chat-draft";
@@ -138,6 +140,8 @@ export default function ChatScreen() {
             {banner}
           </p>
         )}
+        <MemoryRecheck />
+        <MemoryNotice />
         {dragging && <p role="status" className="mb-2 text-center text-sm text-ink">Drop the files to attach them.</p>}
         <Composer value={draft} onChange={setDraft} attachments={attachments} />
       </div>
