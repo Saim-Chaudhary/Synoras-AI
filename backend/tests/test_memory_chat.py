@@ -184,7 +184,7 @@ def test_deleting_a_memory_does_not_break_old_chats(client, alice, chat_id, fake
 
 def test_a_relevant_memory_passes_the_floor(client, alice, chat_id, fake, embedder, db_session):
     headers, uid = alice
-    add_memory(db_session, uid, "The user likes green tea", "slow", near(1, 0.6))  # above 0.45
+    add_memory(db_session, uid, "The user likes green tea", "slow", near(1, 0.6))  # above the 0.55 floor
     embedder.vectors[QUESTION] = unit(1)
     events = ask(client, headers, chat_id)
     assert "The user likes green tea" in system_prompt(fake)
@@ -193,7 +193,7 @@ def test_a_relevant_memory_passes_the_floor(client, alice, chat_id, fake, embedd
 
 def test_an_unrelated_memory_is_filtered_and_nothing_is_injected(client, alice, chat_id, fake, embedder, db_session, caplog):
     headers, uid = alice
-    add_memory(db_session, uid, "The user likes green tea", "slow", near(1, 0.2))  # below 0.45
+    add_memory(db_session, uid, "The user likes green tea", "slow", near(1, 0.2))  # below the floor
     add_memory(db_session, uid, "The user studies HCI", "slow", near(1, 0.3))
     embedder.vectors[QUESTION] = unit(1)
     with caplog.at_level("INFO", logger="app.memory.store"):
