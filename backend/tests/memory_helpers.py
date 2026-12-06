@@ -115,13 +115,15 @@ def candidate(text: str, kind: str = "slow", category: str = "preference") -> ex
 
 
 def add_memory(
-    db, user_id, text, kind="slow", vector=None, confirmed=None, status="active", category="preference", chat_id=None
+    db, user_id, text, kind="slow", vector=None, confirmed=None, status="active", category="preference", chat_id=None,
+    message_id=None,
 ) -> Memory:
     """Put a memory straight into the database (as if saved earlier)."""
     when = confirmed or START
     memory = Memory(
         user_id=user_id, text=text, type=kind, category=category, confidence=1.0, last_confirmed_at=when,
         created_at=when, updated_at=when, status=status, embedding=vector or unit(0), source_chat_id=chat_id,
+        source_message_id=message_id,
     )
     db.add(memory)
     db.flush()

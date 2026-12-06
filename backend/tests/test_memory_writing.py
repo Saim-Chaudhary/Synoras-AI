@@ -289,3 +289,125 @@ def test_only_the_users_own_memories_are_compared(client, db_session, settings, 
     model.candidates = [candidate("The user does not like tea")]
     assert run(db_session, settings, alice) == "created"
     assert conflicts(db_session, alice) == [] and len(memories(db_session, other)) == 1
+
+
+# ---------- stage M2-0: facts in the same category that look less alike (decisions A56) ----------
+
+
+def test_same_category_helper_ignores_case_spaces_and_a_plural_s():
+    assert store.same_category("Preference", "preferences")
+    assert store.same_category("  Identity ", "identity")
+    assert store.same_category("business", "business")
+    assert not store.same_category("preference", "identity")
+    assert not store.same_category("plan", "project")
+
+
+def test_moving_house_is_a_conflict_even_when_the_vectors_are_not_close(db_session, settings, model, embedder, alice):
+    add_memory(db_session, alice, "The user lives in Lahore", "slow", unit(1), category="identity")
+    embedder.vectors["The user moved to Karachi"] = near(1, 0.6)  # below the 0.75 line
+    model.candidates = [candidate("The user moved to Karachi", "slow", "Identity")]
+    model.verdict = "contradicts"
+    assert run(db_session, settings, alice, "I moved to Karachi") == "conflict"
+    assert model.verdict_calls == [("The user lives in Lahore", "The user moved to Karachi")]
+    [only] = memories(db_session, alice)
+    assert only.text == "The user lives in Lahore"  # nothing was changed or merged
+    assert conflicts(db_session, alice)[0].new_text == "The user moved to Karachi"
+
+
+def test_two_unrelated_facts_in_one_category_do_not_make_a_false_conflict(db_session, settings, model, embedder, alice):
+    add_memory(db_session, alice, "The user likes tea", "slow", unit(1), category="preference")
+    embedder.vectors["The user studies HCI"] = near(1, 0.6)
+    model.candidates = [candidate("The user studies HCI", "slow", "preference")]
+    model.verdict = "unrelated"
+    assert run(db_session, settings, alice) == "created"
+    assert len(model.verdict_calls) == 1
+    assert len(memories(db_session, alice)) == 2 and conflicts(db_session, alice) == []
+
+
+def test_another_category_or_a_lower_similarity_never_asks_the_judge(db_session, settings, model, embedder, alice):
+    add_memory(db_session, alice, "The user likes tea", "slow", unit(1), category="preference")
+    add_memory(db_session, alice, "The user likes cricket", "slow", unit(3), category="preference")
+    embedder.vectors["The user studies HCI"] = near(1, 0.6)
+    model.candidates = [candidate("The user studies HCI", "slow", "skill")]  # a different category
+    assert run(db_session, settings, alice) == "created"
+    embedder.vectors["The user plays chess"] = near(3, 0.5)  # same category, but below 0.55
+    model.candidates = [candidate("The user plays chess", "slow", "preference")]
+    assert run(db_session, settings, alice) == "created"
+    assert model.verdict_calls == []
+
+
+def test_the_category_match_ignores_case_and_a_plural_s(db_session, settings, model, embedder, alice):
+    add_memory(db_session, alice, "The user lives in Lahore", "slow", unit(1), category="preference")
+    embedder.vectors["The user moved to Karachi"] = near(1, 0.6)
+    model.candidates = [candidate("The user moved to Karachi", "slow", " Preferences ")]
+    assert run(db_session, settings, alice) == "conflict"
+
+
+def test_a_judge_that_cannot_answer_in_the_lower_band_asks_the_user(db_session, settings, model, embedder, alice):
+    add_memory(db_session, alice, "The user lives in Lahore", "slow", unit(1), category="identity")
+    embedder.vectors["The user moved to Karachi"] = near(1, 0.6)
+    model.candidates = [candidate("The user moved to Karachi", "slow", "identity")]
+    model.verdict = None
+    assert run(db_session, settings, alice) == "conflict"
+
+
+def test_the_judge_saying_same_in_the_lower_band_confirms(db_session, settings, model, embedder, fake_clock, alice):
+    add_memory(db_session, alice, "The user lives in Lahore", "slow", unit(1), category="identity")
+    fake_clock.advance(3)
+    embedder.vectors["The user is from Lahore"] = near(1, 0.6)
+    model.candidates = [candidate("The user is from Lahore", "slow", "identity")]
+    model.verdict = "same"
+    assert run(db_session, settings, alice) == "confirmed"
+    assert len(memories(db_session, alice)) == 1 and conflicts(db_session, alice) == []
+
+
+def test_the_word_rule_is_only_a_shortcut_in_the_upper_band(db_session, settings, model, embedder, alice):
+    # "likes tea" / "does not like coffee" are not alike enough (0.6) for the word rule: the judge decides
+    add_memory(db_session, alice, "The user likes tea", "slow", unit(1), category="preference")
+    embedder.vectors["The user does not like coffee"] = near(1, 0.6)
+    model.candidates = [candidate("The user does not like coffee", "slow", "preference")]
+    model.verdict = "unrelated"
+    assert run(db_session, settings, alice) == "created"
+    assert len(model.verdict_calls) == 1
+    # but above 0.75 the word rule still comes first and no model is asked
+    embedder.vectors["The user does not like tea"] = near(1, 0.9)
+    model.candidates = [candidate("The user does not like tea", "slow", "preference")]
+    assert run(db_session, settings, alice) == "conflict"
+    assert len(model.verdict_calls) == 1
+
+
+def test_one_message_asks_the_judge_at_most_three_times(db_session, settings, model, embedder, alice, caplog):
+    for index in range(1, 5):
+        add_memory(db_session, alice, f"stored {index}", "slow", unit(index), category="preference")
+        embedder.vectors[f"new {index}"] = near(index, 0.6)
+    model.candidates = [candidate(f"new {index}", "slow", "preference") for index in range(1, 5)]
+    model.verdict = "unrelated"
+    with caplog.at_level("INFO", logger="app.memory.store"):
+        outcome = run(db_session, settings, alice)
+    assert len(model.verdict_calls) == 3  # the fourth fact was not judged
+    assert outcome == "created,created,created,created"  # lower band without a judge: a new memory
+    assert len(memories(db_session, alice)) == 8
+    assert any("judge limit" in record.message for record in caplog.records)
+
+
+def test_when_the_judge_limit_is_used_up_the_upper_band_is_still_a_conflict(db_session, settings, model, embedder, alice):
+    settings.memory_max_judge_calls_per_message = 0
+    add_memory(db_session, alice, "The user lives in Lahore", "slow", unit(1), category="identity")
+    embedder.vectors["The user lives in Karachi"] = near(1, 0.8)
+    model.candidates = [candidate("The user lives in Karachi", "slow", "identity")]
+    assert run(db_session, settings, alice) == "conflict"
+    assert model.verdict_calls == []
+
+
+def test_the_judge_limit_is_counted_per_message_not_per_user(db_session, settings, model, embedder, alice):
+    settings.memory_max_judge_calls_per_message = 1
+    add_memory(db_session, alice, "stored 1", "slow", unit(1), category="preference")
+    add_memory(db_session, alice, "stored 2", "slow", unit(2), category="preference")
+    embedder.vectors["new 1"] = near(1, 0.6)
+    model.candidates = [candidate("new 1", "slow", "preference")]
+    model.verdict = "unrelated"
+    run(db_session, settings, alice)
+    embedder.vectors["new 2"] = near(2, 0.6)
+    model.candidates = [candidate("new 2", "slow", "preference")]
+    run(db_session, settings, alice)  # another message: a fresh budget
+    assert len(model.verdict_calls) == 2
