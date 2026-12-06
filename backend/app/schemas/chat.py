@@ -75,6 +75,11 @@ class RetrievalOut(BaseModel):
     sources: list[SourceOut]
 
 
+class UsedMemoryOut(BaseModel):
+    memory_id: int
+    text: str
+
+
 class MessageOut(BaseModel):
     message_id: int
     sender: Literal["user", "assistant"]
@@ -83,6 +88,7 @@ class MessageOut(BaseModel):
     created_at: datetime
     routing: RoutingOut | None = None  # only for replies
     retrieval: RetrievalOut | None = None  # only for knowledge base replies
+    memories_used: list[UsedMemoryOut] = []  # the memories the model was given for this reply
 
 
 class ChatDetail(ChatOut):

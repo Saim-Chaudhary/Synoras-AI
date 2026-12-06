@@ -12,9 +12,10 @@ from sqlalchemy import and_, delete, exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.chat import DEFAULT_TITLE, Chat, Message, Subtask
+from app.models.memory import Memory, MessageMemory
 from app.models.project import Project
 from app.models.retrieval import MessageRetrieval
-from app.schemas.chat import MessageOut, RetrievalOut, RoutingOut
+from app.schemas.chat import MessageOut, RetrievalOut, RoutingOut, UsedMemoryOut
 from app.rag.citations import clean_citations
 from app.services.project_service import project_context_text
 
@@ -127,6 +128,14 @@ def chat_messages(db: Session, chat_id: int) -> list[MessageOut]:
             select(MessageRetrieval).where(MessageRetrieval.message_id.in_([m.message_id for m, _ in rows]))
         )
     }
+    memories: dict[int, list[UsedMemoryOut]] = {}
+    for message_id, memory_id, memory_text in db.execute(
+        select(MessageMemory.message_id, Memory.memory_id, Memory.text)
+        .join(Memory, Memory.memory_id == MessageMemory.memory_id)
+        .where(MessageMemory.message_id.in_([m.message_id for m, _ in rows]))
+        .order_by(MessageMemory.message_id, Memory.memory_id)
+    ):
+        memories.setdefault(message_id, []).append(UsedMemoryOut(memory_id=memory_id, text=memory_text))
     result = []
     for message, subtask in rows:
         routing = None
@@ -152,6 +161,7 @@ def chat_messages(db: Session, chat_id: int) -> list[MessageOut]:
                 created_at=message.created_at,
                 routing=routing,
                 retrieval=retrieval_out(used.get(message.message_id)),
+                memories_used=memories.get(message.message_id, []),
             )
         )
     return result

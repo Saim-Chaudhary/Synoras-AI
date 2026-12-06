@@ -22,12 +22,16 @@ from app.rag.embeddings import EmbeddingError
 from app.schemas.memory import (
     ConflictOut,
     DeleteAll,
+    MemoryActivity,
     MemoryCreate,
     MemoryOut,
     MemorySetting,
     MemorySettingUpdate,
+    MemorySummary,
     MemoryUpdate,
+    NewConflict,
     ResolveBody,
+    SavedMemory,
     VersionOut,
 )
 
@@ -132,6 +136,35 @@ def resolve_conflict(
     except (MemoryProblem, EmbeddingError) as error:
         raise problem(error) from None
     return conflict_out(conflict, memory.text)
+
+
+@router.get("/summary", response_model=MemorySummary)
+def summary(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    """The numbers for the page header and the sidebar badge, in one call."""
+    return store.summary(db, user.user_id, settings, now)
+
+
+@router.get("/activity", response_model=MemoryActivity)
+def activity(
+    chat_id: int,
+    message_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """What the background job made from one user message of mine. Nothing (empty lists) when it is
+    not finished, when nothing was kept, or when the chat or message is not mine."""
+    saved, conflicts = store.activity(db, user.user_id, chat_id, message_id)
+    return MemoryActivity(
+        saved=[SavedMemory(memory_id=m.memory_id, text=m.text) for m in saved],
+        conflicts=[
+            NewConflict(conflict_id=c.conflict_id, existing_memory_id=c.existing_memory_id, new_text=c.new_text) for c in conflicts
+        ],
+    )
 
 
 @router.get("/recheck", response_model=list[MemoryOut])

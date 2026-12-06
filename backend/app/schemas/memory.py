@@ -74,3 +74,28 @@ class MemorySetting(BaseModel):
 
 class MemorySettingUpdate(BaseModel):
     enabled: bool
+
+
+class MemorySummary(BaseModel):
+    active: int
+    needs_check: int
+    archived: int
+    pending_conflicts: int
+
+
+class SavedMemory(BaseModel):
+    memory_id: int
+    text: str
+
+
+class NewConflict(BaseModel):
+    conflict_id: int
+    existing_memory_id: int
+    new_text: str
+
+
+class MemoryActivity(BaseModel):
+    """What the background job made from one message (empty while it has not finished)."""
+
+    saved: list[SavedMemory]
+    conflicts: list[NewConflict]
