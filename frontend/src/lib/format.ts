@@ -34,3 +34,9 @@ export function plannedTierFromNote(note: string | null): string | null {
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
+
+// "2026-11-19T10:30:00+00:00" -> "19 Nov 2026, 10:30" (in the person's own time zone).
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  return `${formatDate(iso)}, ${date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+}
