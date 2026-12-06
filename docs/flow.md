@@ -264,6 +264,9 @@ Conflicts are part of it (below). Screens come in the next stage.
 ## The Memory page (frontend, decisions A58)
 `components/memory/memory-page.tsx` loads `GET /memories` and `GET /memories/conflicts` once (`useLoad`), filters in the browser, and calls one function of `lib/memories.ts` per button. `memory-provider.tsx` (in the `(app)` layout) keeps the counts of `GET /memories/summary` and the on/off switch; it asks again when the address changes and after each action (`refreshSummary`). A card tells the page what changed (`onChanged`, `onDeleted`), and the page replaces the memory in its list and shows a short message. Resolving a conflict reloads the list, because the memories changed.
 
+## Memory in the chat (frontend, decisions A59)
+`MemoryProvider` (above `ChatProvider`) gives the chat the on/off state and `refreshSummary`. **Used memories:** the stream event `memories_used` (or `memories_used` of a reloaded message) fills `UiMessage.memoriesUsed`, and `message-item.tsx` shows `UsedMemories` under the reply. **Cards:** `MemoryRecheck` (above the composer) asks `GET /memories/recheck` once per chat. **Notices:** on "done", `ChatProvider` starts `watchMemoryActivity` (3 looks at `GET /memories/activity`, only when memory is on); a result sets `memoryNotice` and the mascot state `saved` or `conflict`, and `MemoryNotice` shows it with Undo or a link to `/memory?tab=conflicts`. **Sidebar:** `nav.tsx` reads `attention` (conflicts plus needs-check) from the provider.
+
 ## Multi-agent with routing
 Only the model layer is built so far (no planner, reviewer or database logging yet).
 

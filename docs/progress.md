@@ -54,7 +54,9 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [ ] **Run the daily job:** a second terminal with `uv run celery -A app.workers.celery_app beat --loglevel=info` (`worker --beat` is refused on Windows), or `uv run python -m app.workers.run_daily_memory_sweep` once a day
   - [x] **Stage M2-0 (backend additions, A56, A57):** judge for same-category facts (0.55 to 0.75, at most 3 judge calls per message), `memories_used` in the chat history, `GET /memories/summary`, `GET /memories/activity`, relevance floor `MEMORY_MIN_RELEVANCE` (0.55, measured with the real embedding model); 518 tests
   - [x] **Stage M2-1: Memory page (A58)** built and checked in a browser: tabs, search and filters, cards, add, edit, archive, history and restore, conflicts, delete, delete all with typed confirmation, on/off switch. Relevance floor measured: `MEMORY_MIN_RELEVANCE` default 0.55 (A57)
-  - [ ] Stage M2-2: memory in chat ("Used N memories", "Is this still true?" cards, saved and conflict notices, mascot, sidebar badge). Stage M2-3: final pass
+  - [x] **Stage M2-2: memory in chat (A59)** built and checked in a browser: "Used N memories" chip and panel, "Is this still true?" cards, saved and conflict notices with Undo and Review, mascot saved and conflict states, sidebar badge (also collapsed), `/memory?edit=` and `?tab=conflicts` links, memory off. Stable-only relevance floor tested and NOT added (A57)
+  - [ ] Stage M2-3: final pass (full backend tests, lint, type check, build, audit, every screen once more, docs)
+  - [ ] Run the real worker end to end with a real extraction model (the browser pass played the worker with a script)
   - [ ] Project memory (comes with project documents)
   - [ ] Re-check `MEMORY_MIN_RELEVANCE` (0.55) with your own memories (watch the log line); it misses weak questions like "Who am I?"
   - [ ] Try the extraction with real Groq and Ollama and tune the prompt in `backend/app/memory/extraction.py`
