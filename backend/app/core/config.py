@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     memory_recheck_per_chat: int = 2  # "is this still true?" questions in one chat
     memory_restate_similarity: float = 0.90  # at least this similar = the user said it again
     memory_conflict_similarity: float = 0.75  # from here up, a model judges "same / contradicts / unrelated"
+    # Same category and at least this similar (but below the line above): a model judges too (A56).
+    memory_same_category_similarity: float = 0.55
+    memory_max_judge_calls_per_message: int = 3  # all judge calls for the facts of one message
     memory_top_k: int = 5  # memories added to one answer
     memory_max_per_user: int = 200
     memory_context_messages: int = 3  # messages before the user's message shown to the extractor

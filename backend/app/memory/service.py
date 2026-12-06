@@ -99,7 +99,8 @@ def _extract(session_factory: SessionFactory, settings: Settings, user_id: int, 
         candidates = extraction.ask_candidates(context, settings)
         now = clock.now()
         source = store.Source(chat_id, user_message_id)
-        outcomes = [store.save_candidate(db, user_id, c, settings, now, source) for c in candidates[:MAX_CANDIDATES]]
+        budget = store.JudgeBudget(settings.memory_max_judge_calls_per_message)  # one budget for the whole message
+        outcomes = [store.save_candidate(db, user_id, c, settings, now, source, budget) for c in candidates[:MAX_CANDIDATES]]
         return ",".join(outcomes) or "nothing"
 
 

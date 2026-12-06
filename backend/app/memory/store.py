@@ -75,6 +75,29 @@ def clean_text(text: str) -> str:
     return cleaned
 
 
+def same_category(a: str, b: str) -> bool:
+    """Category labels come from a model, so "Preference" and "preferences" must match."""
+
+    def plain(label: str) -> str:
+        word = " ".join(label.lower().split())
+        return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+
+    return plain(a) == plain(b)
+
+
+class JudgeBudget:
+    """How many more times a model may be asked about the facts of ONE message (decisions A56)."""
+
+    def __init__(self, calls: int):
+        self.left = calls
+
+    def take(self) -> bool:
+        if self.left <= 0:
+            return False
+        self.left -= 1
+        return True
+
+
 def _label(category: str) -> str:
     return (" ".join(category.split()).lower() or "other")[:MAX_CATEGORY_CHARS]
 
@@ -335,17 +358,30 @@ def _add_conflict(db: Session, user_id: int, memory: Memory, text: str, kind: st
 
 
 def save_candidate(
-    db: Session, user_id: int, candidate: extraction.Candidate, settings: Settings, now: datetime, source: Source
+    db: Session,
+    user_id: int,
+    candidate: extraction.Candidate,
+    settings: Settings,
+    now: datetime,
+    source: Source,
+    budget: JudgeBudget | None = None,
 ) -> str:
     """Decide what one candidate fact means. Returns what happened:
     created, confirmed, conflict, or skipped:<why>.
 
     For each stored memory that is close in meaning, nearest first:
       1. one says "not" or an opposite word and the other does not  -> conflict (no model asked)
+         (only from the conflict similarity up: below it the words alone prove nothing)
       2. very similar (restate threshold)                             -> the user said it again: confirm
       3. similar (conflict threshold)                                 -> a model judges:
            same -> confirm, contradicts or no answer -> conflict, unrelated -> keep looking
-    Nothing close: a new memory. When unsure we ask the user instead of merging (BR-3, BR-4)."""
+      4. a little less similar, but the SAME category (A56)           -> a model judges too:
+           "I live in Lahore" and "I moved to Karachi" may not look alike to an embedding.
+           same -> confirm, contradicts or no answer -> conflict, unrelated -> keep looking
+    The model is asked at most `memory_max_judge_calls_per_message` times for one message
+    (`budget`). When it is used up: step 3 becomes a conflict (when unsure, ask the user), and
+    step 4 is skipped (nothing shows a conflict, so the fact is a new memory)."""
+    budget = budget or JudgeBudget(settings.memory_max_judge_calls_per_message)
     try:
         text = clean_text(candidate.text)
     except MemoryProblem as problem:
@@ -354,15 +390,24 @@ def save_candidate(
         return "skipped:type"
     vector = embed_text(text, settings)
     for memory, similarity in _neighbours(db, user_id, vector):
-        if similarity < settings.memory_conflict_similarity:
+        if similarity < settings.memory_same_category_similarity:
             break
-        if safety.opposite(memory.text, text):
+        close = similarity >= settings.memory_conflict_similarity
+        if not close and not same_category(memory.category, candidate.category):
+            continue
+        if close and safety.opposite(memory.text, text):
             _add_conflict(db, user_id, memory, text, candidate.type, candidate.category, source, now)
             return "conflict"
-        if similarity >= settings.memory_restate_similarity:
+        if close and similarity >= settings.memory_restate_similarity:
             confirm(db, memory, now)
             db.commit()
             return "confirmed"
+        if not budget.take():
+            logger.info("Memory judge limit reached for this message (%s calls)", settings.memory_max_judge_calls_per_message)
+            if close:
+                _add_conflict(db, user_id, memory, text, candidate.type, candidate.category, source, now)
+                return "conflict"
+            continue
         verdict = extraction.ask_verdict(memory.text, text, settings)
         if verdict == "same":
             confirm(db, memory, now)
@@ -482,3 +527,44 @@ def memory_block(memories: list[Memory]) -> str:
         "unless the user asks or it clearly helps. They may be out of date: if the user says "
         "something different now, trust the user."
     )
+
+
+# ---------- counts and what a message produced ----------
+
+
+def summary(db: Session, user_id: int, settings: Settings, now: datetime) -> dict[str, int]:
+    """The numbers for the Memory page header and the sidebar badge."""
+    sweep(db, settings, now, user_id)
+    counts = dict(db.execute(select(Memory.status, func.count()).where(Memory.user_id == user_id).group_by(Memory.status)).all())
+    pending = db.scalar(
+        select(func.count()).select_from(MemoryConflict).where(MemoryConflict.user_id == user_id, MemoryConflict.status == "pending")
+    )
+    return {
+        "active": counts.get(ACTIVE, 0),
+        "needs_check": counts.get(NEEDS_CHECK, 0),
+        "archived": counts.get(ARCHIVED, 0),
+        "pending_conflicts": pending or 0,
+    }
+
+
+def activity(db: Session, user_id: int, chat_id: int, message_id: int) -> tuple[list[Memory], list[MemoryConflict]]:
+    """What the background job made from one user message: new memories and pending conflicts.
+    Both are filtered by the user, so a chat or message of somebody else gives nothing."""
+    saved = list(
+        db.scalars(
+            select(Memory)
+            .where(Memory.user_id == user_id, Memory.source_chat_id == chat_id, Memory.source_message_id == message_id)
+            .order_by(Memory.memory_id)
+        )
+    )
+    conflicts = list(
+        db.scalars(
+            select(MemoryConflict)
+            .where(
+                MemoryConflict.user_id == user_id, MemoryConflict.source_chat_id == chat_id,
+                MemoryConflict.source_message_id == message_id, MemoryConflict.status == "pending",
+            )
+            .order_by(MemoryConflict.conflict_id)
+        )
+    )
+    return saved, conflicts
