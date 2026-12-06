@@ -263,6 +263,7 @@ All are in `backend/.env`. Restart the API **and** the worker after changing the
 | `MEMORY_RECHECK_PER_CHAT` | `2` | "is this still true?" questions in one chat |
 | `MEMORY_RESTATE_SIMILARITY`, `MEMORY_CONFLICT_SIMILARITY` | `0.90`, `0.75` | how alike a new fact and a stored one must be to count as "said again" or to be checked for a contradiction |
 | `MEMORY_SAME_CATEGORY_SIMILARITY`, `MEMORY_MAX_JUDGE_CALLS_PER_MESSAGE` | `0.55`, `3` | facts in the same category that are at least this alike are also checked for a contradiction; the most checks for one message |
+| `MEMORY_MIN_RELEVANCE` | `0.45` | a memory is added to an answer only if it is at least this similar to your message (0 = always the closest ones). Raise it if unrelated memories appear |
 | `MEMORY_TOP_K`, `MEMORY_MAX_PER_USER` | `5`, `200` | memories added to one answer, and the most one user can keep |
 | `MAX_UPLOAD_MB` | `20` | largest file |
 | `MAX_DOCUMENTS_PER_USER` | `200` | documents one user can keep |
