@@ -64,7 +64,7 @@ export default function HistoryDialog({ memory, onRestored, onClose }: Props) {
       aria-labelledby="history-title"
       onClose={onClose}
       onClick={(event) => event.target === dialog.current && dialog.current?.close()}
-      className="m-auto max-h-[85vh] w-[min(36rem,calc(100vw-2rem))] rounded-card border border-line-strong bg-canvas p-0 text-ink backdrop:bg-ink/40"
+      className="m-auto max-h-[85vh] w-[min(36rem,calc(100vw-2rem))] rounded-card border border-line-strong bg-canvas p-0 text-ink backdrop:bg-canvas/75"
     >
       <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
