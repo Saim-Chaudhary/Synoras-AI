@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.db.session import engine, get_db, get_session_factory
 from app.main import app
+from app.memory import service as memory_service
 from app.services import title_service
 
 TEST_JWT_SECRET = "test-secret-that-is-long-enough-for-hs256-0123456789"
@@ -52,7 +53,13 @@ def db_session(database_available):
 
 
 @pytest.fixture
-def client(db_session, test_settings, monkeypatch):
+def queued_memory_jobs() -> list[tuple]:
+    """(user_id, chat_id, user_message_id) of every memory job the chat stream asked for."""
+    return []
+
+
+@pytest.fixture
+def client(db_session, test_settings, monkeypatch, queued_memory_jobs):
     """A test client whose app uses the rolled-back session and the test settings.
 
     A streamed answer opens its own session, so the "new session" factory is replaced too:
@@ -61,6 +68,9 @@ def client(db_session, test_settings, monkeypatch):
     # The chat title job normally runs in its own thread. Tests share one database session, which
     # two threads must not use at once, so here the job runs immediately instead.
     monkeypatch.setattr(title_service, "run_in_background", lambda job: job())
+    # Same for memory: the job runs at once, and "queueing" only records the call (no Redis in tests).
+    monkeypatch.setattr(memory_service, "run_in_background", lambda job: job())
+    monkeypatch.setattr(memory_service, "enqueue", lambda *args: queued_memory_jobs.append(args))
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_settings] = lambda: test_settings
     app.dependency_overrides[get_session_factory] = lambda: (lambda: nullcontext(db_session))

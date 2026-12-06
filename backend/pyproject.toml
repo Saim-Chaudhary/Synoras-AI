@@ -41,4 +41,20 @@ markers = [
 dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+# Light settings (decisions A55). Run it on the memory code only; the older code is not cleaned up.
+line-length = 140
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+# Depends(...) in a default argument is how FastAPI works.
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# Fixtures are imported from a helper file and then named as test arguments: ruff reads that as
+# "unused" and "redefined", which is wrong for pytest.
+"tests/*" = ["F401", "F811", "E501"]
