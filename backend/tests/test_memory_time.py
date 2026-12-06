@@ -125,9 +125,10 @@ def test_confirm_edit_and_resolve_each_reset_the_clock(client, alice, db_session
         assert item["status"] == "active" and item["confidence"] == 1.0
 
 
-def test_using_a_memory_in_an_answer_does_not_reinforce_it(db_session, settings, alice, fake_clock):
+def test_using_a_memory_in_an_answer_does_not_reinforce_it(db_session, settings, alice, fake_clock, embedder):
     _, uid = alice
     memory = add_memory(db_session, uid, "The user likes tea", "slow", unit(1))
+    embedder.vectors["tea?"] = unit(1)  # relevant to the memory
     fake_clock.advance(50)
     for _ in range(3):
         found = store.recall(db_session, uid, "tea?", settings, fake_clock.value)

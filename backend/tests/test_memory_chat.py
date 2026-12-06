@@ -177,3 +177,73 @@ def test_deleting_a_memory_does_not_break_old_chats(client, alice, chat_id, fake
     client.delete(f"/memories/{tea.memory_id}", headers=headers)
     assert client.get(f"/chats/{chat_id}", headers=headers).status_code == 200
     assert db_session.scalars(select(MessageMemory)).all() == []
+
+
+# ---------- the relevance floor (decisions A57) ----------
+
+
+def test_a_relevant_memory_passes_the_floor(client, alice, chat_id, fake, embedder, db_session):
+    headers, uid = alice
+    add_memory(db_session, uid, "The user likes green tea", "slow", near(1, 0.6))  # above 0.45
+    embedder.vectors[QUESTION] = unit(1)
+    events = ask(client, headers, chat_id)
+    assert "The user likes green tea" in system_prompt(fake)
+    assert [m["text"] for m in dict(events)["memories_used"]["memories"]] == ["The user likes green tea"]
+
+
+def test_an_unrelated_memory_is_filtered_and_nothing_is_injected(client, alice, chat_id, fake, embedder, db_session, caplog):
+    headers, uid = alice
+    add_memory(db_session, uid, "The user likes green tea", "slow", near(1, 0.2))  # below 0.45
+    add_memory(db_session, uid, "The user studies HCI", "slow", near(1, 0.3))
+    embedder.vectors[QUESTION] = unit(1)
+    with caplog.at_level("INFO", logger="app.memory.store"):
+        events = ask(client, headers, chat_id)
+    assert "What you know about the user" not in system_prompt(fake)  # no block at all
+    assert "memories_used" not in names(events)
+    assert names(events) == ["start", "token", "token", "done"]
+    assert any("relevance floor" in r.message and "2 found" in r.message for r in caplog.records)  # one short line to tune it
+
+
+def test_only_what_passed_is_injected_and_reported(client, alice, chat_id, fake, embedder, db_session):
+    headers, uid = alice
+    good = add_memory(db_session, uid, "The user likes green tea", "slow", near(1, 0.9))
+    add_memory(db_session, uid, "The user studies HCI", "slow", near(1, 0.2))
+    embedder.vectors[QUESTION] = unit(1)
+    events = ask(client, headers, chat_id)
+    prompt = system_prompt(fake)
+    assert "green tea" in prompt and "HCI" not in prompt
+    assert dict(events)["memories_used"]["memories"] == [{"memory_id": good.memory_id, "text": "The user likes green tea"}]
+    message_id = dict(events)["done"]["message_id"]
+    saved = db_session.scalars(select(MessageMemory).where(MessageMemory.message_id == message_id)).all()
+    assert [row.memory_id for row in saved] == [good.memory_id]  # and message_memories, too
+    shown = client.get(f"/chats/{chat_id}", headers=headers).json()["messages"][1]["memories_used"]
+    assert [m["memory_id"] for m in shown] == [good.memory_id]
+
+
+def test_a_floor_of_zero_keeps_the_old_behaviour(client, alice, chat_id, fake, embedder, db_session, test_settings):
+    headers, uid = alice
+    test_settings.memory_min_relevance = 0
+    add_memory(db_session, uid, "The user studies HCI", "slow", near(1, 0.05))  # almost unrelated
+    embedder.vectors[QUESTION] = unit(1)
+    events = ask(client, headers, chat_id)
+    assert "The user studies HCI" in system_prompt(fake) and "memories_used" in names(events)
+
+
+def test_the_floor_can_be_raised(client, alice, chat_id, fake, embedder, db_session, test_settings):
+    headers, uid = alice
+    test_settings.memory_min_relevance = 0.7
+    add_memory(db_session, uid, "medium fact", "slow", near(1, 0.6))
+    add_memory(db_session, uid, "close fact", "slow", near(1, 0.8))
+    embedder.vectors[QUESTION] = unit(1)
+    ask(client, headers, chat_id)
+    prompt = system_prompt(fake)
+    assert "close fact" in prompt and "medium fact" not in prompt
+
+
+def test_the_floor_is_not_a_new_way_around_the_other_rules(client, alice, chat_id, fake, embedder, db_session):
+    headers, uid = alice
+    add_memory(db_session, uid, "archived fact", "slow", near(1, 0.99), status="archived")
+    add_memory(db_session, uid, "needs a check", "slow", near(1, 0.99), status="needs_check")
+    embedder.vectors[QUESTION] = unit(1)
+    events = ask(client, headers, chat_id)
+    assert "memories_used" not in names(events)
