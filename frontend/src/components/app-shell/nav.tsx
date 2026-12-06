@@ -13,7 +13,7 @@ import { BookIcon, ChatIcon, FolderIcon, MemoryIcon } from "@/components/icons";
 const ITEMS = [
   { href: "/chat", label: "Chats", icon: ChatIcon, soon: false },
   { href: "/knowledge", label: "Knowledge Base", icon: BookIcon, soon: false },
-  { href: "/memory", label: "Memory", icon: MemoryIcon, soon: true },
+  { href: "/memory", label: "Memory", icon: MemoryIcon, soon: false },
   { href: "/projects", label: "Projects", icon: FolderIcon, soon: false },
 ];
 

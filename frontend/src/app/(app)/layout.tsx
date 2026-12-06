@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import AppShell from "@/components/app-shell/app-shell";
 import { ChatProvider } from "@/components/chat/chat-provider";
 import { ShellProvider } from "@/components/app-shell/shell-context";
+import { MemoryProvider } from "@/components/memory/memory-provider";
 import { ProjectsProvider } from "@/components/projects/projects-provider";
 import StatusScreen from "@/components/status-screen";
 import { useRequireAuth } from "@/lib/use-require-auth";
@@ -30,7 +31,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <ShellProvider user={user} logout={logout}>
       <ChatProvider>
         <ProjectsProvider>
-          <AppShell>{children}</AppShell>
+          <MemoryProvider>
+            <AppShell>{children}</AppShell>
+          </MemoryProvider>
         </ProjectsProvider>
       </ChatProvider>
     </ShellProvider>
