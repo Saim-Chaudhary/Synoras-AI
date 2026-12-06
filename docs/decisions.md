@@ -455,6 +455,60 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **Memory** has its own page, marked "coming soon".
 - **Low windows:** projects give up room first, then the whole sidebar scrolls.
 
+### A47. Memory, stage M1 (backend): scope and where it differs from the SDD
+- **Status:** Approved (by you, 2026-12-06). Your brief wins where it differs from SDD 6.3 and 6.4.
+- **Built:** the memory data, the decay maths, collecting facts after a reply, using them in chat, conflicts, re-check prompts, the daily job and the `/memories` API. **Not built:** the Memories page and the chat prompts (the next stage), project memory (it comes with project documents).
+- **Switch:** the existing `users.auto_memory` is the `memory_enabled` switch (no second flag). Its default is ON (`server_default true`, migration 0002), and a test checks that a new user has it on. `PATCH /settings/memory` changes it; `GET /settings/memory` reads it.
+- **Statuses:** `active`, `needs_check`, `archived` (instead of the SDD's `current`, `needs_reverification`, `past`). Only the user archives (`PATCH status=archived`). An archived memory is never used in answers, never re-checked, never swept and never compared with new facts.
+- **Tables (migration 0012):** `memories`, `memory_versions`, `memory_conflicts`, `memory_rechecks` (new: which memory was asked about in which chat), `message_memories` (SDD). `memory_versions` keeps a **snapshot after each event** (created, edited, confirmed, conflict_resolved, restored) instead of only the old text: the old text is simply the row before, so nothing is lost and "restore" can pick any row.
+- **Clock:** `app/core/clock.py`. Code asks `clock.now()` (endpoints use the `get_now` dependency) and tests replace it, so nobody waits for days.
+- **Alternatives:** a second `memory_enabled` column or a `user_settings` table; keep the SDD statuses.
+- **Reason:** fewer moving parts; the names say what the user sees.
+
+### A48. Memory fades with time, per type
+- **Status:** Approved. Replaces the single `DECAY_RATE` of B4.
+- **Decision:** `confidence = exp(-rate × days since last_confirmed_at)`. Rates per day: stable 0.001, slow 0.005, fast 0.03 (half-lives about 693, 139 and 23 days), threshold 0.5 for all types. All are settings (`MEMORY_DECAY_*`, `MEMORY_THRESHOLD`). The maths is in `app/memory/decay.py`, with no database and no clock.
+- **Always correct:** the number is computed from the date, never counted up by a job. Every read (list, recall, re-check) first runs `store.sweep`: **one `UPDATE`** that marks `needs_check` every active memory whose `last_confirmed_at` is older than a per-type cutoff (no Python loop). The daily job also refreshes the stored `confidence` column the same way. Running it twice changes nothing.
+- **Reset:** confirm, edit, restore, resolving a conflict, or the user restating the fact set `last_confirmed_at = now`. **Using a memory in an answer does not reinforce it** (the SDD's `lastAccessed` is not kept).
+- **A memory below the threshold** is not used in answers until the user confirms or edits it.
+
+### A49. Collecting memories after a reply
+- **Status:** Approved.
+- **Decision:** after a reply is saved, the stream starts a tiny background thread that puts one Celery job (`memory.extract`, ids only) in Redis, and moves on. The job reads the user's message plus the 3 messages before it, and asks the small model (structured output, `app/memory/extraction.py`) for candidate facts: text, type, category. It returns nothing when nothing is worth keeping. Every failure (Redis down, no model, bad answer, Ollama down) is logged and ignored: the chat never feels it.
+- **Provider:** `MEMORY_EXTRACTION_PROVIDER` = `groq` (default), `ollama` (nothing leaves the PC) or empty (not collected). **With groq, the user's message is sent to Groq** (same as graph extraction).
+- **Secrets:** `safety.secret_in` runs on the user message **before anything is sent to a model**: a message with a password, key, token, private key or card number (Luhn-checked) is never read, and such messages are also left out of the context. A candidate that still contains a secret is dropped, and so is manual input (422).
+- **Off:** with the switch off, nothing is queued, and the job itself checks again.
+
+### A50. Restating, contradicting, and "when unsure, ask"
+- **Status:** Approved.
+- **Decision:** a candidate is compared (embedding, cosine) with the user's 3 nearest non-archived memories:
+  1. similarity below 0.75: a new memory (no model asked);
+  2. one text has a negation word and the other not, or they hold opposite words (likes/dislikes, with/without, always/never...): **conflict**, even if the vectors say "same" and without asking a model (`safety.opposite`, a plain word check that cannot be talked out of it);
+  3. 0.90 or more: the user said it again: **confirm** (clock reset, a `confirmed` version, no duplicate);
+  4. 0.75 to 0.90: a model judges same / contradicts / unrelated. Same = confirm, unrelated = keep looking, contradicts **or no answer** = conflict.
+- A conflict never changes the stored memory. The same pending conflict is not queued twice. Per-user cap `MEMORY_MAX_PER_USER` (200): a new fact is skipped at the cap, but a restatement still confirms.
+
+### A51. Using memories in chat
+- **Status:** Approved.
+- **Decision:** in `stream_reply`, before the model is called, the top `MEMORY_TOP_K` (5) closest **active** memories above the threshold are added to the system prompt as "What you know about the user (from earlier chats)", with the instruction to use them naturally and not to mention memory unless it helps. All model tiers get it. If the user has **no active memory, there is no embedding call at all**. Memory off, or any failure: the prompt is unchanged.
+- **Stream:** a new event `memories_used` (`memories: [{memory_id, text}]`) right after `start`, only when memories were used. Every old event and its order are unchanged.
+- **Saved:** `message_memories` links the reply to the memories it used (also for a stopped, half-saved reply). The chat history API does not return them yet (the UI stage will).
+
+### A52. "Is this still true?" prompts
+- **Status:** Approved.
+- **Decision:** `GET /memories/recheck?chat_id=` returns memories with status `needs_check`, **at most 2 different ones per chat** (`MEMORY_RECHECK_PER_CHAT`). Order: stable, then slow, then fast; within a type the lowest confidence first. What was asked is stored in `memory_rechecks`, so the cap holds across reloads; a reload returns the same memories while they are still unanswered, and a third one is never added to the chat.
+
+### A53. Conflict choices and the API
+- **Status:** Approved.
+- **Decision:** `keep_old` leaves the text and counts as a confirmation. `use_new` writes a `conflict_resolved` version, replaces text, type and category, and embeds again. `keep_both` keeps the old memory (confirmed) and creates the new one (the A20 note "keep both marks the old memory past" is **not** followed: your brief says keep both). A resolved conflict cannot be resolved again (409). If the embedding fails, nothing changes (503). A memory, version, conflict or chat of another user is always 404. `DELETE /memories` needs `{"confirm": true}`. Manual add refuses the exact same text twice (409) and works even when memory is off.
+
+### A54. Running the daily job on Windows
+- **Status:** Approved, after a real check. `celery worker --beat` is **refused on Windows** ("-B option does not work on Windows"), so the embedded beat cannot be used.
+- **Decision:** two ways. (1) Start the clock as a second program next to the worker: `uv run celery -A app.workers.celery_app beat --loglevel=info` (checked: it starts; it sends `memory.daily_sweep` every day at 03:00 UTC; it writes `celerybeat-schedule*` files, now in `.gitignore`). (2) No beat: `uv run python -m app.workers.run_daily_memory_sweep`, by hand or from Windows Task Scheduler. Because reads sweep too (A48), the app stays correct if neither is running.
+
+### A55. Lint for the memory code
+- **Status:** Approved. `ruff` is a dev dependency with a light config in `pyproject.toml` (rules E, F, I, B; line length 140; `B008` ignored because FastAPI uses `Depends` in defaults; fixture imports allowed in tests). It is run on the memory files only and the older code is not reformatted. No mypy. The command is in `CLAUDE.md`.
+
 ---
 
 ## Part B: Problems found in the documents
@@ -536,7 +590,7 @@ All of B1 to B9 are **Resolved**: you approved them and they are applied to the 
 - Which local model to run in Ollama (when you install it), and which embedding model and vector size to use (decided in A20: a local embedding model through Ollama; the exact model and size are chosen when phase 5.1 is built).
 - ~~GraphRAG open questions G1 to G14~~ answered in A20.
 - Whether to keep a fallback when OpenRouter's free daily limit (50 requests) is reached, for example Groq `gpt-oss-120b`.
-- How to turn a conversation into memories (the prompt we give the model).
+- ~~How to turn a conversation into memories~~ decided in A49 (the prompt is in `backend/app/memory/extraction.py`; tune it with real use).
 - Admin features (FR-25, FR-26) are now the last step in the build order.
 - Optional later: password reset.
 

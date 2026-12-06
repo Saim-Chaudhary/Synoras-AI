@@ -27,10 +27,11 @@ Its **Knowledge Base** answers from your own documents using **graph retrieval**
 
 | Built | Still to come |
 |---|---|
-| Register and login | Memory (the page is a placeholder) |
+| Register and login | Memory page and re-check prompts (the memory backend is built) |
 | Chat | PDF reports |
 | Project workspaces (tasks, notes, project chats) | Admin pages |
 | Knowledge Base with graph retrieval | Project documents (upload inside a project) |
+| Memory backend (collects facts, fades with time, conflicts, `/memories` API) | |
 | | The team of AI agents |
 
 Details are in [`docs/progress.md`](docs/progress.md).
@@ -197,9 +198,18 @@ cd frontend
 npm run dev
 ```
 
+**Terminal 4 (optional): the clock for the daily memory job**
+
+```bash
+cd backend
+uv run celery -A app.workers.celery_app beat --loglevel=info
+```
+
 > **About the worker**
 > - **Restart it after any backend code change** (`Ctrl+C`, then run the command again). Unlike the API, it does not reload by itself.
 > - `--pool=solo` is there because this project runs on Windows.
+> - **It also collects memories** after chat replies. Without the worker, chat works but nothing new is remembered.
+> - **The daily memory job** (marks old memories "needs a check") needs the clock in terminal 4. `worker --beat` is **not possible on Windows** (Celery refuses it). If you do not want a fourth terminal, run the job by hand or from Windows Task Scheduler: `uv run python -m app.workers.run_daily_memory_sweep` (from `backend/`). Nothing breaks if it never runs: memory age is also checked every time memories are read.
 > - **If it is not running**, uploaded documents stay on **Indexing** with the message "Waiting to be indexed. If this stays, check that the worker is running."
 
 To stop, press `Ctrl+C` in each terminal. To stop the containers (your data is kept):
@@ -247,6 +257,12 @@ All are in `backend/.env`. Restart the API **and** the worker after changing the
 | `GROQ_API_KEY`, `GROQ_MODEL` | key empty | the small cloud tier |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | key empty | the strong cloud tier (optional) |
 | `EXTRACTION_PROVIDER` | `groq` | who builds the knowledge graph: `groq`, `openrouter`, `ollama` or `router` |
+| `MEMORY_EXTRACTION_PROVIDER` | `groq` | who writes memories from your messages: `groq` (the message is sent to Groq), `ollama` (stays on your computer) or empty (nothing is collected) |
+| `MEMORY_DECAY_STABLE`, `_SLOW`, `_FAST` | `0.001`, `0.005`, `0.03` | how fast a memory fades per day (half-lives about 693, 139 and 23 days) |
+| `MEMORY_THRESHOLD` | `0.5` | below this a memory needs a check and is not used in answers |
+| `MEMORY_RECHECK_PER_CHAT` | `2` | "is this still true?" questions in one chat |
+| `MEMORY_RESTATE_SIMILARITY`, `MEMORY_CONFLICT_SIMILARITY` | `0.90`, `0.75` | how alike a new fact and a stored one must be to count as "said again" or to be checked for a contradiction |
+| `MEMORY_TOP_K`, `MEMORY_MAX_PER_USER` | `5`, `200` | memories added to one answer, and the most one user can keep |
 | `MAX_UPLOAD_MB` | `20` | largest file |
 | `MAX_DOCUMENTS_PER_USER` | `200` | documents one user can keep |
 | `MAX_DOCUMENTS_PER_COLLECTION` | `50` | documents in one collection ("Unsorted" has no limit of its own) |
@@ -255,6 +271,8 @@ All are in `backend/.env`. Restart the API **and** the worker after changing the
 **Without an OpenRouter key**, the app still works: High-rated messages are answered by the Groq model.
 
 **Without a local model**, Low-rated messages go to the cloud instead. Documents still need Ollama for `nomic-embed-text`.
+
+**Privacy (memory):** with `MEMORY_EXTRACTION_PROVIDER=groq`, your chat messages are sent to Groq to find facts worth remembering. A message that contains a password, key or card number is never sent. Use `ollama` to keep it on your computer. You can switch memory off per user (`PATCH /settings/memory`).
 
 **Privacy:** with `EXTRACTION_PROVIDER=groq` or `openrouter`, the **text of your documents is sent to that service**. Cloud chat answers also send your messages, and the document pieces used for the answer. `ollama` keeps graph building on your computer (not yet tested with a real model).
 
@@ -266,7 +284,7 @@ Backend, from `backend/`:
 uv run pytest
 ```
 
-The tests use fake models, so no keys or tokens are needed. Some tests use the real database: start the containers first, or those tests are skipped. The backend has no lint command yet.
+The tests use fake models, so no keys or tokens are needed. Some tests use the real database: start the containers first, or those tests are skipped. The backend lint (ruff) is set up for the memory code only: `uv run ruff check app/memory app/models/memory.py app/api/memories.py app/schemas/memory.py app/core/clock.py tests/test_memory_*.py tests/memory_helpers.py` (from `backend/`).
 
 Frontend, from `frontend/`:
 
@@ -291,6 +309,8 @@ npm run build         # production build
 | "port is already allocated" | Another program uses 5433 or 6379. Close it, or change the left-hand port in `docker/docker-compose.yml` and in `DATABASE_URL` or `REDIS_URL`. |
 | Errors about a missing table or column | Migrations are not applied: `uv run alembic upgrade head` in `backend/`. |
 | A backend change has no effect on indexing | You forgot to restart the worker. |
+| Nothing is remembered from my chats | The worker is not running, memory is switched off (`GET /settings/memory`), `MEMORY_EXTRACTION_PROVIDER` is empty, or Ollama is not running (memories are compared with the embedding model). |
+| `celery worker --beat` says "-B option does not work on Windows" | Expected. Use terminal 4 (`celery ... beat`) or the one-shot command above. |
 | The login page says "Cannot reach the server" | The API is not running, or `NEXT_PUBLIC_API_URL` is wrong. |
 | The browser console shows a CORS error | Open `http://localhost:3000`, or set `FRONTEND_ORIGIN` to the address you use and restart the API. |
 | Login does not work and the message mentions `JWT_SECRET` | Set a secret of at least 32 characters in `backend/.env` and restart the API. |

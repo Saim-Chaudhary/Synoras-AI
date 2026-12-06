@@ -249,8 +249,16 @@ Not built yet. This is the planned flow after the spec change of 2026-11-18 (dec
   3. `services/chat_service.py` `prepare_turn`: loads the chat's project and `build_prompt` adds `project_context_text` (name and description) to the system prompt.
 - **Result:** the model is told the project's name and description in every reply of that chat. The project's chats are listed in the project, not in the sidebar chat list (`GET /chats` skips them).
 
-## Memory conflict handling
-Not built yet.
+## Memory (backend, decisions A47 to A55)
+Conflicts are part of it (below). Screens come in the next stage.
+
+- **Collecting:** the chat stream saves the reply, then `memory/service.py` `start_extraction` starts a thread that checks the switch (`users.auto_memory`) and puts `memory.extract` (ids only) in Redis. The worker runs `run_extraction`: it reads the user's message and the 3 before it; **a message with a secret stops here** (`safety.secret_in`), before any model is called; `ask_candidates` (small model, structured output) returns facts or nothing; each fact goes through `store.save_candidate`. Any failure is logged and ignored.
+- **Deciding (`save_candidate`):** the 3 nearest non-archived memories of the user, nearest first. Below 0.75: new memory. A negation or opposite word on one side only: conflict (no model). 0.90 or more: confirm. 0.75 to 0.90: a model says same (confirm), unrelated (keep looking) or contradicts / no answer (conflict). Nothing close: create it (embedding, version `created`), unless the user is at the cap.
+- **Conflict:** a pending row in `memory_conflicts`. `POST /memories/conflicts/{id}/resolve`: keep_old (confirm), use_new (version `conflict_resolved`, new text and embedding), keep_both (old confirmed, new created).
+- **Time:** `confidence = exp(-rate × days since last_confirmed_at)`, per type (`memory/decay.py`). `store.sweep` is one UPDATE that marks stale active memories `needs_check`; it runs before every read. `memory.daily_sweep` (beat at 03:00 UTC, or `python -m app.workers.run_daily_memory_sweep`) also refreshes the stored confidence. Confirm, edit, restore, resolve or restating reset the clock; being used in an answer does not.
+- **Using (chat):** `chat_stream._recall` calls `memory_service.recall_for_chat`: switch off or no active memory = nothing (no embedding call); otherwise the closest `MEMORY_TOP_K` active memories above the threshold go into the system prompt, the event `memories_used` is sent after `start`, and `message_memories` is filled when the reply is saved. Any failure = an answer without memories.
+- **Re-check:** `GET /memories/recheck?chat_id=`: at most 2 `needs_check` memories per chat (stable first, then lowest confidence), remembered in `memory_rechecks`.
+- **Privacy:** every function takes the user's id; another user's memory, version, conflict or chat is a 404.
 
 ## Multi-agent with routing
 Only the model layer is built so far (no planner, reviewer or database logging yet).

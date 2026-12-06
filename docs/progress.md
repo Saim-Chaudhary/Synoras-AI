@@ -43,11 +43,18 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [x] **Form look refined** (decisions A28, addendum): crisp raised fields and cards, quiet cards, no pill switch on the auth pages, field icons, one solid button and a quiet switch link; same recipe on the project forms, board, notes, composer and search
   - [x] **Batch 2** (decisions A29): login and register redesigned (dark brand panel, Aceternity `background-beams`, Motion Primitives entrance; login picture = memory, register picture = routing; errors only after leaving a field or pressing the button, and cleared on edit), calm motion in the app (sidebar, drawer, side panel, new message, live dot, greeting), original SVG pictures for the empty chat, projects, tasks, memories, graph, 404 and error pages, the exception to rule A17 recorded. Lint, TypeScript and build pass; checked in a browser (reduced motion checked in code and CSS only)
   - [~] Side panel: the graph of an answer is there; sources are under the reply; memory conflicts come with the Memory steps
-- [ ] **4. Memory** (FR-5 to FR-8)
-  - [ ] Summarize finished chats and extract memories (background job)
-  - [ ] Retrieve the top 5 relevant memories for a reply (and record them in `message_memories`)
-  - [ ] Memories page: view, edit, delete, confirm, version history, on/off switch
-  - [ ] Confidence decay (daily job, `exp(-DECAY_RATE × days since last confirmed)`) and "needs re-verification"
+- [~] **4. Memory** (FR-5 to FR-10; decisions A47 to A55). **Stage M1 (backend) is built** (2026-12-06); the screens are the next stage.
+  - [x] Migration 0012: `memories`, `memory_versions`, `memory_conflicts`, `memory_rechecks`, `message_memories`; switch = `users.auto_memory` (default on)
+  - [x] Decay per type, computed from dates, read-time sweep (one UPDATE) and daily job; half-lives 23 / 139 / 693 days
+  - [x] Collecting after each reply (Celery job, small model, structured output, secret filter before the model, failures ignored)
+  - [x] Restating confirms, contradictions become conflicts, negation rule, cap of 200
+  - [x] Memories in chat (top 5, active and above 50% only), `memories_used` event, `message_memories`
+  - [x] `/memories` API: list with filters, add, edit, confirm, delete, delete all, versions, restore, conflicts and resolve, re-check (2 per chat), `/settings/memory`
+  - [x] Tests: decay, writing, conflicts, time and re-check, chat, tasks, user isolation (fake model, fake clock). 492 backend tests pass (111 new); ruff clean on the memory code
+  - [ ] **Run the daily job:** a second terminal with `uv run celery -A app.workers.celery_app beat --loglevel=info` (`worker --beat` is refused on Windows), or `uv run python -m app.workers.run_daily_memory_sweep` once a day
+  - [ ] Memories page (view, edit, delete, confirm, history, on/off), the conflict screen, the "is this still true?" prompt in chat, "used N memories" under a reply; show `memories_used` after a reload (the chat history API does not return it yet)
+  - [ ] Project memory (comes with project documents)
+  - [ ] Try the extraction with real Groq and Ollama and tune the prompt in `backend/app/memory/extraction.py`
 - [ ] **5. Documents and GraphRAG** (FR-14 to FR-17, FR-27, FR-28; decisions A19). Split into four phases. Each phase gets its own sample UI and tests. **All open questions are answered (decisions A20).** Phase 5.1 needs **Ollama installed first** (the embedding model is local). Phases 5.3 and 5.4 also need the Chat step (3) first, because they use its streaming.
   - [x] **Phase 5.1 Chunks and embeddings** (FR-14 personal only, FR-15, FR-16; PER-7 not measured)
     - [x] `nomic-embed-text`, 768 numbers
@@ -77,10 +84,9 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [x] Task board (To Do, In Progress, Done): add, edit, move with buttons, due date with an Overdue marker, delete; progress counts and percent
   - [x] Project notes (summaries and decisions): add, edit, delete. The AI-written summary button comes later
   - [~] Project context in chat: chats inside a project, header with the project name, project name and description given to the model. Project memory and project documents come with the Memory and Documents steps (the Documents tab is a disabled placeholder)
-- [ ] **7. Memory conflict handling** (FR-9, FR-10)
-  - [ ] Detect contradictions before saving
-  - [ ] Conflict screen: keep old, use new, keep both (`memory_conflicts` table)
-  - [ ] Pending conflicts asked again later; version timeline
+- [~] **7. Memory conflict handling** (FR-9, FR-10)
+  - [x] Detect contradictions before saving (A50), conflicts API with keep old, use new, keep both (A53), version history and restore
+  - [ ] Conflict screen and a "pending conflicts" prompt in chat (UI stage)
 - [~] **8. Multi-agent with routing** (FR-18 to FR-23)
   - Model layer built early because it needs no database (decisions A10 to A13). 54 offline tests pass. **Waiting for you:** test the real Groq and OpenRouter keys on `/docs` (`POST /dev/route`). Ollama is **still waiting**: it is not installed (this is separate from Docker).
   - [x] Complexity classifier (Low, Medium, High): rules, FR-20, PER-5
@@ -130,7 +136,7 @@ Rules now in force (see `decisions.md` A6 to A9):
 
 ## Left undone after the redesign
 - [ ] Upload inside a project (FR-14); project documents tab is still a placeholder
-- [ ] Memory (the page is a placeholder), Reports and Admin pages
+- [ ] Memory page (the page is a placeholder; the backend is built, A47), Reports and Admin pages
 - [ ] Try on real models: `ollama`, `openrouter` and `router` extraction; rebuild and the hub guard
 - [ ] Tune the merge thresholds and the entity types with more real documents
 - [ ] Measure indexing time of a large file (PER-7), and a file near 20 MB
