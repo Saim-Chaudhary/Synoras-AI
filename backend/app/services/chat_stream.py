@@ -9,6 +9,9 @@ Server-Sent Event. In order, a normal answer sends:
     done       the reply is saved: message id, tier used, time, tokens, estimated cost
     error      instead of done, if no model could answer
 
+If the user has memories that fit the message (decisions A51), `memories_used` comes right after
+`start`: the ids and texts that were added to the system prompt. It is only sent when there are some.
+
 With the knowledge base on (decisions A38), after `start` there are also the retrieval steps
 (SDD Table 4.2.1): retrieval_started, entities_found, graph_expanded, chunks_collected; and
 `sources` after the last token, before `done`.
@@ -32,6 +35,7 @@ from dataclasses import dataclass, field, replace
 from fastapi.sse import ServerSentEvent
 
 from app.core.config import Settings
+from app.memory import service as memory_service
 from app.models.chat import Chat, Message, Subtask
 from app.models.retrieval import MessageRetrieval
 from app.rag import retrieval
@@ -67,6 +71,7 @@ class StreamState:
     planned: Tier | None = None
     saved: bool = False
     failures: list[str] = field(default_factory=list)
+    memory_ids: list[int] = field(default_factory=list)  # memories given to the model (message_memories)
     used: dict | None = None  # what retrieval found: {"sources", "entity_ids", "relation_ids"}
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -119,6 +124,7 @@ def _save_reply(
     failures: list[str],
     extra_note: str | None = None,
     used: dict | None = None,
+    memory_ids: list[int] | None = None,
 ) -> int:
     """Save the reply as an assistant message and its routing row. Returns the message id."""
     text = result.text if used is None else _clean(used, result.text)
@@ -150,6 +156,8 @@ def _save_reply(
                     seed_ids=used["seed_ids"],
                 )
             )
+        if memory_ids:
+            memory_service.link_to_reply(db, message.message_id, memory_ids)
         chat = db.get(Chat, turn.chat_id)
         if chat is not None:
             chat.updated_at = now()
@@ -175,6 +183,7 @@ def save_unfinished(turn: Turn, session_factory: SessionFactory, state: StreamSt
             state.failures,
             "Stopped before the reply was finished.",
             state.used,
+            state.memory_ids,
         )
     except Exception:
         logger.exception("Could not save the partial reply of chat %s", turn.chat_id)
@@ -197,6 +206,9 @@ def stream_reply(
             reason=rating.reason,
             planned_tier=planned.value,
         )
+        turn, used_memories = _recall(turn, settings, session_factory, state)
+        if used_memories:
+            yield _event("memories_used", memories=used_memories)
         if turn.use_knowledge:
             try:
                 turn = yield from _retrieve(turn, settings, session_factory, state)
@@ -217,6 +229,16 @@ def stream_reply(
     finally:
         # Also run by the endpoint when the browser disconnects (the generator may be closed late).
         save_unfinished(turn, session_factory, state)
+
+
+def _recall(turn: Turn, settings: Settings, session_factory: SessionFactory, state: StreamState):
+    """Add what we know about the user to the system prompt (decisions A51). Never fails."""
+    used, block = memory_service.recall_for_chat(session_factory, settings, turn.user_id, turn.user_text)
+    if not used:
+        return turn, []
+    state.memory_ids = [item["memory_id"] for item in used]
+    system, *history = turn.prompt
+    return replace(turn, prompt=[{**system, "content": system["content"] + "\n\n" + block}, *history]), used
 
 
 def _retrieve(turn: Turn, settings: Settings, session_factory: SessionFactory, state: StreamState):
@@ -277,6 +299,7 @@ def _answer(
                     session_factory, turn, rating, planned, reply.partial_result(), state.failures,
                     f"Interrupted: {error.message}",
                     state.used,
+                    state.memory_ids,
                 )
                 yield _event(
                     "error",
@@ -303,9 +326,12 @@ def _answer(
         assert result is not None
         if not state.claim():
             return  # the clean-up already saved the partial reply
-        message_id = _save_reply(session_factory, turn, rating, planned, result, state.failures, used=state.used)
+        message_id = _save_reply(
+            session_factory, turn, rating, planned, result, state.failures, used=state.used, memory_ids=state.memory_ids
+        )
         # Started before "done" is sent, so it still happens if the browser leaves right away.
         title_service.start_title_job(session_factory, turn, settings, message_id)
+        memory_service.start_extraction(session_factory, settings, turn.user_id, turn.chat_id, turn.user_message_id)
         if state.used is not None:
             yield _event(
                 "sources",
