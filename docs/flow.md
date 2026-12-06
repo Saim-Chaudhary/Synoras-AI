@@ -261,6 +261,9 @@ Conflicts are part of it (below). Screens come in the next stage.
 - **Screens' data (A57):** `GET /memories/summary` (counts for the header and the sidebar badge), `GET /memories/activity` (what one message produced), and `memories_used` on every message of `GET /chats/{id}`.
 - **Privacy:** every function takes the user's id; another user's memory, version, conflict or chat is a 404.
 
+## The Memory page (frontend, decisions A58)
+`components/memory/memory-page.tsx` loads `GET /memories` and `GET /memories/conflicts` once (`useLoad`), filters in the browser, and calls one function of `lib/memories.ts` per button. `memory-provider.tsx` (in the `(app)` layout) keeps the counts of `GET /memories/summary` and the on/off switch; it asks again when the address changes and after each action (`refreshSummary`). A card tells the page what changed (`onChanged`, `onDeleted`), and the page replaces the memory in its list and shows a short message. Resolving a conflict reloads the list, because the memories changed.
+
 ## Multi-agent with routing
 Only the model layer is built so far (no planner, reviewer or database logging yet).
 

@@ -52,11 +52,11 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [x] `/memories` API: list with filters, add, edit, confirm, delete, delete all, versions, restore, conflicts and resolve, re-check (2 per chat), `/settings/memory`
   - [x] Tests: decay, writing, conflicts, time and re-check, chat, tasks, user isolation (fake model, fake clock). 492 backend tests pass (111 new); ruff clean on the memory code
   - [ ] **Run the daily job:** a second terminal with `uv run celery -A app.workers.celery_app beat --loglevel=info` (`worker --beat` is refused on Windows), or `uv run python -m app.workers.run_daily_memory_sweep` once a day
-  - [x] **Stage M2-0 (backend additions, A56, A57):** judge for same-category facts (0.55 to 0.75, at most 3 judge calls per message), `memories_used` in the chat history, `GET /memories/summary`, `GET /memories/activity`, relevance floor `MEMORY_MIN_RELEVANCE` (0.45, not yet tuned with a real model); 518 tests
-  - [ ] Stage M2-1: Memories page. Stage M2-2: memory in chat, sidebar badge, mascot. Stage M2-3: final pass
-  - [ ] Memories page (view, edit, delete, confirm, history, on/off), the conflict screen, the "is this still true?" prompt in chat, "used N memories" under a reply; show `memories_used` after a reload (the chat history API does not return it yet)
+  - [x] **Stage M2-0 (backend additions, A56, A57):** judge for same-category facts (0.55 to 0.75, at most 3 judge calls per message), `memories_used` in the chat history, `GET /memories/summary`, `GET /memories/activity`, relevance floor `MEMORY_MIN_RELEVANCE` (0.55, measured with the real embedding model); 518 tests
+  - [x] **Stage M2-1: Memory page (A58)** built and checked in a browser: tabs, search and filters, cards, add, edit, archive, history and restore, conflicts, delete, delete all with typed confirmation, on/off switch. Relevance floor measured: `MEMORY_MIN_RELEVANCE` default 0.55 (A57)
+  - [ ] Stage M2-2: memory in chat ("Used N memories", "Is this still true?" cards, saved and conflict notices, mascot, sidebar badge). Stage M2-3: final pass
   - [ ] Project memory (comes with project documents)
-  - [ ] Pull `nomic-embed-text` and tune `MEMORY_MIN_RELEVANCE` with real memories (watch the worker/API log line)
+  - [ ] Re-check `MEMORY_MIN_RELEVANCE` (0.55) with your own memories (watch the log line); it misses weak questions like "Who am I?"
   - [ ] Try the extraction with real Groq and Ollama and tune the prompt in `backend/app/memory/extraction.py`
 - [ ] **5. Documents and GraphRAG** (FR-14 to FR-17, FR-27, FR-28; decisions A19). Split into four phases. Each phase gets its own sample UI and tests. **All open questions are answered (decisions A20).** Phase 5.1 needs **Ollama installed first** (the embedding model is local). Phases 5.3 and 5.4 also need the Chat step (3) first, because they use its streaming.
   - [x] **Phase 5.1 Chunks and embeddings** (FR-14 personal only, FR-15, FR-16; PER-7 not measured)
