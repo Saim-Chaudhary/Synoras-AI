@@ -27,11 +27,11 @@ Its **Knowledge Base** answers from your own documents using **graph retrieval**
 
 | Built | Still to come |
 |---|---|
-| Register and login | Memory inside the chat ("used memories", re-check prompts) |
+| Register and login | Memory screens for project memory (it comes with project documents) |
 | Chat | PDF reports |
 | Project workspaces (tasks, notes, project chats) | Admin pages |
 | Knowledge Base with graph retrieval | Project documents (upload inside a project) |
-| Memory: collects facts, fades with time, conflicts, and the Memory page | |
+| Memory: collects facts, fades with time, conflicts, the Memory page, and memory inside the chat | |
 | | The team of AI agents |
 
 Details are in [`docs/progress.md`](docs/progress.md).
