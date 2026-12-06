@@ -510,13 +510,19 @@ def recall(db: Session, user_id: int, question: str, settings: Settings, now: da
     if not db.scalar(select(func.count()).select_from(Memory).where(Memory.user_id == user_id, Memory.status == ACTIVE)):
         return []
     vector = embeddings.embed_query(question, settings)
-    rows = db.scalars(
-        select(Memory)
-        .where(Memory.user_id == user_id, Memory.status == ACTIVE)
-        .order_by(Memory.embedding.cosine_distance(vector))
-        .limit(settings.memory_top_k)
-    )
-    return [m for m in rows if effective_confidence(m, settings, now) >= settings.memory_threshold]
+    distance = Memory.embedding.cosine_distance(vector)
+    rows = db.execute(
+        select(Memory, distance).where(Memory.user_id == user_id, Memory.status == ACTIVE).order_by(distance).limit(settings.memory_top_k)
+    ).all()
+    found = [(m, 1.0 - float(d)) for m, d in rows if effective_confidence(m, settings, now) >= settings.memory_threshold]
+    floor = settings.memory_min_relevance
+    relevant = [m for m, similarity in found if floor <= 0 or similarity >= floor]
+    if found and not relevant:
+        logger.info(
+            "Memory: %s found but all below the relevance floor %.2f (best %.2f); none added",
+            len(found), floor, max(similarity for _, similarity in found),
+        )
+    return relevant
 
 
 def memory_block(memories: list[Memory]) -> str:

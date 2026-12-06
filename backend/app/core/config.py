@@ -75,6 +75,9 @@ class Settings(BaseSettings):
     # Same category and at least this similar (but below the line above): a model judges too (A56).
     memory_same_category_similarity: float = 0.55
     memory_max_judge_calls_per_message: int = 3  # all judge calls for the facts of one message
+    # Chat only gets memories at least this similar to the user's message (0 = no floor). Start value
+    # for nomic-embed-text, to be tuned with real use (decisions A57).
+    memory_min_relevance: float = 0.45
     memory_top_k: int = 5  # memories added to one answer
     memory_max_per_user: int = 200
     memory_context_messages: int = 3  # messages before the user's message shown to the extractor
