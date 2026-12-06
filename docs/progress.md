@@ -52,6 +52,8 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [x] `/memories` API: list with filters, add, edit, confirm, delete, delete all, versions, restore, conflicts and resolve, re-check (2 per chat), `/settings/memory`
   - [x] Tests: decay, writing, conflicts, time and re-check, chat, tasks, user isolation (fake model, fake clock). 492 backend tests pass (111 new); ruff clean on the memory code
   - [ ] **Run the daily job:** a second terminal with `uv run celery -A app.workers.celery_app beat --loglevel=info` (`worker --beat` is refused on Windows), or `uv run python -m app.workers.run_daily_memory_sweep` once a day
+  - [x] **Stage M2-0 (backend additions, A56, A57):** judge for same-category facts (0.55 to 0.75, at most 3 judge calls per message), `memories_used` in the chat history, `GET /memories/summary`, `GET /memories/activity`; 512 tests
+  - [ ] Stage M2-1: Memories page. Stage M2-2: memory in chat, sidebar badge, mascot. Stage M2-3: final pass
   - [ ] Memories page (view, edit, delete, confirm, history, on/off), the conflict screen, the "is this still true?" prompt in chat, "used N memories" under a reply; show `memories_used` after a reload (the chat history API does not return it yet)
   - [ ] Project memory (comes with project documents)
   - [ ] Try the extraction with real Groq and Ollama and tune the prompt in `backend/app/memory/extraction.py`

@@ -509,6 +509,20 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 ### A55. Lint for the memory code
 - **Status:** Approved. `ruff` is a dev dependency with a light config in `pyproject.toml` (rules E, F, I, B; line length 140; `B008` ignored because FastAPI uses `Depends` in defaults; fixture imports allowed in tests). It is run on the memory files only and the older code is not reformatted. No mypy. The command is in `CLAUDE.md`.
 
+### A56. A judge for facts that are less alike, in the same category (memory stage M2-0)
+- **Status:** Approved (by you, 2026-12-06). Adds to A50.
+- **Problem:** "I live in Lahore" then "I moved to Karachi" may score below the 0.75 line and become two separate memories.
+- **Decision:** after the word rule, a stored memory that is **in the same category** and at least `MEMORY_SAME_CATEGORY_SIMILARITY` (0.55) similar, but below 0.75, goes to the model judge: same = confirm, contradicts or no answer = **conflict**, unrelated = keep looking (and finally a new memory). The word rule still runs first, but only from 0.75 up: below that, words alone prove nothing ("likes tea" and "does not like coffee" are different things).
+- **Category match:** lowercase, trimmed, one trailing "s" removed ("Preferences" = "preference"). It is a plain rule, not a model, so "identities" does not match "identity".
+- **Cost limit:** `MEMORY_MAX_JUDGE_CALLS_PER_MESSAGE` (3) for **all** judge calls (old and new band) for the facts of one message, shared by the up to 5 facts. Worst case: 3 extra model calls per message; usually 0 or 1, because a call only happens when a stored memory is close enough. When the limit is reached, a line is logged and: the 0.55 to 0.75 band becomes a new memory (nothing shows a conflict), the 0.75+ band stays a conflict (when unsure, ask).
+
+### A57. Small endpoints for the Memory screens (stage M2-0)
+- **Status:** Approved.
+- `GET /memories/summary` returns `{active, needs_check, archived, pending_conflicts}` in one call (after a sweep), for the page header and the sidebar badge. It is a separate endpoint so the M1 list keeps its shape.
+- `GET /memories/activity?chat_id=&message_id=` returns what the background job made from one user message: new memories and pending conflicts. The job runs after the reply, so the stream cannot say it; the chat screen asks a few times (decisions of M2-2). Filtered by user: a chat or message of another user gives empty lists, not an error.
+- Each message in `GET /chats/{id}` has `memories_used: [{memory_id, text}]` (empty when none), read in one query from `message_memories`. A deleted memory disappears from the list.
+- **Known limit:** chat recall always gives the closest 5 active memories, even when none is really relevant (there is no minimum similarity). A `MEMORY_MIN_RELEVANCE` setting is a possible later fix.
+
 ---
 
 ## Part B: Problems found in the documents
