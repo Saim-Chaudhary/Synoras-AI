@@ -174,9 +174,11 @@ def test_deleting_a_memory_does_not_break_old_chats(client, alice, chat_id, fake
     tea = add_memory(db_session, uid, "The user likes green tea", "slow", near(1, 0.9))
     embedder.vectors[QUESTION] = unit(1)
     ask(client, headers, chat_id)
-    client.delete(f"/memories/{tea.memory_id}", headers=headers)
+    tea_id = tea.memory_id
+    client.delete(f"/memories/{tea_id}", headers=headers)
     assert client.get(f"/chats/{chat_id}", headers=headers).status_code == 200
-    assert db_session.scalars(select(MessageMemory)).all() == []
+    # only this memory's links (the dev database may hold other rows)
+    assert db_session.scalars(select(MessageMemory).where(MessageMemory.memory_id == tea_id)).all() == []
 
 
 # ---------- the relevance floor (decisions A57) ----------
