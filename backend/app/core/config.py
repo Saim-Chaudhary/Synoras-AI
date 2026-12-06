@@ -63,6 +63,22 @@ class Settings(BaseSettings):
     retrieval_vector_chunks: int = 3  # closest chunks that are always included
     retrieval_max_chunks: int = 6  # all chunks given to the model (free plans are small)
 
+    # Memory (decisions A47 to A55). Decay is per day: confidence = exp(-rate * days since the user
+    # last confirmed the memory). A memory below the threshold needs a check and is not used.
+    memory_decay_stable: float = 0.001  # half-life about 693 days
+    memory_decay_slow: float = 0.005  # about 139 days
+    memory_decay_fast: float = 0.03  # about 23 days
+    memory_threshold: float = 0.5
+    memory_recheck_per_chat: int = 2  # "is this still true?" questions in one chat
+    memory_restate_similarity: float = 0.90  # at least this similar = the user said it again
+    memory_conflict_similarity: float = 0.75  # from here up, a model judges "same / contradicts / unrelated"
+    memory_top_k: int = 5  # memories added to one answer
+    memory_max_per_user: int = 200
+    memory_context_messages: int = 3  # messages before the user's message shown to the extractor
+    # Who writes the memories: "groq" (small cloud), "ollama" (local, nothing leaves the PC), or
+    # empty = memory is not collected. With groq the user's message is sent to Groq.
+    memory_extraction_provider: Literal["groq", "ollama", ""] = "groq"
+
     # Two entities of the same type this similar are merged (0 to 1). 0 = merge equal names only.
     entity_merge_similarity: float = 0.93
     # Between this and the value above, the model is asked "same thing?" (decisions A42).
