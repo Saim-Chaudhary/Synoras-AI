@@ -548,6 +548,13 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **Found and fixed during the pass:** the recheck request was sent twice, the Change box started with the caret at the start, the cards were tall on a short window (now one row, and capped), and Undo gave no feedback when a conflict line was also shown.
 - **Known limits:** the real worker was not run (its output was played by a script); the poll can miss a memory that a slow worker saves after about 19 seconds (it then only shows on the Memory page and in the badge after the next refresh); the "saved" notice cannot say which of several saved facts is which beyond their text.
 
+### A60. Memory final pass (stage M2-3)
+- **Status:** Done (2026-12-06).
+- **Checks run:** the whole backend suite, ruff on the memory code, `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm audit`, and a last look at every memory screen in light and dark (Memory page: Active, Needs check, Conflicts, history dialog, add form with an error; chat: chip, cards), the collapsed sidebar and a 390 px frame, with no console errors. Production dependencies: 0 vulnerabilities. Dev tooling: 8 (7 moderate, 1 critical in `cross-spawn`, used only by the lint chain); `npm audit fix` is offered but was **not** run, because it rewrites `package-lock.json` and is outside the memory work.
+- **Found and fixed:** (1) the history dialog's backdrop used the light text color, so it washed the page grey in dark theme; it now uses the canvas color. (2) One memory test counted every `message_memories` row in the database, so it failed as soon as the dev database held other rows (my demo user's); it now looks only at the memory it deletes. No other test reads a whole memory table.
+- **Still undone (carried to `docs/progress.md`):** project memory (it comes with project documents); tuning the extraction prompt and the judge with a real model, and re-checking `MEMORY_MIN_RELEVANCE` (0.55) with real memories; the real worker end to end (the browser pass played the worker with a script); a screen reader pass (only the keyboard and the accessibility labels were checked); the "identity questions score just under the floor" gap (A57); `npm audit fix` for the dev-tooling findings.
+- **Suggested next:** a real end-to-end run with Groq or local Ollama and the worker (a short checklist is in `progress.md`), then project memory together with project documents, then the multi-agent step.
+
 ---
 
 ## Part B: Problems found in the documents

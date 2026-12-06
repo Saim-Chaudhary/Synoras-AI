@@ -43,7 +43,7 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [x] **Form look refined** (decisions A28, addendum): crisp raised fields and cards, quiet cards, no pill switch on the auth pages, field icons, one solid button and a quiet switch link; same recipe on the project forms, board, notes, composer and search
   - [x] **Batch 2** (decisions A29): login and register redesigned (dark brand panel, Aceternity `background-beams`, Motion Primitives entrance; login picture = memory, register picture = routing; errors only after leaving a field or pressing the button, and cleared on edit), calm motion in the app (sidebar, drawer, side panel, new message, live dot, greeting), original SVG pictures for the empty chat, projects, tasks, memories, graph, 404 and error pages, the exception to rule A17 recorded. Lint, TypeScript and build pass; checked in a browser (reduced motion checked in code and CSS only)
   - [~] Side panel: the graph of an answer is there; sources are under the reply; memory conflicts come with the Memory steps
-- [~] **4. Memory** (FR-5 to FR-10; decisions A47 to A55). **Stage M1 (backend) is built** (2026-12-06); the screens are the next stage.
+- [~] **4. Memory** (FR-5 to FR-10; decisions A47 to A60). **Built and checked** (2026-12-06): backend (M1, M2-0), Memory page (M2-1), memory in chat (M2-2) and the final pass (M2-3). Left: the items marked open below.
   - [x] Migration 0012: `memories`, `memory_versions`, `memory_conflicts`, `memory_rechecks`, `message_memories`; switch = `users.auto_memory` (default on)
   - [x] Decay per type, computed from dates, read-time sweep (one UPDATE) and daily job; half-lives 23 / 139 / 693 days
   - [x] Collecting after each reply (Celery job, small model, structured output, secret filter before the model, failures ignored)
@@ -55,9 +55,11 @@ Rules now in force (see `decisions.md` A6 to A9):
   - [x] **Stage M2-0 (backend additions, A56, A57):** judge for same-category facts (0.55 to 0.75, at most 3 judge calls per message), `memories_used` in the chat history, `GET /memories/summary`, `GET /memories/activity`, relevance floor `MEMORY_MIN_RELEVANCE` (0.55, measured with the real embedding model); 518 tests
   - [x] **Stage M2-1: Memory page (A58)** built and checked in a browser: tabs, search and filters, cards, add, edit, archive, history and restore, conflicts, delete, delete all with typed confirmation, on/off switch. Relevance floor measured: `MEMORY_MIN_RELEVANCE` default 0.55 (A57)
   - [x] **Stage M2-2: memory in chat (A59)** built and checked in a browser: "Used N memories" chip and panel, "Is this still true?" cards, saved and conflict notices with Undo and Review, mascot saved and conflict states, sidebar badge (also collapsed), `/memory?edit=` and `?tab=conflicts` links, memory off. Stable-only relevance floor tested and NOT added (A57)
-  - [ ] Stage M2-3: final pass (full backend tests, lint, type check, build, audit, every screen once more, docs)
-  - [ ] Run the real worker end to end with a real extraction model (the browser pass played the worker with a script)
+  - [x] **Stage M2-3: final pass (A60):** backend tests, ruff, lint, `tsc`, build, `npm audit`, every memory screen in light and dark, collapsed sidebar and narrow frame, no console errors; two small fixes (dark dialog backdrop, a fragile test)
+  - [ ] **Run the real worker end to end** with a real extraction model (the browser pass played the worker with a script): start Docker, Ollama (`nomic-embed-text`), the API, the worker and the clock; set `MEMORY_EXTRACTION_PROVIDER`; chat "I live in Lahore", then "I moved to Karachi"; watch the notice, the Memory page and the Conflicts tab
   - [ ] Project memory (comes with project documents)
+  - [ ] A screen reader pass on the Memory page and the chat cards (only keyboard use and labels were checked)
+  - [ ] `npm audit fix` for the dev-tooling findings (`cross-spawn`, 1 critical, 7 moderate; production dependencies have 0)
   - [ ] Re-check `MEMORY_MIN_RELEVANCE` (0.55) with your own memories (watch the log line); it misses weak questions like "Who am I?"
   - [ ] Try the extraction with real Groq and Ollama and tune the prompt in `backend/app/memory/extraction.py`
 - [ ] **5. Documents and GraphRAG** (FR-14 to FR-17, FR-27, FR-28; decisions A19). Split into four phases. Each phase gets its own sample UI and tests. **All open questions are answered (decisions A20).** Phase 5.1 needs **Ollama installed first** (the embedding model is local). Phases 5.3 and 5.4 also need the Chat step (3) first, because they use its streaming.

@@ -27,7 +27,7 @@ Its **Knowledge Base** answers from your own documents using **graph retrieval**
 
 | Built | Still to come |
 |---|---|
-| Register and login | Memory screens for project memory (it comes with project documents) |
+| Register and login | Project memory (it comes with project documents) |
 | Chat | PDF reports |
 | Project workspaces (tasks, notes, project chats) | Admin pages |
 | Knowledge Base with graph retrieval | Project documents (upload inside a project) |
