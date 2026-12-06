@@ -19,6 +19,8 @@ import {
 } from "react";
 
 import { moveScope, readScope, scopeBody } from "@/components/chat/use-scope";
+import { watchMemoryActivity } from "@/components/memory/memory-activity";
+import { useMemoryState } from "@/components/memory/memory-provider";
 import type { MascotTier } from "@/components/mascot/mascot";
 import { ApiError } from "@/lib/api";
 import {
@@ -35,6 +37,7 @@ import {
   type ServerMessage,
 } from "@/lib/chats";
 import { tierLabel } from "@/lib/format";
+import { deleteMemory, type UsedMemory } from "@/lib/memories";
 import type { GraphTrace } from "@/lib/graph";
 import { createProjectChat } from "@/lib/projects";
 import { streamMessage, type SendAction, type ServerEvent } from "@/lib/stream";
@@ -49,6 +52,7 @@ export type UiMessage = {
   text: string;
   routing: Routing | null; // tier, time and estimated cost (replies only)
   retrieval: Retrieval | null; // sources, for a reply from the knowledge base
+  memoriesUsed: UsedMemory[]; // the memories the model was given for this reply (live and after a reload)
   pending: boolean; // the reply is still being written
   stopped: boolean; // the user pressed Stop
   failed: boolean; // the user's message could not be sent
@@ -59,8 +63,13 @@ export type UiMessage = {
 type Phase = "idle" | "loading" | "streaming";
 
 // What the mascot is doing in the open chat (null = nothing was sent since it was opened).
-export type ChatMascotState = { state: "idle" | "thinking" | "routing" | "error"; tier?: MascotTier };
+export type ChatMascotState = { state: "idle" | "thinking" | "routing" | "error" | "saved" | "conflict"; tier?: MascotTier };
 const MASCOT_ERROR_MS = 6000;
+const MASCOT_FLASH_MS = 4000; // "saved" and "conflict" last a short moment, then idle
+
+// What the background memory job did after a reply (decisions A59): memories it saved, conflicts it
+// noticed, and how many saved ones the person took back with Undo.
+export type MemoryNotice = { saved: { memory_id: number; text: string }[]; conflicts: number; removed: number };
 
 // A new chat's title is written after the reply (title_service.py), so we ask for it a few times:
 // often at first, then slowly, for about three minutes (a local model can be that slow).
@@ -79,6 +88,7 @@ type State = {
   loadError: string | null; // the open chat could not be loaded
   banner: string | null; // the last send failed (shown under the messages)
   mascot: ChatMascotState | null;
+  memoryNotice: MemoryNotice | null;
   graphTrace: GraphTrace | null; // what the latest knowledge base answer used (for the graph panel)
   graphMessageId: number | null; // an older answer picked with "Show in graph"
 };
@@ -96,6 +106,7 @@ const INITIAL: State = {
   loadError: null,
   banner: null,
   mascot: null,
+  memoryNotice: null,
   graphTrace: null,
   graphMessageId: null,
 };
@@ -110,6 +121,8 @@ type Chat = State & {
   retryOpen: () => void;
   retryChats: () => void;
   showAnswerGraph: (messageId: number) => void;
+  dismissMemoryNotice: () => void;
+  undoSavedMemory: (memoryId: number) => Promise<string | null>; // null = done, or what went wrong
   setSearch: (query: string) => void;
   renameChat: (chatId: number, title: string) => Promise<string | null>;
   deleteChat: (chatId: number) => Promise<string | null>;
@@ -132,6 +145,7 @@ function fromServer(message: ServerMessage): UiMessage {
     text: message.text,
     routing: message.routing,
     retrieval: message.retrieval,
+    memoriesUsed: message.memories_used ?? [],
     pending: false,
     stopped: false,
     failed: false,
@@ -148,6 +162,7 @@ function blank(sender: "user" | "assistant", text: string, pending: boolean): Ui
     text,
     routing: null,
     retrieval: null,
+    memoriesUsed: [],
     pending,
     stopped: false,
     failed: false,
@@ -190,13 +205,18 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [state, setState] = useState<State>(INITIAL);
+  const { enabled: memoryOn, refreshSummary } = useMemoryState();
+  const memoryOnRef = useRef(memoryOn);
+  const stopWatchingRef = useRef<(() => void) | null>(null); // stops the look for a saved memory
 
   // The functions below run later (after a request returns), so they read the CURRENT state
   // through this ref instead of the value from the render that created them.
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
+    memoryOnRef.current = memoryOn;
   });
+  useEffect(() => () => stopWatchingRef.current?.(), []);
   const abortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false); // blocks a second send while one is running
   const listRequestRef = useRef(0); // to ignore the answer of an older chat-list request
@@ -228,6 +248,31 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, [state.search, loadChats]);
 
   const showAnswerGraph = useCallback((graphMessageId: number) => setState((s) => ({ ...s, graphMessageId })), []);
+  const dismissMemoryNotice = useCallback(() => setState((s) => ({ ...s, memoryNotice: null })), []);
+  const undoSavedMemory = useCallback(
+    async (memoryId: number): Promise<string | null> => {
+      try {
+        await deleteMemory(memoryId);
+      } catch (error) {
+        return errorText(error);
+      }
+      setState((s) =>
+        s.memoryNotice
+          ? {
+              ...s,
+              memoryNotice: {
+                ...s.memoryNotice,
+                saved: s.memoryNotice.saved.filter((m) => m.memory_id !== memoryId),
+                removed: s.memoryNotice.removed + 1,
+              },
+            }
+          : s,
+      );
+      void refreshSummary();
+      return null;
+    },
+    [refreshSummary],
+  );
   const setSearch = useCallback((search: string) => setState((s) => ({ ...s, search })), []);
   const retryChats = useCallback(() => {
     setState((s) => ({ ...s, chatsStatus: "loading", chatsError: null }));
@@ -239,6 +284,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const openChat = useCallback(
     async (chatId: number | null) => {
       abortRef.current?.abort(); // leaving a chat stops its stream (what was written is already saved)
+      stopWatchingRef.current?.();
       if (chatId === null) {
         setState((s) => ({
           ...s,
@@ -250,6 +296,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           loadError: null,
           banner: null,
           mascot: null,
+          memoryNotice: null,
           graphTrace: null,
           graphMessageId: null,
         }));
@@ -265,6 +312,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         loadError: null,
         banner: null,
         mascot: null,
+        memoryNotice: null,
         graphTrace: null,
         graphMessageId: null,
       }));
@@ -307,10 +355,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   // ---------- sending, stopping, regenerating, editing ----------
 
-  // After an error the mascot looks sorry for a few seconds, then goes back to idle.
+  // After an error the mascot looks sorry for a few seconds, and after "saved" or "conflict" it
+  // reacts for a moment, then goes back to idle.
   useEffect(() => {
-    if (state.mascot?.state !== "error") return;
-    const timer = setTimeout(() => setState((s) => ({ ...s, mascot: { state: "idle" } })), MASCOT_ERROR_MS);
+    const mood = state.mascot?.state;
+    if (mood !== "error" && mood !== "saved" && mood !== "conflict") return;
+    const timer = setTimeout(
+      () => setState((s) => ({ ...s, mascot: { state: "idle" } })),
+      mood === "error" ? MASCOT_ERROR_MS : MASCOT_FLASH_MS,
+    );
     return () => clearTimeout(timer);
   }, [state.mascot]);
 
@@ -341,10 +394,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       const controller = new AbortController();
       abortRef.current = controller;
       const isActive = () => stateRef.current.activeChatId === chatId;
+      stopWatchingRef.current?.(); // the look for the last reply's memory is over
       setState((s) => ({
         ...s,
         phase: "streaming",
         banner: null,
+        memoryNotice: null,
         mascot: { state: "thinking" },
         graphTrace: null,
         graphMessageId: null,
@@ -355,6 +410,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       let finished = false; // a "done" or "error" event arrived
 
       let plannedTier: MascotTier = "local";
+      let userMessageId: number | null = null;
       // While the knowledge base is searched, the reply says what is happening.
       const searching = (notice: string) =>
         setState((s) => ({
@@ -379,17 +435,21 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         if (event.event === "start") {
           started = true;
           // the user's message is saved now: remember its id (it can be edited from here on)
-          const userMessageId = event.data.user_message_id;
+          userMessageId = event.data.user_message_id;
+          const savedId = userMessageId;
           setState((s) => {
             const lastUser = s.messages.map((m) => m.sender).lastIndexOf("user");
             if (lastUser < 0 || s.messages[lastUser].id !== null) return s;
             const messages = [...s.messages];
-            messages[lastUser] = { ...messages[lastUser], id: userMessageId };
+            messages[lastUser] = { ...messages[lastUser], id: savedId };
             return { ...s, messages };
           });
           const tier = event.data.planned_tier as MascotTier;
           plannedTier = tier;
           setState((s) => ({ ...s, mascot: { state: "routing", tier } }));
+        } else if (event.event === "memories_used") {
+          const used = event.data.memories;
+          setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, memoriesUsed: used })) }));
         } else if (event.event === "retrieval_started") {
           searching("Searching your documents...");
         } else if (event.event === "entities_found") {
@@ -433,6 +493,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         } else if (event.event === "done") {
           finished = true;
           if (stateRef.current.title === NEW_CHAT_TITLE) void watchTitle(chatId);
+          // Memory is written by a background job after the reply: look at most three times.
+          if (memoryOnRef.current && userMessageId !== null) {
+            stopWatchingRef.current = watchMemoryActivity(
+              chatId,
+              userMessageId,
+              (found) => {
+                setState((s) => ({
+                  ...s,
+                  memoryNotice: { saved: found.saved, conflicts: found.conflicts.length, removed: 0 },
+                  mascot: { state: found.conflicts.length > 0 ? "conflict" : "saved" },
+                }));
+                void refreshSummary();
+              },
+              isActive,
+            );
+          }
           const d = event.data;
           const routing: Routing = {
             complexity: d.complexity,
@@ -508,7 +584,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         if (isActive()) setState((s) => (s.phase === "streaming" ? { ...s, phase: "idle" } : s));
       }
     },
-    [goToLogin, watchTitle],
+    [goToLogin, watchTitle, refreshSummary],
   );
 
   const send = useCallback(
@@ -651,12 +727,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       retryOpen,
       retryChats,
       showAnswerGraph,
+      dismissMemoryNotice,
+      undoSavedMemory,
       setSearch,
       renameChat,
       deleteChat,
       pinChat,
     }),
-    [state, send, stop, regenerate, editLast, newChat, startProjectChat, retryOpen, retryChats, showAnswerGraph, setSearch, renameChat, deleteChat, pinChat],
+    [state, send, stop, regenerate, editLast, newChat, startProjectChat, retryOpen, retryChats, showAnswerGraph, dismissMemoryNotice, undoSavedMemory, setSearch, renameChat, deleteChat, pinChat],
   );
 
   return <ChatContext value={value}>{children}</ChatContext>;
