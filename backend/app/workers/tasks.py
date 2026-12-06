@@ -3,7 +3,10 @@
 import logging
 
 from app.core.config import get_settings
+from app.core import clock
 from app.db.session import get_session_factory
+from app.memory import service as memory_service
+from app.memory import store as memory_store
 from app.models.document import INDEXED, Document
 from app.rag.graph_build import FAILED, PAUSED, PENDING, READY, REBUILD_KEPT, build_graph
 from app.rag.indexing import index_document
@@ -57,3 +60,18 @@ def queue_graph(document_id: int, session_factory, rebuild: bool = False) -> Non
         logger.exception("Could not queue the graph of document %s", document_id)
         # a rebuild that never started leaves the old graph as it was
         _set_graph(session_factory, document_id, READY if rebuild else FAILED, GRAPH_QUEUE_DOWN)
+
+
+@celery_app.task(name="memory.extract")
+def extract_memories_task(user_id: int, chat_id: int, user_message_id: int) -> None:
+    """Read one user message and keep what is worth remembering. Never raises."""
+    memory_service.run_extraction(get_session_factory(), get_settings(), user_id, chat_id, user_message_id)
+
+
+@celery_app.task(name="memory.daily_sweep")
+def daily_memory_sweep_task() -> None:
+    """Once a day: refresh the stored confidence and mark memories that need a check.
+    The app does not depend on it (decisions A48): every read does the same check."""
+    with get_session_factory()() as db:
+        refreshed, marked = memory_store.daily_sweep(db, get_settings(), clock.now())
+    logger.info("Daily memory sweep: %s refreshed, %s now need a check", refreshed, marked)

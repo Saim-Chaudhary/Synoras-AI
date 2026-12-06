@@ -215,6 +215,9 @@ def _ask_small(schema, system: str, user: str, tier: Tier, settings: Settings) -
     return Reply(response["parsed"], name, seconds, cost.estimated_usd)
 
 
+ask_structured = _ask_small  # one structured call with any schema (also used by app/memory)
+
+
 def ask_same(pairs: list[tuple[str, str, str, str]], tier: Tier, settings: Settings) -> Reply:
     """pairs = (name, description, name, description)."""
     text = "\n".join(
