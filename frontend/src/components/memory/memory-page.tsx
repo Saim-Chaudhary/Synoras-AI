@@ -5,7 +5,7 @@
 // The whole list (at most 200 memories per person) is loaded once and filtered here, so
 // searching and switching tabs is instant; every action updates the list from the answer.
 
-import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { buttonClass } from "@/components/button";
 import { PlusIcon, SearchIcon } from "@/components/icons";
@@ -55,12 +55,30 @@ export default function MemoryPage() {
   const [adding, setAdding] = useState(false);
   const [history, setHistory] = useState<Memory | null>(null);
   const [message, setMessage] = useState<string | null>(null); // what the last action did
+  const [editId, setEditId] = useState<number | null>(null); // /memory?edit=12 opens that memory for editing
+  const editHandled = useRef(false);
 
   const load = useCallback(async () => {
     try {
       const [list, pending] = await Promise.all([listMemories(), listConflicts()]);
       setMemories(list);
       setConflicts(pending);
+      // A link from the chat ("Not relevant or wrong?") opens one memory for editing, once.
+      if (!editHandled.current) {
+        editHandled.current = true;
+        const wanted = Number(new URLSearchParams(window.location.search).get("edit"));
+        if (wanted) {
+          const found = list.find((m) => m.memory_id === wanted);
+          if (found) {
+            setTab(found.status === "needs_check" ? "Needs check" : found.status === "archived" ? "Archived" : "Active");
+            setEditId(found.memory_id);
+            setShown(200);
+            setTimeout(() => document.getElementById(`memory-${found.memory_id}`)?.scrollIntoView({ block: "center" }), 150);
+          } else {
+            setMessage("That memory does not exist any more.");
+          }
+        }
+      }
       setLoadError(null);
       void refreshSummary();
     } catch (error) {
@@ -174,7 +192,7 @@ export default function MemoryPage() {
         <ul className="space-y-3">
           {filtered.slice(0, shown).map((memory) => (
             <li key={memory.memory_id}>
-              <MemoryCard memory={memory} onChanged={replace} onDeleted={remove} onHistory={setHistory} />
+              <MemoryCard memory={memory} startEditing={memory.memory_id === editId} onChanged={replace} onDeleted={remove} onHistory={setHistory} />
             </li>
           ))}
         </ul>

@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { BookIcon, ChatIcon, FolderIcon, MemoryIcon } from "@/components/icons";
+import { useMemoryState } from "@/components/memory/memory-provider";
 
 // Reports and Admin (later steps) are added here, after Projects.
 const ITEMS = [
@@ -34,11 +35,14 @@ export function Tooltip({ label, children }: { label: string; children: ReactNod
 
 export default function Nav({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { attention } = useMemoryState(); // conflicts to review plus memories that need a check
+  const badgeFor = (href: string) => (href === "/memory" ? attention : 0);
   return (
     <nav aria-label="Main">
       <ul className={compact ? "flex flex-col items-center gap-1" : "space-y-0.5"}>
         {ITEMS.map(({ href, label, icon: Icon, soon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
+          const badge = badgeFor(href);
           const marker = active && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-live" />;
           if (compact) {
             return (
@@ -46,7 +50,7 @@ export default function Nav({ compact = false, onNavigate }: { compact?: boolean
                 <Tooltip label={soon ? `${label} (coming soon)` : label}>
                   <Link
                     href={href}
-                    aria-label={label}
+                    aria-label={badge > 0 ? `${label} (${badge} need attention)` : label}
                     aria-current={active ? "page" : undefined}
                     className={`relative inline-flex size-10 items-center justify-center rounded-control ${
                       active ? "bg-live-soft text-ink" : "text-ink-muted hover:bg-surface-hover hover:text-ink"
@@ -54,6 +58,14 @@ export default function Nav({ compact = false, onNavigate }: { compact?: boolean
                   >
                     {marker}
                     <Icon className="size-5" />
+                    {badge > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-live px-1 text-[10px] font-semibold leading-4 text-live-ink"
+                      >
+                        {badge > 9 ? "9+" : badge}
+                      </span>
+                    )}
                   </Link>
                 </Tooltip>
               </li>
@@ -70,6 +82,12 @@ export default function Nav({ compact = false, onNavigate }: { compact?: boolean
               >
                 <Icon className="size-4 shrink-0 text-ink-muted" />
                 <span className="flex-1 truncate">{label}</span>
+                {badge > 0 && (
+                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-live px-1.5 text-xs font-semibold text-live-ink">
+                    {badge}
+                    <span className="sr-only"> need attention</span>
+                  </span>
+                )}
                 {soon && <span className="text-xs text-ink-faint">coming soon</span>}
               </Link>
             </li>
