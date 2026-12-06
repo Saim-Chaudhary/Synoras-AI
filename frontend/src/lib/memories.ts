@@ -45,6 +45,15 @@ export type MemoryConflict = {
   resolved_at: string | null;
 };
 
+// A memory that was given to the model for one reply.
+export type UsedMemory = { memory_id: number; text: string };
+
+// What the background job made from one user message (empty while it is not finished).
+export type MemoryActivity = {
+  saved: { memory_id: number; text: string }[];
+  conflicts: { conflict_id: number; existing_memory_id: number; new_text: string }[];
+};
+
 export type MemorySummary = { active: number; needs_check: number; archived: number; pending_conflicts: number };
 
 export const listMemories = () => authFetch<Memory[]>("/memories");
@@ -70,6 +79,10 @@ export const restoreMemory = (id: number, versionId: number) =>
 export const listConflicts = () => authFetch<MemoryConflict[]>("/memories/conflicts");
 export const resolveConflict = (id: number, resolution: Resolution) =>
   authFetch<MemoryConflict>(`/memories/conflicts/${id}/resolve`, { method: "POST", body: { resolution } });
+
+export const recheckMemories = (chatId: number) => authFetch<Memory[]>(`/memories/recheck?chat_id=${chatId}`);
+export const memoryActivity = (chatId: number, messageId: number) =>
+  authFetch<MemoryActivity>(`/memories/activity?chat_id=${chatId}&message_id=${messageId}`);
 
 export const getMemorySetting = () => authFetch<{ memory_enabled: boolean }>("/settings/memory");
 export const setMemorySetting = (enabled: boolean) =>

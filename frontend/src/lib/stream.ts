@@ -11,6 +11,7 @@
 import { API_BASE_URL, ApiError, readError } from "@/lib/api";
 import { clearToken, getToken } from "@/lib/auth";
 import type { Retrieval } from "@/lib/chats";
+import type { UsedMemory } from "@/lib/memories";
 
 // The events the backend sends, in this order (see backend/app/services/chat_stream.py).
 export type ServerEvent =
@@ -25,6 +26,8 @@ export type ServerEvent =
         planned_tier: string;
       };
     }
+  // Only when memories were added to the prompt (decisions A51):
+  | { event: "memories_used"; data: { memories: UsedMemory[] } }
   | { event: "fallback"; data: { from_tier: string; to_tier: string; reason: string } }
   // Only with "Use knowledge base" (SDD Table 4.2.1):
   | { event: "retrieval_started"; data: { knowledge_base: string; graph_ready: boolean } }

@@ -2,6 +2,7 @@
 // Every call needs a login, so they all go through authFetch.
 
 import { authFetch } from "@/lib/auth";
+import type { UsedMemory } from "@/lib/memories";
 
 export type ChatSummary = {
   chat_id: number;
@@ -47,6 +48,7 @@ export type ServerMessage = {
   created_at: string;
   routing: Routing | null;
   retrieval: Retrieval | null;
+  memories_used?: UsedMemory[]; // the memories the model was given for this reply
 };
 
 // The project a chat belongs to (shown in the chat's header).

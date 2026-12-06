@@ -29,13 +29,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <ShellProvider user={user} logout={logout}>
-      <ChatProvider>
-        <ProjectsProvider>
-          <MemoryProvider>
+      <MemoryProvider>
+        <ChatProvider>
+          <ProjectsProvider>
             <AppShell>{children}</AppShell>
-          </MemoryProvider>
-        </ProjectsProvider>
-      </ChatProvider>
+          </ProjectsProvider>
+        </ChatProvider>
+      </MemoryProvider>
     </ShellProvider>
   );
 }
