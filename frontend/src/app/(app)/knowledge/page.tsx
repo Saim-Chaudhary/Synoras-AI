@@ -233,13 +233,13 @@ export default function KnowledgePage() {
   const graphKey = documents.map((d) => `${d.document_id}:${d.entity_count}:${d.relation_count}:${d.collection_id}`).join(",");
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+    <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Knowledge Base</h1>
+          <h1 className="text-2xl font-bold text-ink">Knowledge Base</h1>
           <p className="mt-1 text-ink-muted">Your documents, what is in them, and how it connects.</p>
         </div>
-        {showMascot && <Mascot state={mascot} size={72} interactive />}
+        {showMascot && <Mascot state={mascot} size={64} interactive />}
       </div>
 
       {(loadError || uploadError) && (
@@ -248,7 +248,7 @@ export default function KnowledgePage() {
         </p>
       )}
 
-      <div className="mt-5 grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+      <div className="mt-4 space-y-4">
         <CollectionsPanel
           list={collections}
           scope={current}
@@ -262,7 +262,7 @@ export default function KnowledgePage() {
         />
 
         <div className="min-w-0">
-          <div role="tablist" aria-label="Knowledge base views" className="flex gap-1 border-b border-line pb-2">
+          <div role="tablist" aria-label="Knowledge base views" className="inline-flex gap-0.5 rounded-control bg-sidebar p-1">
             {TABS.map((name) => (
               <button
                 key={name}
@@ -277,8 +277,8 @@ export default function KnowledgePage() {
                   setTab(name);
                   if (name !== "Graph") setGraphDocument(null);
                 }}
-                className={`min-h-10 rounded-control px-4 text-sm ${
-                  tab === name ? "bg-accent-soft font-medium text-ink" : "text-ink-muted hover:bg-surface-hover"
+                className={`min-h-10 rounded-lg px-4 text-sm ${
+                  tab === name ? "bg-raised font-semibold text-ink shadow-soft" : "text-ink-muted hover:bg-surface-hover"
                 }`}
               >
                 {name}

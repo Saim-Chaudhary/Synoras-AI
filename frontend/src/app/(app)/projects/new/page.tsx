@@ -18,7 +18,7 @@ export default function NewProjectPage() {
         <ArrowLeftIcon className="size-4" />
         All projects
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">New project</h1>
+      <h1 className="mt-2 text-2xl font-bold text-ink">New project</h1>
       <p className="mt-1.5 text-ink-muted">A project keeps its own chats, tasks and notes together.</p>
 
       <div className="mt-6">

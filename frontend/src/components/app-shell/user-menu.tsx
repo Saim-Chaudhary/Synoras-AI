@@ -3,10 +3,11 @@
 // The account button at the bottom of the sidebar. It opens a small menu with settings and
 // "Log out". In the collapsed sidebar only the round letter is shown.
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { LogOutIcon } from "@/components/icons";
 import { useShowMascot } from "@/components/mascot/use-show-mascot";
+import { useDismiss } from "@/lib/use-dismiss";
 
 type Props = {
   name: string;
@@ -19,17 +20,21 @@ type Props = {
 export default function UserMenu({ name, email, onLogout, compact = false, children }: Props) {
   const [open, setOpen] = useState(false);
   const [showMascot, setShowMascot] = useShowMascot();
+  const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, box, trigger); // Escape gives focus back to the account button
 
   return (
     <div
+      ref={box}
       className="relative w-full min-w-0"
-      onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
       // close when the focus leaves the whole menu
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
     >
       {open && (
         <div
-          className={`absolute bottom-full left-0 z-40 mb-2 rounded-card border border-line-strong bg-raised p-2 shadow-lg ${
+          className={`absolute bottom-full left-0 z-40 mb-2 rounded-card border border-line bg-raised p-2 shadow-soft ${
             compact ? "w-56" : "w-full"
           }`}
         >
@@ -54,6 +59,7 @@ export default function UserMenu({ name, email, onLogout, compact = false, child
         </div>
       )}
       <button
+        ref={trigger}
         type="button"
         aria-expanded={open}
         aria-label={`Account menu for ${name}`}

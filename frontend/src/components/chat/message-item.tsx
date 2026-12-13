@@ -8,6 +8,7 @@ import { buttonClass } from "@/components/button";
 import { ICON_BUTTON_CLASS } from "@/components/icon-button";
 import { PencilIcon, RefreshIcon } from "@/components/icons";
 import UsedMemories from "@/components/memory/used-memories";
+import Mascot from "@/components/mascot/mascot";
 import { useShowMascot } from "@/components/mascot/use-show-mascot";
 import { formatCost, formatSeconds, plannedTierFromNote, tierLabel } from "@/lib/format";
 
@@ -52,16 +53,17 @@ type Props = {
   isLastUser: boolean; // can be edited
   isLastReply: boolean; // can be regenerated
   busy: boolean; // a reply is being written, so no actions
+  live: boolean; // the newest reply: its mascot shows what is happening now
   onEdit: (text: string) => void;
   onRegenerate: () => void;
 };
 
-export default function MessageItem({ message, isLastUser, isLastReply, busy, onEdit, onRegenerate }: Props) {
+export default function MessageItem({ message, isLastUser, isLastReply, busy, live, onEdit, onRegenerate }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
-  const [showMascot] = useShowMascot(); // then the mascot below the messages shows the progress
+  const [showMascot] = useShowMascot(); // then a mascot stands beside every reply
   const [source, setSource] = useState<number | null>(null); // the cited passage being read
-  const { showAnswerGraph } = useChat();
+  const { showAnswerGraph, mascot } = useChat();
   const { panelOpen, togglePanel } = useShell();
 
   if (message.sender === "user") {
@@ -77,7 +79,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, on
             rows={3}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            className="block w-full resize-y rounded-card border border-accent bg-raised px-4 py-3 text-ink focus:outline-none focus:ring-2 focus:ring-live/40"
+            className="block w-full resize-y rounded-card border border-accent bg-raised px-4 py-3 text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
           />
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setEditing(false)} className={buttonClass("secondary")}>
@@ -100,7 +102,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, on
     }
     return (
       <div className="ml-auto flex max-w-[80%] flex-col items-end">
-        <div className="whitespace-pre-wrap break-words rounded-card bg-sidebar px-4 py-3 text-[15px] leading-6 text-ink">
+        <div className="whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-accent-soft px-4 py-2.5 text-[15px] leading-6 text-ink">
           {message.text}
         </div>
         {message.failed && (
@@ -129,11 +131,29 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, on
     );
   }
 
-  // assistant: no bubble, the answer uses the full width of the column like a page
+  // assistant: the mascot, then the answer without a bubble, like a page
+  const current = live ? mascot : null;
   return (
-    <div className="space-y-2">
+    <div className="flex gap-3">
+      {showMascot && (
+        <div
+          className="w-9 shrink-0"
+          data-still={current ? undefined : true} // older replies stand still
+          data-gesture={current?.state === "routing" && message.pending ? "glance" : undefined}
+        >
+          <Mascot
+            state={current?.state ?? "idle"}
+            tier={current?.tier}
+            size={36}
+            interactive={current !== null}
+            announce={current !== null}
+            tipAlign="left"
+          />
+        </div>
+      )}
+      <div className="min-w-0 flex-1 space-y-2">
       {message.text && (
-        <div className="text-[15px] leading-[26px]">
+        <div className="font-reply text-[16.5px] leading-7">
           <Markdown
             text={message.text}
             citations={message.retrieval?.sources.map((s) => s.number)}
@@ -157,13 +177,13 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, on
         />
       )}
       {!message.pending && message.memoriesUsed.length > 0 && <UsedMemories memories={message.memoriesUsed} />}
-      {message.pending && !showMascot && (
+      {message.pending && (
         <p className="flex items-center gap-2 text-sm text-ink-muted">
           {/* Thinking: the moving logo. Writing: a small coral dot that pulses (the "live point"). */}
           {message.text ? (
             <span aria-hidden="true" className="live-pulse ml-1.5 mr-1 inline-block size-2.5 rounded-full bg-live" />
           ) : (
-            <AnimatedMark size={22} mode="thinking" label="" />
+            !showMascot && <AnimatedMark size={22} mode="thinking" label="" />
           )}
           {message.notice ?? (message.text ? "Writing..." : "Thinking...")}
         </p>
@@ -186,6 +206,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, on
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

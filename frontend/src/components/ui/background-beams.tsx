@@ -6,8 +6,9 @@
 //  - under prefers-reduced-motion the beams are drawn still, with no moving light,
 //  - the 50 path strings are made by a loop instead of being written out twice.
 import React from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 
+import { useStillMotion } from "@/lib/use-still-motion";
 import { cn } from "@/lib/utils";
 
 const COUNT = 32;
@@ -23,7 +24,7 @@ const PATHS = Array.from({ length: COUNT }, (_, i) => {
 const wobble = (i: number, salt: number) => ((i * 7919 + salt * 104729) % 1000) / 1000;
 
 export const BackgroundBeams = React.memo(({ className }: { className?: string }) => {
-  const reduced = useReducedMotion();
+  const reduced = useStillMotion();
 
   return (
     <div

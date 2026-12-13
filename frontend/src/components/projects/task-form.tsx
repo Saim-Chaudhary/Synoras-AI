@@ -98,10 +98,10 @@ export default function TaskForm({
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="submit" disabled={busy} className={buttonClass("primary", "!min-h-9 !px-3")}>
+        <button type="submit" disabled={busy} className={buttonClass("primary", "!min-h-10 !px-3")}>
           {busy ? busyLabel : submitLabel}
         </button>
-        <button type="button" onClick={onCancel} className={buttonClass("secondary", "!min-h-9 !px-3")}>
+        <button type="button" onClick={onCancel} className={buttonClass("secondary", "!min-h-10 !px-3")}>
           Cancel
         </button>
       </div>

@@ -62,7 +62,7 @@ export default function MemoryCard({ memory, startEditing = false, onChanged, on
     <article
       id={`memory-${memory.memory_id}`}
       aria-label={memory.text}
-      className={`rounded-card border bg-raised p-4 ${needsCheck ? "border-line-strong" : "border-line"}`}
+      className="p-4"
     >
       {mode === "edit" ? (
         <MemoryForm
@@ -79,11 +79,11 @@ export default function MemoryCard({ memory, startEditing = false, onChanged, on
         />
       ) : (
         <>
-          <p className="text-base text-ink">{memory.text}</p>
+          <p className="break-words text-[15px] font-semibold text-ink">{memory.text}</p>
 
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full border border-line-strong px-2 py-0.5 text-ink-muted">{typeLabel(memory.type)}</span>
-            <span className="rounded-full border border-line-strong px-2 py-0.5 text-ink-muted">{memory.category}</span>
+            <span className="rounded-full bg-surface-hover px-2.5 py-0.5 text-ink-muted">{typeLabel(memory.type)}</span>
+            <span className="rounded-full bg-surface-hover px-2.5 py-0.5 text-ink-muted">{memory.category}</span>
             {needsCheck && (
               <span className="inline-flex items-center gap-1 rounded-full bg-live-soft px-2 py-0.5 font-medium text-ink">
                 <AlertIcon className="size-3.5" />

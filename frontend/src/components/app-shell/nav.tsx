@@ -25,7 +25,7 @@ export function Tooltip({ label, children }: { label: string; children: ReactNod
       {children}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-control border border-line-strong bg-raised px-2 py-1 text-xs text-ink shadow-lg group-focus-within/tip:block group-hover/tip:block"
+        className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-control border border-line bg-raised px-2 py-1 text-xs text-ink shadow-soft group-focus-within/tip:block group-hover/tip:block"
       >
         {label}
       </span>
@@ -43,7 +43,6 @@ export default function Nav({ compact = false, onNavigate }: { compact?: boolean
         {ITEMS.map(({ href, label, icon: Icon, soon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           const badge = badgeFor(href);
-          const marker = active && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-live" />;
           if (compact) {
             return (
               <li key={href}>
@@ -53,10 +52,9 @@ export default function Nav({ compact = false, onNavigate }: { compact?: boolean
                     aria-label={badge > 0 ? `${label} (${badge} need attention)` : label}
                     aria-current={active ? "page" : undefined}
                     className={`relative inline-flex size-10 items-center justify-center rounded-control ${
-                      active ? "bg-live-soft text-ink" : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                      active ? "bg-accent-soft text-accent" : "text-ink-muted hover:bg-surface-hover hover:text-ink"
                     }`}
                   >
-                    {marker}
                     <Icon className="size-5" />
                     {badge > 0 && (
                       <span
@@ -72,18 +70,17 @@ export default function Nav({ compact = false, onNavigate }: { compact?: boolean
             );
           }
           return (
-            <li key={href} className={`relative rounded-control ${active ? "bg-live-soft" : "hover:bg-surface-hover"}`}>
-              {marker}
+            <li key={href} className={`relative rounded-control ${active ? "bg-accent-soft" : "hover:bg-surface-hover"}`}>
               <Link
                 href={href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                className="flex min-h-10 items-center gap-3 rounded-control px-3 text-sm text-ink"
+                className={`flex min-h-10 items-center gap-2.5 rounded-control px-3 text-sm ${active ? "font-semibold text-accent" : "text-ink"}`}
               >
-                <Icon className="size-4 shrink-0 text-ink-muted" />
+                <Icon className={`size-4 shrink-0 ${active ? "text-accent" : "text-ink-muted"}`} />
                 <span className="flex-1 truncate">{label}</span>
                 {badge > 0 && (
-                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-live px-1.5 text-xs font-semibold text-live-ink">
+                  <span className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold text-accent ${active ? "bg-raised" : "bg-accent-soft"}`}>
                     {badge}
                     <span className="sr-only"> need attention</span>
                   </span>

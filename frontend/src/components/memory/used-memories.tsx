@@ -23,13 +23,13 @@ export default function UsedMemories({ memories }: { memories: UsedMemory[] }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-line-strong bg-raised px-3 text-sm text-ink-muted hover:bg-surface-hover hover:text-ink"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line-strong bg-raised px-3 text-sm text-ink-muted hover:bg-surface-hover hover:text-ink"
       >
         <MemoryIcon className="size-4" />
         {label}
       </button>
       {open && (
-        <div id={panelId} className="mt-2 rounded-card border border-line-strong bg-raised p-3 text-sm">
+        <div id={panelId} className="mt-2 rounded-card border border-line bg-raised p-3 text-sm shadow-soft">
           <p className="text-ink-muted">The answer could use these things you told Synoras before:</p>
           <ul className="mt-2 space-y-2">
             {memories.map((memory) => (

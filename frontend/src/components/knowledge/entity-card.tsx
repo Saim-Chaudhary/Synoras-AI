@@ -4,6 +4,7 @@
 // "Ask about this".
 
 import { buttonClass } from "@/components/button";
+import TypeMark from "@/components/graph/type-mark";
 import type { EntityDetail } from "@/lib/graph";
 
 type Props = {
@@ -16,7 +17,10 @@ export default function EntityCard({ detail, onPick, onAsk }: Props) {
   return (
     <section aria-label={`Details of ${detail.name}`} className="rounded-card border border-line bg-raised p-4 text-sm" data-testid="entity-detail">
       <h3 className="break-words text-base font-semibold text-ink">{detail.name}</h3>
-      <p className="text-ink-faint">{detail.entity_type}</p>
+      <p className="flex items-center gap-1.5 text-ink-faint">
+        <TypeMark type={detail.entity_type} />
+        {detail.entity_type}
+      </p>
       {detail.description && <p className="mt-2 text-ink-muted">{detail.description}</p>}
       <button type="button" onClick={() => onAsk(detail.name)} className={buttonClass("primary", "mt-3")}>
         Ask about this

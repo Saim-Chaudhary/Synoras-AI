@@ -13,7 +13,8 @@ import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/button";
 import { subscribeTheme } from "@/lib/theme";
 
-import { TYPES, typeToken } from "./graph-types";
+import { TYPE_SHAPES, TYPES, typeToken } from "./graph-types";
+import TypeMark from "./type-mark";
 
 export type CanvasNode = { id: number; name: string; type: string; importance?: number };
 export type CanvasEdge = { id: number; source: number; target: number; label: string; linked?: boolean };
@@ -30,6 +31,7 @@ type Props = {
   selected: number | null;
   onSelect: (entityId: number | null) => void;
   className?: string;
+  floatingLegend?: boolean; // show the types present in a corner of the drawing
 };
 
 // Show the whole graph, but never blow a few nodes up to fill the box.
@@ -52,6 +54,7 @@ function styles(): StylesheetJson {
       selector: "node",
       style: {
         label: "data(name)",
+        "font-family": getComputedStyle(document.body).fontFamily,
         width: 22,
         height: 22,
         color: token("--graph-label"),
@@ -61,16 +64,19 @@ function styles(): StylesheetJson {
         "text-margin-y": 3,
         "text-wrap": "ellipsis",
         "text-max-width": "110px",
+        "text-outline-color": token("--graph-ground"), // a halo, so a name stays readable over lines
+        "text-outline-width": 2,
+        shape: "ellipse",
         "background-color": token("--graph-other"),
       },
     },
     ...TYPES.map((type) => ({
       selector: `node[type = "${type}"]`,
-      style: { "background-color": token(typeToken(type)) },
+      style: { shape: TYPE_SHAPES[type].canvas, "background-color": token(typeToken(type)) },
     })),
     {
       selector: 'node[type = "Document"]',
-      style: { shape: "round-rectangle" as const, "background-color": token("--graph-document"), width: 26, height: 26 },
+      style: { shape: TYPE_SHAPES.Document.canvas, "background-color": token("--graph-document"), width: 20, height: 26 },
     },
     {
       selector: "edge",
@@ -123,6 +129,7 @@ export default function GraphCanvas({
   selected,
   onSelect,
   className = "",
+  floatingLegend = false,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const cy = useRef<Core | null>(null);
@@ -275,6 +282,8 @@ export default function GraphCanvas({
     if (selected !== null) instance.getElementById(`n${selected}`).select();
   }, [ready, selected, nodes]);
 
+  const present = [...TYPES.filter((type) => nodes.some((node) => node.type === type)), ...(documents?.length ? ["Document"] : [])];
+
   function zoom(factor: number) {
     const instance = cy.current;
     if (!instance) return;
@@ -282,18 +291,7 @@ export default function GraphCanvas({
   }
 
   return (
-    <div className={`flex min-h-0 flex-col ${className}`}>
-      <div className="flex shrink-0 gap-1">
-        <button type="button" onClick={() => cy.current && fitView(cy.current)} className={buttonClass("secondary", "!px-3")}>
-          Fit
-        </button>
-        <button type="button" aria-label="Zoom in" onClick={() => zoom(1.3)} className={buttonClass("secondary", "!min-w-10 !px-3")}>
-          +
-        </button>
-        <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.3)} className={buttonClass("secondary", "!min-w-10 !px-3")}>
-          -
-        </button>
-      </div>
+    <div className={`relative flex min-h-0 flex-col ${className}`}>
       <div
         ref={box}
         role="img"
@@ -302,8 +300,32 @@ export default function GraphCanvas({
         data-nodes={counts.nodes}
         data-edges={counts.edges}
         data-lit={counts.lit}
-        className="mt-2 min-h-0 flex-1 overflow-hidden rounded-card border border-line bg-canvas"
+        className="dot-grid min-h-0 flex-1 overflow-hidden rounded-card border border-line"
       />
+      {floatingLegend && present.length > 0 && (
+        <ul
+          aria-label="Entity types"
+          className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-13rem)] flex-wrap gap-x-3 gap-y-1 rounded-card border border-line bg-raised px-3 py-2 text-xs text-ink shadow-soft max-sm:hidden"
+        >
+          {present.map((type) => (
+            <li key={type} className="flex items-center gap-1.5">
+              <TypeMark type={type} />
+              {type}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="absolute bottom-3 right-3 flex gap-1 rounded-card border border-line bg-raised p-1 shadow-soft">
+        <button type="button" onClick={() => cy.current && fitView(cy.current)} className={buttonClass("quiet", "!px-3")}>
+          Fit
+        </button>
+        <button type="button" aria-label="Zoom in" onClick={() => zoom(1.3)} className={buttonClass("quiet", "!min-w-10 !px-3")}>
+          +
+        </button>
+        <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.3)} className={buttonClass("quiet", "!min-w-10 !px-3")}>
+          -
+        </button>
+      </div>
     </div>
   );
 }

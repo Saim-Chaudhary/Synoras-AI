@@ -104,7 +104,7 @@ export default function MemoryForm({ idPrefix, initial, submitLabel, busyLabel, 
                   value={option.value}
                   checked={type === option.value}
                   onChange={() => setType(option.value)}
-                  className="size-4 accent-[var(--accent)]"
+                  className="size-4"
                 />
                 {option.label}
               </span>

@@ -94,7 +94,7 @@ export default function TextField({
           onKeyUp={checkCapsLock}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
-          className={`block h-12 w-full rounded-control border bg-raised text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/35 ${
+          className={`block h-12 w-full rounded-control border bg-raised text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40 ${
             icon ? "pl-11" : "pl-3"
           } ${isPassword ? "pr-12" : "pr-3"} ${error ? "border-danger" : "border-line-strong"}`}
         />

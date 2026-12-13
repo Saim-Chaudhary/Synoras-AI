@@ -11,7 +11,7 @@ import { takeChatDraft } from "./chat-draft";
 import ChatMascot from "./chat-mascot";
 import { useChat } from "./chat-provider";
 import Composer from "./composer";
-import EmptyChat from "./empty-chat";
+import EmptyChat, { Starters } from "./empty-chat";
 import MessageItem from "./message-item";
 import { useAttachments } from "./use-attachments";
 
@@ -60,6 +60,9 @@ export default function ChatScreen() {
   const lastUser = messages.map((m) => m.sender).lastIndexOf("user");
   const lastReply = messages.length > 0 && messages[messages.length - 1].sender === "assistant" ? messages.length - 1 : -1;
   const busy = phase !== "idle";
+  // A new chat: the greeting, the message box and the ideas sit together in the middle. The message
+  // box stays the same element when the first message is sent, so the keyboard focus stays in it.
+  const empty = !loadError && phase !== "loading" && messages.length === 0;
 
   let content;
   if (loadError) {
@@ -81,28 +84,26 @@ export default function ChatScreen() {
         Loading chat...
       </p>
     );
-  } else if (messages.length === 0) {
-    content = (
-      <div className="flex flex-1 items-center justify-center py-8">
-        <EmptyChat onPick={pickStarter} />
-      </div>
-    );
+  } else if (empty) {
+    content = <EmptyChat />;
   } else {
     content = (
-      <div className="space-y-8 py-8">
+      <div className="space-y-6 py-6">
         {messages.map((message, index) => (
           <Appear key={message.key} appear={phase === "streaming"}>
             <MessageItem
               message={message}
               isLastUser={index === lastUser}
               isLastReply={index === lastReply}
+              live={index === lastReply}
               busy={busy}
               onEdit={(text) => void editLast(text)}
               onRegenerate={() => void regenerate()}
             />
           </Appear>
         ))}
-        <ChatMascot />
+        {/* The live mascot sits beside the newest reply; this one is for a failure with no reply yet. */}
+        {lastReply === -1 && <ChatMascot />}
       </div>
     );
   }
@@ -125,16 +126,16 @@ export default function ChatScreen() {
         const files = Array.from(event.dataTransfer.files);
         if (files.length) void attachments.add(files);
       }}
-      className={`flex h-full min-h-0 flex-col ${dragging ? "bg-accent-soft" : ""}`}
+      className={`flex h-full min-h-0 flex-col ${empty ? "overflow-y-auto" : ""} ${dragging ? "bg-accent-soft" : ""}`}
     >
       {/* Screen readers hear "writing" and "finished", not every word as it arrives. */}
       <p className="sr-only" role="status">
         {phase === "streaming" ? "Writing a reply" : ""}
       </p>
-      <div ref={scroller} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full w-full max-w-[45rem] flex-col px-4 sm:px-6">{content}</div>
+      <div ref={scroller} onScroll={handleScroll} className={empty ? "mt-auto shrink-0 pt-6" : "min-h-0 flex-1 overflow-y-auto"}>
+        <div className="mx-auto flex min-h-full w-full max-w-[48rem] flex-col px-4 sm:px-6">{content}</div>
       </div>
-      <div className="mx-auto w-full max-w-[45rem] px-4 pb-4 sm:px-6 sm:pb-6">
+      <div className={`mx-auto w-full max-w-[48rem] shrink-0 px-4 pb-3 sm:px-6 ${empty ? "mb-auto" : ""}`}>
         {banner && (
           <p role="alert" className="mb-3 rounded-control border border-danger-line bg-danger-soft px-4 py-2 text-sm text-danger">
             {banner}
@@ -144,6 +145,7 @@ export default function ChatScreen() {
         <MemoryNotice />
         {dragging && <p role="status" className="mb-2 text-center text-sm text-ink">Drop the files to attach them.</p>}
         <Composer value={draft} onChange={setDraft} attachments={attachments} />
+        {empty && <Starters onPick={pickStarter} />}
       </div>
     </div>
   );

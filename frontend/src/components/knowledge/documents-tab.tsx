@@ -6,6 +6,7 @@ import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 
 import { buttonClass } from "@/components/button";
 import ConfirmBox from "@/components/confirm-box";
+import { UploadIcon } from "@/components/icons";
 import type { CollectionSummary } from "@/lib/collections";
 import type { KnowledgeDocument } from "@/lib/documents";
 import type { Health } from "@/lib/graph";
@@ -87,22 +88,27 @@ export default function DocumentsTab({
         onDragLeave={() => setOver(false)}
         onDrop={drop}
         data-testid="drop-zone"
-        className={`rounded-card border border-dashed p-5 text-center ${over ? "border-accent bg-accent-soft" : "border-line-strong"}`}
+        className={`flex flex-wrap items-center gap-4 rounded-card border border-dashed p-4 ${over ? "border-accent bg-accent-soft" : "border-line-strong"}`}
       >
         <input ref={picker} type="file" multiple accept=".pdf,.txt,.md" onChange={picked} className="sr-only" tabIndex={-1} aria-label="Choose files to upload" />
-        <p className="text-ink">Drop files here, or</p>
-        <button type="button" onClick={() => picker.current?.click()} className={buttonClass("primary", "mt-2")}>
+        <UploadIcon className="size-6 shrink-0 text-accent" />
+        <div className="min-w-0 flex-1 basis-60">
+          <p className="font-semibold text-ink">Drop files here to add them</p>
+          <p className="text-[13px] text-ink-muted">
+            PDF, TXT or Markdown, up to {maxUploadMb} MB each. Building the graph sends the text to the extraction model (by
+            default a cloud service).
+          </p>
+        </div>
+        <button type="button" onClick={() => picker.current?.click()} className={buttonClass("primary")}>
           Upload files
         </button>
-        <p className="mt-2 text-sm text-ink-faint">PDF, TXT or Markdown, up to {maxUploadMb} MB each.</p>
-        <p className="text-sm text-ink-faint">Building the graph sends the text to the extraction model (by default a cloud service).</p>
       </div>
 
-      <div className="mt-3 text-sm text-ink-muted">
+      <div className="mt-3 flex items-center justify-end gap-3 text-[13px] text-ink-muted">
         <p data-testid="limit-meter">
           {meter.label}: {meter.used} of {meter.max}
         </p>
-        <progress value={meter.used} max={meter.max} aria-label={meter.label} className="h-1.5 w-full accent-accent" />
+        <progress value={meter.used} max={meter.max} aria-label={meter.label} className="h-1.5 w-24 shrink-0" />
       </div>
 
       <ul aria-live="polite" className="mt-2 text-sm text-ink-muted">
@@ -197,7 +203,7 @@ export default function DocumentsTab({
             </p>
           )}
 
-          <ul className="mt-2 space-y-3">
+          <ul className="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line empty:hidden">
             {shown.map((document) => (
               <DocumentRow
                 key={document.document_id}

@@ -64,7 +64,7 @@ export default function AuthCard({ title, subtitle, switchPrompt, switchLabel, s
         <div className="relative mx-auto flex w-full max-w-[42rem] flex-col 2xl:max-w-[50rem]">
           <Entrance>
             <AnimatedLogo size={32} mode="ambient" tone="onDark" />
-            <h2 className="mt-4 text-lg font-semibold leading-6 tracking-tight">{headline}</h2>
+            <h2 className="mt-4 text-xl font-bold leading-7">{headline}</h2>
             {detail && <p className="mt-1 text-[13px] leading-5 text-on-panel/90">{detail}</p>}
             <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
               {BENEFITS.map(({ icon: BenefitIcon, text }) => (
@@ -90,7 +90,7 @@ export default function AuthCard({ title, subtitle, switchPrompt, switchLabel, s
 
         <Entrance className="w-full max-w-[24rem]">
           <div>
-            <h1 className="text-[32px] font-semibold leading-[38px] tracking-tight text-ink">{title}</h1>
+            <h1 className="text-[32px] font-bold leading-[38px] text-ink">{title}</h1>
             <p className="mt-2 text-base text-ink-muted">{subtitle}</p>
           </div>
 

@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { buttonClass } from "@/components/button";
 import ConfirmBox from "@/components/confirm-box";
+import { AlertIcon, CheckIcon } from "@/components/icons";
 import type { CollectionSummary } from "@/lib/collections";
 import type { KnowledgeDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
@@ -32,11 +33,11 @@ export function chipStatus(document: KnowledgeDocument): ChipStatus {
 }
 
 const CHIP: Record<ChipStatus, string> = {
-  Indexing: "border-line-strong text-ink-muted",
-  "Building graph": "border-line-strong text-ink-muted",
-  "No graph": "border-line-strong text-ink-muted",
-  Ready: "border-accent text-accent",
-  Failed: "border-danger-line bg-danger-soft text-danger",
+  Indexing: "bg-surface-hover text-ink-muted",
+  "Building graph": "bg-surface-hover text-ink-muted",
+  "No graph": "bg-surface-hover text-ink-muted",
+  Ready: "bg-accent-soft text-accent",
+  Failed: "bg-danger-soft text-danger",
 };
 
 type Props = {
@@ -63,21 +64,27 @@ export default function DocumentRow({ document, health, collections, selected, o
   }
 
   return (
-    <li className="rounded-card border border-line bg-raised p-4" data-testid="document-row">
-      <div className="flex items-start gap-3">
-        <input
-          type="checkbox"
-          aria-label={`Select ${file_name}`}
-          checked={selected}
-          onChange={(event) => onSelect(event.target.checked)}
-          className="mt-1 size-4 shrink-0 accent-accent"
-        />
+    <li className={`p-4 ${selected ? "bg-accent-soft" : "bg-raised"}`} data-testid="document-row">
+      <div className="flex items-start gap-1">
+        <label className="-ml-3 -mt-2 flex size-10 shrink-0 cursor-pointer items-center justify-center">
+          <input
+            type="checkbox"
+            aria-label={`Select ${file_name}`}
+            checked={selected}
+            onChange={(event) => onSelect(event.target.checked)}
+            className="size-4"
+          />
+        </label>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 className="min-w-0 flex-1 truncate font-medium text-ink" title={file_name}>
+            <h3 className="min-w-0 flex-1 truncate font-semibold text-ink" title={file_name}>
               {file_name}
             </h3>
-            <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${CHIP[chip]}`}>{chip}</span>
+            <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${CHIP[chip]}`}>
+              {chip === "Ready" && <CheckIcon className="size-3.5" />}
+              {chip === "Failed" && <AlertIcon className="size-3.5" />}
+              {chip}
+            </span>
           </div>
           <p className="mt-1 text-sm text-ink-faint">
             {document.file_type} · {formatDate(document.created_at)}
@@ -100,7 +107,7 @@ export default function DocumentRow({ document, health, collections, selected, o
       {(chip === "Indexing" || chip === "Building graph") && (
         <div className="mt-2 text-sm text-ink-muted">
           {chunk_count > 0 && (
-            <progress value={done} max={chunk_count} aria-label={`Progress of ${file_name}`} className="h-1.5 w-full accent-accent" />
+            <progress value={done} max={chunk_count} aria-label={`Progress of ${file_name}`} className="h-1.5 w-full" />
           )}
           <p>
             {chip === "Indexing"

@@ -103,7 +103,7 @@ function RecheckCard({
   }
 
   return (
-    <div className="rounded-card border border-line-strong bg-raised p-3 text-sm">
+    <div className="rounded-card border border-line bg-raised p-3 text-sm shadow-soft">
       <p className="text-ink-muted">Is this still true?</p>
       {mode === "change" ? (
         <form
@@ -124,7 +124,7 @@ function RecheckCard({
             value={text}
             onFocus={(event) => event.currentTarget.setSelectionRange(text.length, text.length)} // typing continues at the end
             onChange={(event) => setText(event.target.value)}
-            className="block w-full rounded-control border border-line-strong bg-raised px-3 py-2 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/35"
+            className="block w-full rounded-control border border-line-strong bg-raised px-3 py-2 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
           />
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="submit" disabled={busy || !text.trim()} className={buttonClass("primary", "!px-3")}>

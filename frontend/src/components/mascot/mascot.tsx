@@ -74,6 +74,7 @@ type Props = {
   interactive?: boolean;
   announce?: boolean; // read the state aloud to screen readers when it changes
   className?: string;
+  tipAlign?: "center" | "left"; // "left" when the mascot sits at the left edge of a column
 };
 
 export default function Mascot({
@@ -83,6 +84,7 @@ export default function Mascot({
   interactive = false,
   announce = true,
   className = "",
+  tipAlign = "center",
 }: Props) {
   const eyes = useEyesFollowPointer(interactive && state === "idle");
   const [tip, setTip] = useState<string | null>(null);
@@ -125,11 +127,17 @@ export default function Mascot({
   }
 
   return (
-    <span className={`group relative inline-block shrink-0 ${className}`} data-mascot={state}>
+    <span
+      className={`group relative inline-block shrink-0 ${className}`}
+      data-mascot={state}
+      onKeyDown={(event) => event.key === "Escape" && setTip(null)}
+    >
       {tip && (
         <span
           role="status"
-          className="absolute bottom-full left-1/2 z-10 mb-1 w-56 -translate-x-1/2 rounded-card border border-line-strong bg-raised px-3 py-2 text-center text-sm text-ink"
+          className={`absolute bottom-full z-30 mb-1 w-56 rounded-card border border-line-strong bg-raised px-3 py-2 text-center text-sm text-ink shadow-soft ${
+            tipAlign === "left" ? "left-0" : "left-1/2 -translate-x-1/2"
+          }`}
         >
           {tip}
         </span>
@@ -145,7 +153,9 @@ export default function Mascot({
       </button>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap rounded-full border border-line bg-raised px-2 py-0.5 text-xs text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+        className={`pointer-events-none absolute top-full z-20 whitespace-nowrap rounded-full border border-line bg-raised px-2 py-0.5 text-xs text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 ${
+          tipAlign === "left" ? "left-0" : "left-1/2 -translate-x-1/2"
+        }`}
       >
         {label}
       </span>

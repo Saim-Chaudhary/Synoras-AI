@@ -22,7 +22,7 @@ export default function ProjectsSection({ onNavigate }: { onNavigate?: () => voi
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="flex min-h-10 flex-1 items-center gap-1 rounded-control px-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-faint hover:bg-surface-hover"
+          className="flex min-h-10 flex-1 items-center gap-1 rounded-control px-2 text-xs font-semibold text-ink-muted hover:bg-surface-hover"
         >
           {open ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
           Projects
@@ -68,14 +68,13 @@ export default function ProjectsSection({ onNavigate }: { onNavigate?: () => voi
                 const href = `/projects/${project.project_id}`;
                 const active = pathname === href || pathname.startsWith(`${href}/`);
                 return (
-                  <li key={project.project_id} className={`relative rounded-control ${active ? "bg-live-soft" : "hover:bg-surface-hover"}`}>
-                    {active && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-live" />}
+                  <li key={project.project_id} className={`rounded-control ${active ? "bg-accent-soft" : "hover:bg-surface-hover"}`}>
                     <Link
                       href={href}
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       title={project.title}
-                      className="flex min-h-10 items-center gap-2 rounded-control py-2 pl-3 pr-2 text-sm text-ink"
+                      className={`flex min-h-10 items-center gap-2 rounded-control py-2 pl-3 pr-2 text-sm ${active ? "font-semibold text-accent" : "text-ink"}`}
                     >
                       <FolderIcon className="size-4 shrink-0 text-ink-muted" />
                       <span className="truncate">{project.title}</span>

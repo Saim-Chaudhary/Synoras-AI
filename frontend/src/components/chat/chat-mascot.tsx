@@ -18,7 +18,7 @@ export default function ChatMascot() {
 
   return (
     <div className="flex items-center gap-3">
-      <Mascot state={mascot.state} tier={mascot.tier} size={56} interactive />
+      <Mascot state={mascot.state} tier={mascot.tier} size={40} interactive tipAlign="left" />
       {waiting && <p className="text-sm text-ink-muted">{waiting}</p>}
     </div>
   );

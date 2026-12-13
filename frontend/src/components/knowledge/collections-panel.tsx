@@ -75,34 +75,34 @@ export default function CollectionsPanel({ list, scope, onScope, onCreate, onRen
         </select>
       </label>
 
-      <ul className="hidden space-y-0.5 md:block">
-        {items.map((item) => {
-          const active = item.scope === scope;
-          return (
-            <li key={String(item.scope)} className={`relative rounded-control ${active ? "bg-live-soft" : "hover:bg-surface-hover"}`}>
-              {active && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-live" />}
-              <button
-                type="button"
-                aria-current={active ? "true" : undefined}
-                onClick={() => {
-                  open("view");
-                  onScope(item.scope);
-                }}
-                title={item.label}
-                className="flex min-h-10 w-full items-center justify-between gap-2 py-2 pl-3 pr-2 text-left text-ink"
-              >
-                <span className="truncate">{item.label}</span>
-                <span className="shrink-0 text-ink-faint">{item.count}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="mt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <ul className="hidden flex-wrap gap-2 md:flex">
+          {items.map((item) => {
+            const active = item.scope === scope;
+            return (
+              <li key={String(item.scope)}>
+                <button
+                  type="button"
+                  aria-current={active ? "true" : undefined}
+                  onClick={() => {
+                    open("view");
+                    onScope(item.scope);
+                  }}
+                  title={item.label}
+                  className={`inline-flex min-h-10 max-w-[16rem] items-center gap-2 rounded-full border px-4 font-medium ${
+                    active ? "border-transparent bg-accent-soft font-semibold text-accent" : "border-line text-ink hover:bg-surface-hover"
+                  }`}
+                >
+                  <span className="truncate">{item.label}</span>
+                  <span className={active ? "shrink-0" : "shrink-0 text-ink-faint"}>{item.count}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
         {mode === "view" && (
           <div className="flex flex-wrap gap-1">
-            <button type="button" onClick={() => open("create")} className={buttonClass("secondary")}>
+            <button type="button" onClick={() => open("create")} className={buttonClass("quiet", "!text-accent")}>
               New collection
             </button>
             {current && (
@@ -117,7 +117,9 @@ export default function CollectionsPanel({ list, scope, onScope, onCreate, onRen
             )}
           </div>
         )}
+      </div>
 
+      <div className={mode === "view" && !error ? "" : "mt-3 max-w-md"}>
         {(mode === "create" || mode === "rename") && (
           <form onSubmit={submit} className="flex flex-wrap gap-2">
             <label htmlFor="collection-name" className="sr-only">

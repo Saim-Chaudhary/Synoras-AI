@@ -4,6 +4,7 @@
 
 import { useEffect, useState, type KeyboardEvent } from "react";
 
+import TypeMark from "@/components/graph/type-mark";
 import { searchEntities, type EntityMatch } from "@/lib/graph";
 
 export default function EntitySearch({ onPick }: { onPick: (entityId: number) => void }) {
@@ -80,7 +81,7 @@ export default function EntitySearch({ onPick }: { onPick: (entityId: number) =>
           id="entity-matches"
           role="listbox"
           aria-label="Matching entities"
-          className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-card border border-line-strong bg-raised p-1 shadow-lg"
+          className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-card border border-line bg-raised p-1 shadow-soft"
         >
           {matches.map((match, index) => (
             <li
@@ -98,7 +99,10 @@ export default function EntitySearch({ onPick }: { onPick: (entityId: number) =>
               }`}
             >
               <span className="truncate">{match.name}</span>
-              <span className="shrink-0 text-ink-faint">{match.entity_type}</span>
+              <span className="flex shrink-0 items-center gap-1.5 text-ink-faint">
+                <TypeMark type={match.entity_type} />
+                {match.entity_type}
+              </span>
             </li>
           ))}
           {matches.length === 0 && <li className="px-3 py-2 text-sm text-ink-muted">No match.</li>}

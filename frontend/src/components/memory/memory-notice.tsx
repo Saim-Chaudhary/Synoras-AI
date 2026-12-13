@@ -30,7 +30,7 @@ export default function MemoryNotice() {
   return (
     <div
       aria-live="polite"
-      className="mb-3 flex items-start gap-2 rounded-control border border-line-strong bg-raised px-3 py-2 text-sm text-ink"
+      className="mb-3 flex items-start gap-2 rounded-card border border-line bg-raised px-3 py-2 text-sm text-ink shadow-soft"
     >
       <div className="min-w-0 flex-1 space-y-1">
         {saved.map((memory) => (

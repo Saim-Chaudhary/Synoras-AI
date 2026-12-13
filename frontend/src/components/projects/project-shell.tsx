@@ -20,7 +20,7 @@ import ProgressBar from "./progress-bar";
 import ProjectForm from "./project-form";
 import { useProjects } from "./projects-provider";
 
-const TAB_CLASS = "inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-medium";
+const TAB_CLASS = "inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-semibold";
 
 // The outer part only reads the number from the address. The inner part is created again (key)
 // for every project, so opening another project starts from a clean, "loading" state.
@@ -141,7 +141,7 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
         ) : (
           <div className="mt-2 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="min-w-0 max-w-2xl">
-              <h1 className="break-words text-2xl font-semibold tracking-tight text-ink">{project.title}</h1>
+              <h1 className="break-words text-2xl font-bold text-ink">{project.title}</h1>
               {project.description ? (
                 <p className="mt-1.5 whitespace-pre-wrap break-words text-ink-muted">{project.description}</p>
               ) : (
@@ -198,7 +198,7 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
                 className={`${TAB_CLASS} ${
-                  active ? "border-accent text-ink" : "border-transparent text-ink-muted hover:text-ink"
+                  active ? "border-accent text-accent" : "border-transparent text-ink-muted hover:text-ink"
                 }`}
               >
                 {tab.label}

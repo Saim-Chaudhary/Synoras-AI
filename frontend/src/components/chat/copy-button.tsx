@@ -5,15 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon } from "@/components/icons";
 
 // Copies `text` to the clipboard and shows a tick for two seconds.
-// size "md" (40 px) is for the actions under a message; "sm" (32 px) sits inside a code block.
 export default function CopyButton({
   text,
   label = "Copy",
-  size = "md",
 }: {
   text: string;
   label?: string;
-  size?: "sm" | "md";
 }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -39,9 +36,7 @@ export default function CopyButton({
       onClick={copy}
       aria-label={copied ? "Copied" : label}
       title={copied ? "Copied" : label}
-      className={`inline-flex items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink ${
-        size === "md" ? "size-10" : "size-8"
-      }`}
+      className="inline-flex size-10 items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink"
     >
       {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
     </button>

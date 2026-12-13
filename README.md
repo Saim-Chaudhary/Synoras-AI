@@ -52,7 +52,8 @@ Details are in [`docs/progress.md`](docs/progress.md).
 - **Cited sources** that you can click.
 - **Project workspaces** with a task board, notes and project chats.
 - **Pebble**, the mascot.
-- Light and dark themes, and a phone layout.
+- Light theme (default) and dark theme, a phone layout, keyboard support and reduced-motion support.
+- One design for every screen: colours, fonts and shapes are tokens in `frontend/src/app/globals.css`. The fonts (Figtree, Bricolage Grotesque, Newsreader, JetBrains Mono, all SIL OFL) are bundled, so the app needs no internet for them. `node scripts/contrast.mjs` (from `frontend/`) checks text contrast in both themes.
 
 ## Tech stack
 

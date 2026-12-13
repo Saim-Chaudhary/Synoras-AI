@@ -3,39 +3,24 @@
 
 import { notFound } from "next/navigation";
 
-import Mascot, { type MascotState, type MascotTier } from "@/components/mascot/mascot";
+import ThemeToggle from "@/components/app-shell/theme-toggle";
+import MascotGallery from "@/components/dev/mascot-gallery";
 
-const POSES: { name: string; state: MascotState; tier?: MascotTier }[] = [
-  { name: "Idle", state: "idle" },
-  { name: "Thinking", state: "thinking" },
-  { name: "Routing: Local", state: "routing", tier: "local" },
-  { name: "Routing: Small cloud", state: "routing", tier: "small_cloud" },
-  { name: "Routing: Strong cloud", state: "routing", tier: "strong_cloud" },
-  { name: "Saved", state: "saved" },
-  { name: "Conflict", state: "conflict" },
-  { name: "Error", state: "error" },
-];
-
-export default function MascotGallery() {
+export default function MascotPage() {
   if (process.env.NODE_ENV === "production") notFound();
 
   return (
-    <main className="min-h-dvh bg-canvas p-8">
-      <h1 className="text-2xl font-semibold text-ink">Mascot gallery (development only)</h1>
-      <p className="mt-1 text-ink-muted">Point at a figure to see its state. Click it for a tip.</p>
-      <ul className="mt-16 grid grid-cols-2 gap-x-4 gap-y-12 md:grid-cols-4">
-        {POSES.map((pose) => (
-          <li key={pose.name} className="flex flex-col items-center gap-8">
-            <Mascot state={pose.state} tier={pose.tier} size={150} interactive />
-            <p className="text-sm font-medium text-ink">{pose.name}</p>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-12 flex items-end justify-center gap-6 text-sm text-ink-muted">
-        Small size, as used in the chat:
-        <Mascot state="routing" tier="small_cloud" size={48} />
-        <Mascot state="error" size={48} />
-      </p>
+    <main className="min-h-dvh bg-canvas p-6 sm:p-8">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-ink">Mascot gallery (development only)</h1>
+          <p className="mt-1 text-ink-muted">Point at a figure to see its state. Click it for a tip.</p>
+        </div>
+        <ThemeToggle />
+      </div>
+      <div className="mt-6">
+        <MascotGallery />
+      </div>
     </main>
   );
 }

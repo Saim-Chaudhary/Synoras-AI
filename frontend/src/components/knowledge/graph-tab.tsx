@@ -7,7 +7,8 @@ import { useCallback, useMemo, useState } from "react";
 import { buttonClass } from "@/components/button";
 import ConfirmBox from "@/components/confirm-box";
 import GraphCanvas from "@/components/graph/graph-canvas";
-import { TYPE_DOT, TYPES } from "@/components/graph/graph-types";
+import { TYPES } from "@/components/graph/graph-types";
+import TypeMark from "@/components/graph/type-mark";
 import { EmptyGraphArt } from "@/components/illustrations/empty-states";
 import Mascot, { type MascotState } from "@/components/mascot/mascot";
 import { useShowMascot } from "@/components/mascot/use-show-mascot";
@@ -58,7 +59,7 @@ async function answerView(entityIds: number[]): Promise<UserGraph> {
 const CHIP = "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm";
 
 function chipClass(on: boolean): string {
-  return `${CHIP} ${on ? "border-accent bg-accent-soft font-medium text-ink" : "border-line-strong text-ink-muted"}`;
+  return `${CHIP} ${on ? "border-accent bg-accent-soft font-semibold text-ink" : "border-line-strong text-ink-muted"}`;
 }
 
 function toggled<T>(list: T[], item: T): T[] {
@@ -195,7 +196,7 @@ export default function GraphTab(props: Props) {
     <div className="space-y-4">
       <EntitySearch onPick={pick} />
 
-      <details className="rounded-card border border-line px-3">
+      <details className="rounded-card border border-line bg-raised px-3">
         <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium text-ink">
           Filters{active > 0 && ` (${active} on)`}
         </summary>
@@ -230,7 +231,7 @@ export default function GraphTab(props: Props) {
                   onClick={() => setTypes((list) => toggled(list, type))}
                   className={chipClass(types.includes(type))}
                 >
-                  <span aria-hidden="true" className={`size-2.5 rounded-full ${TYPE_DOT[type]}`} />
+                  <TypeMark type={type} />
                   {type}
                 </button>
               ))}
@@ -310,7 +311,7 @@ export default function GraphTab(props: Props) {
         )}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="relative">
         <GraphCanvas
           nodes={nodes}
           edges={edges}
@@ -318,15 +319,17 @@ export default function GraphTab(props: Props) {
           mentions={mentions}
           selected={focus}
           onSelect={pick}
+          floatingLegend
           className="h-[34rem] max-h-[75dvh]"
         />
+        {/* wide screens: the details float over the graph; narrow ones: they come under it */}
         {detail ? (
-          <div className="max-h-[75dvh] overflow-y-auto">
+          <div className="mt-3 max-h-[75dvh] overflow-y-auto rounded-card lg:absolute lg:right-3 lg:top-3 lg:mt-0 lg:max-h-[calc(100%-5rem)] lg:w-72 lg:shadow-soft">
             <EntityCard detail={detail} onPick={pick} onAsk={onAsk} />
           </div>
         ) : (
-          <p className="text-sm text-ink-muted">
-            Click an entity, or find one above, to see its neighbourhood and details. Squares are documents, dashed lines
+          <p className="mt-2 text-sm text-ink-muted">
+            Click an entity, or find one above, to see its neighbourhood and details. Each shape is a type, and dashed lines
             are guessed links.
           </p>
         )}

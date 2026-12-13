@@ -5,7 +5,8 @@
    Components never use a hex code or a Tailwind palette color (no bg-gray-100,
    text-red-700, ...). They use the meaning-based names defined below
    (bg-surface, text-ink, border-line, bg-accent, ...), so changing a color or a
-   whole theme means editing this file only (decisions A21, A25, A28).
+   whole theme means editing this file only (decisions A21, A61).
+   Check after every change (from frontend/):  node scripts/contrast.mjs
    ============================================================================= */
 
 /* "dark:" utilities (only used for the two logo variants) follow the data-theme
@@ -18,84 +19,83 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* 1. Brand colors, taken from the logo ("Deep teal and coral", decisions A28). Defined once, here. */
+/* 1. Brand colors. The brand panel of the login pages is dark in BOTH themes. */
 :root {
   --brand-teal: #0f766e; /* the logo dots on a light background */
-  --brand-coral: #f2704a; /* the logo's one coral point on a light background */
+  --brand-coral: #f26b4a; /* the logo's one coral point */
   --coral-on-dark: #ff8a65; /* the same coral on a dark background */
-  --panel: #0b1f1d; /* the deep teal-black brand panel: dark in BOTH themes */
-  --on-panel: #e4f1ef; /* text and dots on that panel */
-  --panel-live: var(--coral-on-dark); /* the coral point on that panel */
-  --panel-teal: #2dd4bf; /* the bright teal for fresh dots and lines on that panel */
+  --panel: #0a100f;
+  --on-panel: #e8f1ef;
+  --panel-live: #ff8a65;
+  --panel-teal: #2bb3a3;
 }
 
-/* 2. Light theme. Teal is the accent (buttons, links, progress). Coral is the "live point":
-   it marks what is active or selected (current chat, focus, streaming, Stop). Never use coral for
-   text on a light background. Every pair below was checked with the contrast script. */
+/* 2. Light theme (the default). Teal is the accent: buttons, links, the selected row. Coral is
+   the "live point": Stop, the streaming dot, attention. Every pair is checked by the script. */
 :root {
   color-scheme: light;
 
-  --canvas: #f4f9f8; /* page and chat background */
-  --sidebar: #eaf3f1; /* sidebar and panels */
-  --surface: #dfeeeb; /* tinted panels and hovers */
-  --raised: #fbfefd; /* fields and cards: lighter than the page, so they look crisp (decisions A28) */
-  --surface-hover: #d2e6e2; /* hover on list items and buttons */
-  --line: #c3dad5; /* dividers (decoration only) */
-  --line-strong: #6a8782; /* edges of controls: inputs, composer, secondary buttons (3:1) */
+  --canvas: #ffffff; /* page and chat background */
+  --sidebar: #f3f7f6; /* sidebar and quiet panels */
+  --surface: #f3f7f6; /* tinted boxes */
+  --raised: #ffffff; /* fields, cards, popovers */
+  --surface-hover: #e7efed; /* hover on list items and buttons */
+  --line: #dde7e5; /* dividers and card edges (decoration only) */
+  --line-strong: #6f8a86; /* edges of controls: inputs, composer, secondary buttons (3:1) */
 
-  --ink: #0e1b1a; /* main text */
-  --ink-muted: #3f5c57; /* secondary text (4.5:1 on every background) */
-  --ink-faint: #4b6964; /* placeholders, small notes (4.5:1 on every background) */
+  --ink: #10201e;
+  --ink-muted: #526663;
+  --ink-faint: #526663; /* placeholders and small notes (4.5:1 on every background) */
 
-  --accent: var(--brand-teal); /* the primary color: buttons, links, progress */
-  --accent-hover: #0b5e58;
-  --accent-ink: #ffffff; /* text on the accent color */
-  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--canvas)); /* quiet fills */
+  --accent: var(--brand-teal);
+  --accent-hover: #0b5f58;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcf0ec;
 
-  --live: var(--brand-coral); /* the live point: marker, streaming dot, caret, Stop button */
-  --live-ink: #0e1b1a; /* text and icons on the coral */
-  --live-soft: color-mix(in srgb, var(--live) 14%, var(--canvas)); /* selected row */
-  --focus: #d2472a; /* focus ring: a darker coral, so it reaches 3:1 on the light backgrounds */
-  --highlight: var(--live); /* small marks: avatar */
-  --highlight-soft: color-mix(in srgb, var(--live) 18%, var(--canvas));
+  --live: #e05d3c; /* a little darker than the logo coral, so it reaches 3:1 on every background */
+  --live-ink: #10201e;
+  --live-soft: color-mix(in srgb, var(--live) 9%, var(--raised));
+  --focus: var(--brand-teal);
+  --highlight-soft: var(--accent-soft); /* the avatar */
   --mark-dot: var(--brand-teal); /* the dots and the name in the animated logo */
 
-  /* Danger is a crimson (rose), clearly not the orange-red coral; errors also always have an icon and text. */
-  --danger: #b4233a;
+  --danger: #c2334d;
   --danger-soft: #fbe8eb;
   --danger-line: #edb1bc;
   --success: #22693a;
   --success-soft: #e3f3e6;
   --success-line: #a9d7b3;
+
+  --knob: #ffffff; /* the round part of a switch */
+  --elevation: 0 1px 2px rgba(16, 32, 30, 0.05), 0 10px 30px -12px rgba(16, 32, 30, 0.16);
 }
 
-/* 3. Dark theme: deep teal-black. The primary becomes a bright teal and the coral a lighter coral. */
+/* 3. Dark theme. */
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --canvas: #091413;
-  --sidebar: #060f0e;
-  --surface: #102523;
-  --raised: #132b28;
-  --surface-hover: #173330;
-  --line: #1c3633;
-  --line-strong: #4f7a74;
+  --canvas: #0e1514;
+  --sidebar: #0a100f;
+  --surface: #131d1b;
+  --raised: #151f1d;
+  --surface-hover: #1b2826;
+  --line: #22302e;
+  --line-strong: #5b7a75;
 
-  --ink: #e4f1ef;
-  --ink-muted: #a3c2bd;
-  --ink-faint: #86a8a2;
+  --ink: #e8f1ef;
+  --ink-muted: #97aba7;
+  --ink-faint: #97aba7;
 
-  --accent: #2dd4bf;
-  --accent-hover: #5ee3d1;
-  --accent-ink: #06201d;
-  --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--canvas));
+  --accent: #2bb3a3;
+  --accent-hover: #47c6b7;
+  --accent-ink: #04211d;
+  --accent-soft: #14332f;
 
-  --live: var(--coral-on-dark);
+  --live: #f26b4a;
   --live-ink: #06201d;
-  --live-soft: color-mix(in srgb, var(--live) 16%, var(--canvas));
-  --focus: var(--coral-on-dark);
-  --highlight: var(--live);
-  --highlight-soft: color-mix(in srgb, var(--live) 20%, var(--canvas));
+  --live-soft: color-mix(in srgb, var(--live) 14%, var(--raised));
+  --focus: #2bb3a3;
+  --highlight-soft: var(--accent-soft);
   --mark-dot: var(--on-panel);
 
   --danger: #ff8fa3;
@@ -104,42 +104,48 @@ html {
   --success: #6fd08c;
   --success-soft: #12301c;
   --success-line: #25502f;
+
+  --knob: #e8f1ef;
+  --elevation: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -14px rgba(0, 0, 0, 0.6);
 }
 
-/* The mascot "Pebble" (components/mascot). The same in both themes except the core. */
+/* The mascot "Pebble" (components/mascot). */
 :root {
   --mascot-body: #0f766e;
-  --mascot-outline: #0a4f4a;
+  --mascot-outline: #0b5f58;
+  --mascot-foot: #0b4f49;
   --mascot-limb: #14b8a6;
-  --mascot-core: #f2704a;
-  --mascot-ink: #0e1b1a;
+  --mascot-core: #f26b4a;
+  --mascot-ink: #08201d;
   --mascot-signal: #14b8a6;
   --mascot-ok: #2dd4bf;
   --mascot-bad: #e24b4a;
-  --mascot-shine: #ffffff; /* highlight on the body and the dots in the eyes */
+  --mascot-shine: #ffffff;
 }
 
 [data-theme="dark"] {
+  --mascot-body: #12857b;
   --mascot-core: #ff8a65;
+  --mascot-ink: #06201d;
+  --mascot-signal: #2dd4bf;
 }
 
-/* The knowledge graph (components/graph): one color per entity type, plus lines, labels and the
-   coral "live point" that marks what an answer used. Plain hex values on purpose: the graph is
-   drawn on a canvas that cannot read color-mix(). */
+/* The knowledge graph (components/graph): one color AND one shape per entity type. Plain hex
+   values on purpose: the graph is drawn on a canvas that cannot read var() or color-mix(). */
 :root {
   --graph-person: #b45309;
-  --graph-organization: #1d4ed8;
+  --graph-organization: #4f6bd8;
   --graph-concept: #0f766e;
   --graph-method: #7e22ce;
   --graph-technology: #475569;
   --graph-place: #4d7c0f;
   --graph-event: #be185d;
   --graph-other: #6a8782;
-  --graph-document: #0e1b1a;
-  --graph-edge: #6a8782;
-  --graph-label: #0e1b1a;
-  --graph-ground: #f4f9f8;
-  --graph-highlight: #d2472a;
+  --graph-document: #46585f;
+  --graph-edge: #6f8a86;
+  --graph-label: #10201e;
+  --graph-ground: #ffffff;
+  --graph-highlight: #e05d3c;
 }
 
 [data-theme="dark"] {
@@ -152,15 +158,15 @@ html {
   --graph-event: #ff8fc7;
   --graph-other: #86a8a2;
   --graph-document: #e4f1ef;
-  --graph-edge: #4f7a74;
-  --graph-label: #e4f1ef;
-  --graph-ground: #091413;
+  --graph-edge: #5b7a75;
+  --graph-label: #e8f1ef;
+  --graph-ground: #0e1514;
   --graph-highlight: #ff8a65;
 }
 
-/* 4. Tailwind class names for the tokens above: bg-canvas, text-ink, border-line-strong, ...
-   Shape scale (one rule, never broken): controls 10px, cards and bubbles 16px, code blocks 12px,
-   composer 24px, pills and round buttons fully round. */
+/* 4. Tailwind class names for the tokens above: bg-canvas, text-ink, font-display, ...
+   Shape scale (one rule, never broken): controls 10px, cards and bubbles 14px, code blocks 10px,
+   composer 18px, pills and round buttons fully round. */
 @theme inline {
   --color-panel: var(--panel);
   --color-on-panel: var(--on-panel);
@@ -186,7 +192,6 @@ html {
   --color-live: var(--live);
   --color-live-ink: var(--live-ink);
   --color-live-soft: var(--live-soft);
-  --color-highlight: var(--highlight);
   --color-highlight-soft: var(--highlight-soft);
 
   --color-danger: var(--danger);
@@ -195,6 +200,7 @@ html {
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-success-line: var(--success-line);
+  --color-knob: var(--knob);
   --color-graph-person: var(--graph-person);
   --color-graph-organization: var(--graph-organization);
   --color-graph-concept: var(--graph-concept);
@@ -203,14 +209,20 @@ html {
   --color-graph-place: var(--graph-place);
   --color-graph-event: var(--graph-event);
   --color-graph-other: var(--graph-other);
+  --color-graph-document: var(--graph-document);
+
+  --shadow-soft: var(--elevation);
 
   --radius-control: 0.625rem;
-  --radius-card: 1rem;
-  --radius-code: 0.75rem;
-  --radius-composer: 1.5rem;
+  --radius-card: 0.875rem;
+  --radius-code: 0.625rem;
+  --radius-composer: 1.125rem;
 
-  /* Inter and JetBrains Mono are loaded by next/font in layout.tsx. */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* The font files are loaded by next/font in layout.tsx. Changing a font is one line here.
+     sans = interface, display = titles and headings, reply = the assistant's prose. */
+  --font-sans: var(--font-figtree), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-bricolage), "Segoe UI", system-ui, sans-serif;
+  --font-reply: var(--font-newsreader), Georgia, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -224,15 +236,52 @@ html {
     border-color: var(--line); /* Tailwind 4 would otherwise use the text color */
   }
 
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
   body {
     background: var(--canvas);
     color: var(--ink);
-    font-feature-settings: "cv11", "ss01"; /* Inter: single-storey a, open digits */
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
   }
 
   ::placeholder {
     color: var(--ink-faint);
     opacity: 1;
+  }
+
+  input,
+  progress {
+    accent-color: var(--accent);
+  }
+
+  progress {
+    appearance: none;
+    border: 0;
+    border-radius: 9999px;
+    overflow: hidden;
+    background: var(--surface-hover);
+  }
+  progress::-webkit-progress-bar {
+    background: var(--surface-hover);
+  }
+  progress::-webkit-progress-value {
+    background: var(--accent);
+  }
+  progress::-moz-progress-bar {
+    background: var(--accent);
   }
 
   button:not(:disabled),
@@ -244,6 +293,11 @@ html {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
+}
+
+/* The dotted ground behind the knowledge graph. */
+.dot-grid {
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 18px 18px;
 }
 
 /* 6. The animated logo mark (decisions A26). This is the ONLY animation in the app (the one
@@ -431,17 +485,15 @@ html {
   }
 }
 
-/* 8. The mascot (components/mascot). Colors come from the --mascot-* tokens in globals.css.
-   Only transform and opacity move. Poses are plain transforms (so they still apply with
-   reduced motion); movement is in keyframes, switched off at the end. This is an exception to
-   rule A17. (Not a CSS module: the Tailwind loader in next.config.ts drops their class names.) */
+/* 8. The mascot (components/mascot). Colors come from the --mascot-* tokens. Only transform and
+   opacity move. Poses are plain transforms (so they still apply with reduced motion); movement is
+   in keyframes, switched off at the end. This is an exception to rule A17. (Not a CSS module:
+   the Tailwind loader in next.config.ts drops their class names.) */
 
-.pebble-outline {
-  stroke: var(--mascot-outline);
-  stroke-width: 3;
+.pebble-figure {
+  transform-origin: 50% 90%;
+  transition: transform 0.25s ease;
 }
-
-/* ---------- parts that change pose ---------- */
 
 .pebble-antenna,
 .pebble-arm-left,
@@ -450,42 +502,55 @@ html {
   transition: transform 0.3s ease;
 }
 
+.pebble-follow {
+  transition: transform 0.12s ease-out; /* the eyes glide after the pointer */
+}
+
+.pebble-upper {
+  transform-origin: 150px 250px;
+}
 .pebble-antenna {
   transform-origin: 150px 114px; /* the foot of the antenna */
 }
-
 .pebble-arm-left {
   transform-origin: 56px 176px;
 }
-
 .pebble-arm-right {
   transform-origin: 244px 176px;
 }
 
-.pebble-figure[data-state="thinking"] .pebble-look {
-  transform: translate(7px, -7px);
+.pebble-halo,
+.pebble-core,
+.pebble-eye,
+.pebble-dot,
+.pebble-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
+/* ---------- poses ---------- */
+
+.pebble-figure[data-state="thinking"] .pebble-look {
+  transform: translate(7px, -9px);
+}
 .pebble-figure[data-state="routing"] .pebble-look {
   transform: translate(0, 7px);
 }
-
 .pebble-figure[data-state="saved"] .pebble-arm-left {
   transform: translate(2px, -30px) rotate(40deg);
 }
-
 .pebble-figure[data-state="saved"] .pebble-arm-right {
   transform: translate(-2px, -30px) rotate(-40deg);
 }
-
+.pebble-figure[data-state="conflict"] .pebble-upper {
+  transform: rotate(-8deg);
+}
 .pebble-figure[data-state="conflict"] .pebble-antenna {
   transform: rotate(14deg);
 }
-
 .pebble-figure[data-state="error"] .pebble-antenna {
   transform: rotate(-38deg);
 }
-
 .pebble-figure[data-state="error"] .pebble-arm-left,
 .pebble-figure[data-state="error"] .pebble-arm-right {
   transform: translate(0, 14px);
@@ -493,42 +558,62 @@ html {
 
 /* ---------- movement ---------- */
 
-.pebble-halo,
-.pebble-core,
-.pebble-eye {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
 .pebble-halo {
   animation: pebble-halo 2.4s ease-in-out infinite;
 }
-
 .pebble-eye {
-  animation: pebble-blink 4.5s infinite;
+  animation: pebble-blink 11s infinite;
 }
 
+/* idle: breathe and sway */
 .pebble-figure[data-state="idle"] .pebble-upper {
-  animation: pebble-bob 3.6s ease-in-out infinite;
+  animation: pebble-breathe 3.8s ease-in-out infinite;
+}
+.pebble-figure[data-state="idle"] .pebble-antenna {
+  animation: pebble-sway 5s ease-in-out infinite;
 }
 
+/* thinking: fast antenna, eyes up and side to side, three dots */
 .pebble-figure[data-state="thinking"] .pebble-halo {
   animation-duration: 0.8s;
 }
-
 .pebble-figure[data-state="thinking"] .pebble-arc {
-  animation: pebble-signal 1.2s ease-in-out infinite;
-  animation-delay: calc(var(--arc) * 0.2s);
+  display: none;
+}
+.pebble-figure[data-state="thinking"] .pebble-look {
+  animation: pebble-ponder 2.2s ease-in-out infinite;
+}
+.pebble-figure[data-state="thinking"] .pebble-upper {
+  animation: pebble-breathe 2.4s ease-in-out infinite;
+}
+.pebble-dot {
+  animation: pebble-dot 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--dot) * 0.18s);
 }
 
+/* routing: the arcs light up one after another (1 local, 2 small cloud, 3 strong cloud) */
+.pebble-figure[data-state="routing"] .pebble-arc {
+  animation: pebble-signal 1.4s ease-in-out infinite;
+  animation-delay: calc(var(--arc) * 0.25s);
+}
+.pebble-figure[data-state="routing"] .pebble-upper {
+  animation: pebble-breathe 2.6s ease-in-out infinite;
+}
+
+/* saved: a small hop and a sparkle */
 .pebble-figure[data-state="saved"] .pebble-upper {
   animation: pebble-hop 0.7s ease-out 1;
 }
-
-.pebble-figure[data-state="saved"] .pebble-core {
-  animation: pebble-halo 1.2s ease-in-out infinite;
+.pebble-sparkle {
+  animation: pebble-sparkle 1.4s ease-out 3 both;
 }
 
+/* conflict: the head stays tilted and rocks a little */
+.pebble-figure[data-state="conflict"] .pebble-upper {
+  animation: pebble-tilt 3s ease-in-out infinite;
+}
+
+/* error: one short shake, then calm */
 .pebble-figure[data-state="error"] .pebble-upper {
   animation: pebble-shake 0.5s ease-in-out 1;
 }
@@ -538,71 +623,88 @@ html {
   animation: pebble-hop 0.7s ease-out 1;
 }
 
-@keyframes pebble-bob {
-  50% {
-    transform: translateY(-5px);
-  }
+/* Hover: a small tilt and a wave. Gestures are set on a wrapper with data-gesture. */
+button:hover > .pebble-figure {
+  transform: rotate(4deg);
+}
+button:hover > .pebble-figure[data-state="idle"] .pebble-arm-right,
+[data-gesture="wave"] .pebble-figure .pebble-arm-right {
+  animation: pebble-wave 1s ease-in-out 2;
+}
+[data-gesture="glance"] .pebble-figure .pebble-look {
+  animation: pebble-glance 0.9s ease-in-out 1;
 }
 
 @keyframes pebble-blink {
-  0%,
-  94%,
-  100% {
-    transform: scaleY(1);
-  }
-  97% {
-    transform: scaleY(0.1);
-  }
+  0%, 11%, 13%, 37%, 39%, 40%, 42%, 76%, 78%, 100% { transform: scaleY(1); }
+  12%, 38%, 41%, 77% { transform: scaleY(0.1); }
 }
-
+@keyframes pebble-breathe {
+  50% { transform: translateY(-9px) scale(1.025); }
+}
+@keyframes pebble-sway {
+  30% { transform: rotate(9deg); }
+  70% { transform: rotate(-9deg); }
+}
 @keyframes pebble-halo {
-  0%,
-  100% {
-    transform: scale(0.85);
-    opacity: 0.25;
-  }
-  50% {
-    transform: scale(1.25);
-    opacity: 0.6;
-  }
+  0%, 100% { transform: scale(0.85); opacity: 0.25; }
+  50% { transform: scale(1.25); opacity: 0.6; }
 }
-
+@keyframes pebble-ponder {
+  0%, 100% { transform: translate(-10px, -9px); }
+  50% { transform: translate(10px, -9px); }
+}
+@keyframes pebble-dot {
+  0%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-10px); }
+}
 @keyframes pebble-signal {
-  0%,
-  100% {
-    opacity: 0.15;
-  }
-  50% {
-    opacity: 1;
-  }
+  0%, 100% { opacity: 0.12; }
+  35% { opacity: 1; }
 }
-
+@keyframes pebble-sparkle {
+  0% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  40% { opacity: 1; transform: scale(1.1) rotate(25deg); }
+  100% { opacity: 0; transform: scale(0.6) rotate(45deg); }
+}
+@keyframes pebble-tilt {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(-11deg); }
+}
 @keyframes pebble-hop {
-  40% {
-    transform: translateY(-22px);
-  }
-  70% {
-    transform: translateY(3px);
-  }
+  40% { transform: translateY(-22px); }
+  70% { transform: translateY(3px); }
 }
-
 @keyframes pebble-shake {
-  20%,
-  60% {
-    transform: translateX(-8px);
-  }
-  40%,
-  80% {
-    transform: translateX(8px);
-  }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+@keyframes pebble-wave {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  30% { transform: translate(2px, -40px) rotate(-35deg); }
+  60% { transform: translate(6px, -34px) rotate(15deg); }
+}
+@keyframes pebble-glance {
+  30%, 70% { transform: translate(0, 12px); }
 }
 
-/* People who asked for less motion get the same poses, standing still. */
+/* 9. Less motion: everything stands still (poses stay). data-still does the same for one part
+   of a page: the old avatars in a chat, and the toggle of the dev galleries. */
 @media (prefers-reduced-motion: reduce) {
-  .pebble-figure *,
+  *,
+  *::before,
+  *::after,
   .pebble-figure[data-state] *,
-  .pebble-figure[data-hop] * {
+  [data-gesture] .pebble-figure *,
+  button:hover > .pebble-figure[data-state] * {
     animation: none !important;
     transition: none !important;
   }
+}
+
+[data-still="true"] *,
+[data-still="true"] .pebble-figure[data-state] *,
+[data-still="true"] [data-gesture] .pebble-figure * {
+  animation: none !important;
+  transition: none !important;
 }

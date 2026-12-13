@@ -34,10 +34,10 @@ function CodeBlock({ node }: { node?: TreeNode }) {
   const text = code ? textOf(code).replace(/\n$/, "") : "";
   const language = code?.properties?.className?.find((name) => name.startsWith("language-"))?.slice(9);
   return (
-    <div className="overflow-hidden rounded-code border border-line bg-sidebar">
+    <div className="overflow-hidden rounded-code border border-line bg-sidebar font-sans">
       <div className="flex items-center justify-between border-b border-line px-3 py-0.5">
         <span className="text-xs text-ink-muted">{language || "code"}</span>
-        <CopyButton text={text} label="Copy code" size="sm" />
+        <CopyButton text={text} label="Copy code" />
       </div>
       <pre className="overflow-x-auto p-3 font-mono text-[13px] leading-5 text-ink">
         <code>{text}</code>
@@ -77,10 +77,11 @@ function linkCitations(text: string, numbers: number[]): string {
     .join("");
 }
 
+// Prose (paragraphs, lists, quotes) is set in the reply font; tables, code and headings are not.
 const COMPONENTS: Components = {
   pre: ({ node }) => <CodeBlock node={node as TreeNode | undefined} />,
   code: ({ children }) => (
-    <code className="rounded-control bg-sidebar px-1.5 py-0.5 font-mono text-[0.9em]">{children}</code>
+    <code className="rounded-md bg-sidebar px-1.5 py-0.5 font-mono text-[0.8em]">{children}</code>
   ),
   h1: heading("h1"),
   h2: heading("h2"),
@@ -101,7 +102,7 @@ const COMPONENTS: Components = {
   ),
   table: ({ children }) => (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm">{children}</table>
+      <table className="w-full border-collapse font-sans text-sm">{children}</table>
     </div>
   ),
   th: ({ children }) => <th className="border border-line bg-sidebar px-3 py-1.5 text-left font-medium">{children}</th>,
@@ -124,7 +125,7 @@ export default function Markdown({ text, citations = [], onCite }: Props) {
         <button
           type="button"
           onClick={() => onCite(Number(href.slice(6)))}
-          className="rounded-control px-0.5 font-medium text-accent underline underline-offset-2"
+          className="relative rounded-control px-0.5 font-medium text-accent underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-1.5"
         >
           {children}
         </button>

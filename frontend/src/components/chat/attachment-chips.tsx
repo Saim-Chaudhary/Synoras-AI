@@ -28,7 +28,7 @@ export default function AttachmentChips({ attachments }: { attachments: Attachme
           <li
             key={item.key}
             className={`flex max-w-full items-center gap-2 rounded-full border pl-3 text-sm ${
-              item.status === "failed" ? "border-danger-line bg-danger-soft text-danger" : "border-line-strong text-ink"
+              item.status === "failed" ? "border-danger-line bg-danger-soft text-danger" : "border-line bg-sidebar text-ink"
             }`}
           >
             <span className="max-w-[12rem] truncate" title={item.name}>

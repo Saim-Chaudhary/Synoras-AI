@@ -1,7 +1,7 @@
 "use client";
 
-// Things you said that do not match what Synoras remembered. Nothing is changed until you choose
-// (keep old, use new, keep both). After a choice the card says what was done.
+// Things you said that do not match what Synoras remembered. Nothing is changed until you pick
+// one (keep old, use new, keep both) and press Save. After that the card says what was done.
 
 import { useState, type ReactNode } from "react";
 
@@ -15,6 +15,7 @@ type Props = {
   conflicts: MemoryConflict[];
   empty: ReactNode; // shown when nothing is left to decide
   onResolved: () => void; // the memories and the numbers changed: reload them
+  onLater: () => void; // "Decide later": nothing is changed
 };
 
 const CHOICES: { value: Resolution; label: string; explanation: string }[] = [
@@ -23,12 +24,13 @@ const CHOICES: { value: Resolution; label: string; explanation: string }[] = [
   { value: "keep_both", label: "Keep both", explanation: "Save both as separate memories." },
 ];
 
-export default function ConflictsTab({ conflicts, empty, onResolved }: Props) {
+export default function ConflictsTab({ conflicts, empty, onResolved, onLater }: Props) {
   // The ones answered in this visit stay on screen with a short confirmation, even after the list
   // is loaded again without them.
   const [done, setDone] = useState(new Map<number, { conflict: MemoryConflict; resolution: Resolution }>());
   const [busy, setBusy] = useState<{ id: number; choice: Resolution } | null>(null);
   const [errors, setErrors] = useState(new Map<number, string>());
+  const [picked, setPicked] = useState(new Map<number, Resolution>()); // nothing is preselected
 
   async function choose(conflict: MemoryConflict, resolution: Resolution) {
     setBusy({ id: conflict.conflict_id, choice: resolution });
@@ -62,7 +64,7 @@ export default function ConflictsTab({ conflicts, empty, onResolved }: Props) {
         const result = done.get(conflict.conflict_id)?.resolution;
         const problem = errors.get(conflict.conflict_id);
         return (
-          <li key={conflict.conflict_id} className="rounded-card border border-line-strong bg-raised p-4">
+          <li key={conflict.conflict_id} className="rounded-card border border-line bg-raised p-4 shadow-soft">
             <p className="flex items-center gap-1.5 text-xs text-ink-muted">
               <AlertIcon className="size-4" />
               Noticed on {formatDate(conflict.created_at)}
@@ -84,27 +86,46 @@ export default function ConflictsTab({ conflicts, empty, onResolved }: Props) {
                 {RESOLUTION_TEXT[result]}
               </p>
             ) : (
-              <>
-                <p className="mt-4 text-sm font-medium text-ink">Which one is right?</p>
-                <ul className="mt-2 grid gap-2 sm:grid-cols-3">
-                  {CHOICES.map((choice) => (
-                    <li key={choice.value} className="flex flex-col">
-                      <button
-                        type="button"
-                        disabled={busy !== null}
-                        onClick={() => void choose(conflict, choice.value)}
-                        aria-describedby={`why-${conflict.conflict_id}-${choice.value}`}
-                        className={buttonClass(choice.value === "use_new" ? "primary" : "secondary", "w-full")}
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const choice = picked.get(conflict.conflict_id);
+                  if (choice) void choose(conflict, choice);
+                }}
+              >
+                <fieldset className="mt-4">
+                  <legend className="text-sm font-semibold text-ink">Which one is right?</legend>
+                  <div className="mt-2 space-y-2">
+                    {CHOICES.map((choice) => (
+                      <label
+                        key={choice.value}
+                        className="flex min-h-10 cursor-pointer items-center gap-3 rounded-control border border-line px-3 py-2 has-[:checked]:border-accent has-[:checked]:bg-accent-soft"
                       >
-                        {busy?.id === conflict.conflict_id && busy.choice === choice.value ? "Saving..." : choice.label}
-                      </button>
-                      <span id={`why-${conflict.conflict_id}-${choice.value}`} className="mt-1 text-xs text-ink-muted">
-                        {choice.explanation}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
+                        <input
+                          type="radio"
+                          name={`conflict-${conflict.conflict_id}`}
+                          value={choice.value}
+                          checked={picked.get(conflict.conflict_id) === choice.value}
+                          onChange={() => setPicked((old) => new Map(old).set(conflict.conflict_id, choice.value))}
+                          className="size-4 shrink-0"
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-ink">{choice.label}</span>
+                          <span className="block text-xs text-ink-muted">{choice.explanation}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="submit" disabled={busy !== null || !picked.has(conflict.conflict_id)} className={buttonClass("primary")}>
+                    {busy?.id === conflict.conflict_id ? "Saving..." : "Save my choice"}
+                  </button>
+                  <button type="button" onClick={onLater} className={buttonClass("secondary")}>
+                    Decide later
+                  </button>
+                </div>
+              </form>
             )}
             {problem && (
               <p role="alert" className="mt-2 flex items-start gap-1.5 text-sm text-danger">

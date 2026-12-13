@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" width="420" height="120">
   <title>Synoras</title>
   <g transform="translate(8 6) scale(1.8)">
-    <circle cx="36.67" cy="32" r="5.9" fill="#F2704A" opacity="1"/>
+    <circle cx="36.67" cy="32" r="5.9" fill="#F26B4A" opacity="1"/>
     <circle cx="26.04" cy="37.46" r="5.6" fill="#0F766E" opacity="0.97"/>
     <circle cx="32.91" cy="21.6" r="5.36" fill="#0F766E" opacity="0.94"/>
     <circle cx="39.51" cy="41.8" r="5.14" fill="#0F766E" opacity="0.92"/>
@@ -21,5 +21,5 @@
     <circle cx="4.41" cy="33.14" r="2.57" fill="#0F766E" opacity="0.53"/>
     <circle cx="52.12" cy="11.98" r="2.4" fill="#0F766E" opacity="0.5"/>
   </g>
-  <text x="128" y="76" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="58" font-weight="600" letter-spacing="0.8" fill="#0E1B1A">Synoras</text>
+  <text x="128" y="76" font-family="'Bricolage Grotesque', 'Segoe UI', Arial, sans-serif" font-size="58" font-weight="600" letter-spacing="0.8" fill="#0E1514">Synoras</text>
 </svg>

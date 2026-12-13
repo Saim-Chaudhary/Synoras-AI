@@ -157,3 +157,11 @@ Rules now in force (see `decisions.md` A6 to A9):
 - **The topic of a document can change the routing.** The classifier rates definition questions that contain topic words like "evaluation" as High ("What is evaluation without users?" counts as mixed signals). Without an OpenRouter key such a question now falls back to Groq (A39), but the rating itself is unchanged.
 - **Low questions are answered by the small local model**, which is slow on the test PC (23 to 47 s) and may follow the citation instruction poorly.
 - **A large graph is slow to appear** (about 8 s for 400 entities on the dev server) and the page is busy while it is laid out.
+
+## Redesign from the prototype (decisions A61 to A64, 2026-12-14)
+- [x] Tokens, fonts, controls, mascot; app shell and chat; Knowledge Base, graph and Memory; login pages, projects, error screens, logo files
+- [x] Checks: lint, TypeScript, build, contrast (both themes), browser pass with a demo user (sample API answers for documents, graph and memory states)
+- [ ] Check with a screen reader and on a real phone
+- [ ] Check documents, graph and memory with your own real data (Ollama and the worker were not running)
+- [ ] 8 npm advisories in the lint tooling (`npm audit`)
+- [ ] The side panel's Memories tab is still the old placeholder ("No memories yet")

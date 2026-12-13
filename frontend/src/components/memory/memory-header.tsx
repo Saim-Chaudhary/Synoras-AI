@@ -32,7 +32,7 @@ export default function MemoryHeader() {
     <header>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-xl">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Memory</h1>
+          <h1 className="text-2xl font-bold text-ink">Memory</h1>
           <p className="mt-1 text-ink-muted">Things Synoras remembers about you. It uses them to give better answers.</p>
         </div>
 
@@ -51,18 +51,16 @@ export default function MemoryHeader() {
           >
             <span
               aria-hidden="true"
-              className={`relative inline-flex h-7 w-12 items-center rounded-full border ${
-                enabled ? "border-accent bg-accent" : "border-line-strong bg-surface"
-              }`}
+              className={`relative inline-flex h-[22px] w-[38px] items-center rounded-full ${enabled ? "bg-accent" : "bg-line-strong"}`}
             >
-              <span className={`inline-block size-5 rounded-full ${enabled ? "translate-x-6 bg-accent-ink" : "translate-x-1 bg-ink-muted"}`} />
+              <span className={`inline-block size-4 rounded-full bg-knob transition-transform ${enabled ? "translate-x-[19px]" : "translate-x-[3px]"}`} />
             </span>
           </button>
         </div>
       </div>
 
       {!enabled && (
-        <p role="status" className="mt-4 rounded-control border border-line-strong bg-surface px-4 py-3 text-sm text-ink">
+        <p role="status" className="mt-4 rounded-card border border-line bg-sidebar px-4 py-3 text-sm text-ink">
           Memory is off. Nothing new is saved or used. Your existing memories are kept.
         </p>
       )}

@@ -13,7 +13,7 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-6 py-16 text-center">
       <StatusMascot fallback={<ErrorArt className="h-32 w-auto" />} />
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight text-ink">Something went wrong</h1>
+      <h1 className="mt-6 text-3xl font-bold text-ink">Something went wrong</h1>
       <p className="mt-2 max-w-sm text-ink-muted">
         This page stopped working. Your chats are safe. Try again, or go back to your chats.
       </p>

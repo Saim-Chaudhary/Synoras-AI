@@ -15,7 +15,8 @@ import { ApiError } from "@/lib/api";
 import { answerGraph, setGraphFocus, type FocusGraph, type GraphTrace } from "@/lib/graph";
 
 import GraphCanvas from "./graph-canvas";
-import { TYPE_DOT, TYPES } from "./graph-types";
+import { TYPES } from "./graph-types";
+import TypeMark from "./type-mark";
 
 type Props = {
   messageId: number | null; // the saved answer to show
@@ -108,7 +109,7 @@ export default function AnswerGraph({ messageId, trace, mascot }: Props) {
       <ul aria-label="Entity types" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-muted">
         {present.map((type) => (
           <li key={type} className="flex items-center gap-1">
-            <span aria-hidden="true" className={`size-2.5 rounded-full ${TYPE_DOT[type]}`} />
+            <TypeMark type={type} />
             {type}
           </li>
         ))}
@@ -120,7 +121,7 @@ export default function AnswerGraph({ messageId, trace, mascot }: Props) {
             <select
               value={selected ?? ""}
               onChange={(event) => setSelected(event.target.value ? Number(event.target.value) : null)}
-              className="mt-1 block min-h-10 w-full rounded-control border border-line-strong bg-raised px-2 text-base text-ink"
+              className="mt-1 block min-h-10 w-full rounded-control border border-line-strong bg-raised px-2 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
             >
               <option value="">Choose an entity...</option>
               {[...graph.entities]

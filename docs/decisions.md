@@ -642,3 +642,27 @@ All of B1 to B9 are **Resolved**: you approved them and they are applied to the 
 
 ## Part D: Open inconsistencies waiting for your approval
 Seven more small inconsistencies are listed at the bottom of `docs/spec-changes.md` ("Open inconsistencies"), and fourteen open questions about GraphRAG (G1 to G14, decisions A19) follow them. All of them were answered in A20. **None of them is fixed.** Examples: what "keep both" does to the old memory, a missing `file_path` on `reports`, and whether normal chat messages go through the router.
+
+### A61. Redesign of the whole frontend from the prototype
+- **Status:** Built (approved by you on 2026-12-14, one run for stages R1 to R5). Frontend only. The look follows `docs/design/synoras-ui-redesign.html`.
+- **Supersedes:** the earlier "washi and sumi" proposal (never committed here) and the colours, fonts and shapes of A21, A25 and A28. Their rule that colours live only in `globals.css` stays.
+- **Stages:** R0 preview, R1 tokens and controls, R2 shell and chat, R3 Knowledge Base and Memory, R4 the other screens, R5 checks.
+
+### A62. Fonts (exception to A17, fonts only)
+- **Status:** Approved (you chose them). Figtree for the interface and your own messages; Bricolage Grotesque for titles and headings; Newsreader for the assistant's prose; JetBrains Mono for code and the routing line.
+- **How:** `@fontsource-variable` npm packages loaded with `next/font/local`, Latin subset, `font-display: swap`, SIL OFL licences in `frontend/src/fonts/licences/`. Other alphabets fall back to the computer's fonts.
+
+### A63. Colour and motion choices that differ from the prototype
+- Control edges reach 3:1 (you chose this over the prototype's hairline). The coral used for marks is `#e05d3c` (you approved it). Controls are at least 40 px. Every colour is a token with a light and a dark value; graph types differ by shape as well as colour.
+- With no saved choice the theme is now **light** (before, it followed the computer).
+- Under reduced motion every CSS animation and transition is off.
+
+### A64. Where the screens differ from the prototype (decided by Claude)
+- Knowledge Base and Memory tabs stay in the page, not in the top bar. Documents are rows in one bordered list, not a table, because each row has many actions.
+- Kept the Chats item, the Projects list in the sidebar and the drawer breakpoint at 768 px. The side panel sits beside the chat from 980 px.
+- The conflict card is now radio buttons with "Save my choice" and "Decide later"; nothing is preselected (BR-4). The same three API calls are used.
+- Added Ctrl K (Cmd K) for chat search, and a banner on the Memory page when updates wait for a choice.
+- Not built, because the app has no such feature: reply ratings, example search chips, "Ask about this" on search results, a toast system, the prototype's project extras.
+- The mascot beside the newest reply is the live one (it replaces the one under the messages). Older replies show a still one.
+- `frontend/scripts/contrast.mjs` did not exist before; it was written for this work.
+- Fixed on the way: with reduced motion on, the login pages threw a hydration error (the server could not know the setting). `lib/use-still-motion.ts` makes the first draw match.

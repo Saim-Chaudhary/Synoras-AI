@@ -1,22 +1,40 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-// Inter is downloaded once at build time and served from our own site (no request to Google).
-// "variable" makes it available as the CSS variable --font-inter, which globals.css uses.
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
+// The fonts come from npm packages (SIL OFL, licences in src/fonts/licences), Latin subset only,
+// so nothing is fetched from the internet when the app is built or used (decisions A61).
+// Figtree: the interface. Bricolage Grotesque: titles. Newsreader: the assistant's replies.
+// JetBrains Mono: code and the routing line.
+const figtree = localFont({
+  src: "../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2",
+  weight: "300 900",
+  variable: "--font-figtree",
   display: "swap",
 });
-
-// The mono face is used for code and for the numbers in the note under each reply.
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
+const bricolage = localFont({
+  src: "../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2",
+  weight: "200 800",
+  variable: "--font-bricolage",
+  display: "swap",
+});
+const newsreader = localFont({
+  src: [
+    { path: "../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2", style: "normal", weight: "200 800" },
+    { path: "../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-italic.woff2", style: "italic", weight: "200 800" },
+  ],
+  variable: "--font-newsreader",
+  display: "swap",
+  preload: false, // only replies use it
+});
+const jetbrainsMono = localFont({
+  src: "../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2",
+  weight: "100 800",
   variable: "--font-jetbrains-mono",
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -31,7 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-theme="light"
-      className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${figtree.variable} ${bricolage.variable} ${newsreader.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning // the theme script changes data-theme before React starts
     >
       <head>

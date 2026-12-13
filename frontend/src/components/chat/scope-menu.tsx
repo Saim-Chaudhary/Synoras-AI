@@ -2,10 +2,11 @@
 
 // The scope menu next to the message box, with a checklist for "Selected documents".
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { listCollections, type CollectionSummary } from "@/lib/collections";
 import { listDocuments, type KnowledgeDocument } from "@/lib/documents";
+import { useDismiss } from "@/lib/use-dismiss";
 import { useLoad } from "@/lib/use-load";
 
 import type { Scope } from "./use-scope";
@@ -20,6 +21,10 @@ export default function ScopeMenu({ scope, onScope, refreshKey }: Props) {
   const [collections, setCollections] = useState<CollectionSummary[]>([]);
   const [documents, setDocuments] = useState<KnowledgeDocument[] | null>(null);
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const chooser = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, box, chooser);
 
   const load = useCallback(async () => {
     void refreshKey;
@@ -51,13 +56,15 @@ export default function ScopeMenu({ scope, onScope, refreshKey }: Props) {
   }
 
   return (
-    <div className="relative flex min-w-0 items-center gap-1">
+    <div ref={box} className="relative flex min-w-0 items-center gap-1">
       <select
         aria-label="Answer from"
         value={value}
         onFocus={() => void load()}
         onChange={(event) => pick(event.target.value)}
-        className="min-h-10 min-w-0 max-w-[12rem] rounded-control border border-line-strong bg-raised px-2 text-sm text-ink"
+        className={`min-h-10 min-w-0 max-w-[12rem] rounded-full border px-3 text-sm font-medium ${
+          scope.mode === "off" ? "border-line-strong bg-raised text-ink" : "border-accent bg-accent-soft text-ink"
+        }`}
       >
         <option value="off">No documents</option>
         <option value="all">All documents</option>
@@ -76,10 +83,11 @@ export default function ScopeMenu({ scope, onScope, refreshKey }: Props) {
 
       {scope.mode === "documents" && (
         <button
+          ref={chooser}
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="min-h-10 rounded-control px-2 text-sm text-ink-muted hover:bg-surface-hover"
+          className="min-h-10 rounded-full px-3 text-sm text-ink-muted hover:bg-surface-hover"
         >
           Choose
         </button>
@@ -89,8 +97,7 @@ export default function ScopeMenu({ scope, onScope, refreshKey }: Props) {
         <div
           role="group"
           aria-label="Documents to answer from"
-          onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
-          className="absolute bottom-full left-0 z-20 mb-2 max-h-64 w-72 max-w-[80vw] overflow-y-auto rounded-card border border-line-strong bg-raised p-2 shadow-lg"
+          className="absolute bottom-full left-0 z-20 mb-2 max-h-64 w-72 max-w-[80vw] overflow-y-auto rounded-card border border-line bg-raised p-1.5 shadow-soft"
         >
           {documents?.length === 0 && <p className="p-2 text-sm text-ink-muted">You have no documents yet.</p>}
           {documents?.map((d) => (

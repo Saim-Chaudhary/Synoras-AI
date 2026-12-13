@@ -50,7 +50,7 @@ function Badge({ state }: { state: MascotState }) {
   const fill = { saved: "var(--mascot-ok)", conflict: "var(--mascot-core)", error: "var(--mascot-bad)" }[state];
   return (
     <g>
-      <circle cx={248} cy={104} r={19} fill={fill} className="pebble-outline" />
+      <circle cx={248} cy={104} r={19} fill={fill} />
       {state === "saved" ? (
         <path d="M239 104 L246 111 L258 97" {...line} />
       ) : (
@@ -83,22 +83,22 @@ export default function MascotArt({ state, tier, hop, lookRef }: Props) {
     >
       {/* feet stay on the ground */}
       {[112, 188].map((x) => (
-        <ellipse key={x} cx={x} cy={268} rx={24} ry={10} fill="var(--mascot-outline)" />
+        <ellipse key={x} cx={x} cy={268} rx={24} ry={10} fill="var(--mascot-foot, var(--mascot-outline))" />
       ))}
 
       <g className="pebble-upper">
         {/* arms, behind the body */}
         <g className="pebble-arm-left">
-          <ellipse cx={48} cy={188} rx={15} ry={21} fill="var(--mascot-limb)" className="pebble-outline" />
+          <ellipse cx={48} cy={188} rx={15} ry={21} fill="var(--mascot-limb)" />
         </g>
         <g className="pebble-arm-right">
-          <ellipse cx={252} cy={188} rx={15} ry={21} fill="var(--mascot-limb)" className="pebble-outline" />
+          <ellipse cx={252} cy={188} rx={15} ry={21} fill="var(--mascot-limb)" />
         </g>
 
         <g className="pebble-antenna">
           <path d="M150 114 L150 68" stroke="var(--mascot-outline)" strokeWidth={4} strokeLinecap="round" />
           <circle cx={150} cy={56} r={14} fill="var(--mascot-core)" opacity={0.35} className="pebble-halo" />
-          <circle cx={150} cy={56} r={11} fill="var(--mascot-core)" className="pebble-outline" />
+          <circle cx={150} cy={56} r={11} fill="var(--mascot-core)" />
           {ARCS.slice(0, arcs).map((d, index) => (
             <path
               key={d}
@@ -113,7 +113,7 @@ export default function MascotArt({ state, tier, hop, lookRef }: Props) {
           ))}
         </g>
 
-        <rect x={60} y={110} width={180} height={152} rx={72} fill="var(--mascot-body)" className="pebble-outline" />
+        <rect x={60} y={110} width={180} height={152} rx={72} fill="var(--mascot-body)" />
         <ellipse cx={104} cy={140} rx={24} ry={9} transform="rotate(-30 104 140)" fill="var(--mascot-shine)" opacity={0.2} />
         {[98, 202].map((x) => (
           <ellipse key={x} cx={x} cy={212} rx={11} ry={6} fill="var(--mascot-core)" opacity={0.4} />
@@ -121,7 +121,7 @@ export default function MascotArt({ state, tier, hop, lookRef }: Props) {
         <circle cx={150} cy={243} r={9} fill="var(--mascot-core)" className="pebble-core" />
 
         {/* outer group: follows the pointer; inner group: the look of the current state */}
-        <g ref={lookRef}>
+        <g ref={lookRef} className="pebble-follow">
           <g className="pebble-look">
             <Eyes state={state} />
           </g>
@@ -134,6 +134,32 @@ export default function MascotArt({ state, tier, hop, lookRef }: Props) {
         )}
         <Mouth state={state} tier={tier} />
         <Badge state={state} />
+        {state === "thinking" && (
+          <g>
+            {[0, 1, 2].map((i) => (
+              <circle
+                key={i}
+                cx={212 + i * 22}
+                cy={84 - i * 10}
+                r={6 + i}
+                fill="var(--mascot-signal)"
+                className="pebble-dot"
+                style={{ "--dot": i } as CSSProperties}
+              />
+            ))}
+          </g>
+        )}
+        {state === "saved" && (
+          <g>
+            <path d="M58 70 L64 88 L82 94 L64 100 L58 118 L52 100 L34 94 L52 88Z" fill="var(--mascot-core)" className="pebble-sparkle" />
+          </g>
+        )}
+        {state === "error" && (
+          <g>
+            <path d="M102 148 L132 140" {...line} />
+            <path d="M168 140 L198 148" {...line} />
+          </g>
+        )}
       </g>
     </svg>
   );

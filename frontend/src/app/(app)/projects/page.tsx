@@ -19,10 +19,10 @@ export default function ProjectsPage() {
   }, [refresh]);
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Projects</h1>
+          <h1 className="text-2xl font-bold text-ink">Projects</h1>
           <p className="mt-1 text-ink-muted">Each project keeps its own chats, tasks and notes.</p>
         </div>
         <Link href="/projects/new" className={buttonClass("primary")}>
@@ -68,9 +68,9 @@ export default function ProjectsPage() {
               <li key={project.project_id}>
                 <Link
                   href={`/projects/${project.project_id}`}
-                  className="block h-full rounded-card border border-line bg-raised p-4 hover:bg-surface-hover"
+                  className="block h-full rounded-card border border-line bg-raised p-4 hover:border-accent hover:shadow-soft"
                 >
-                  <h2 className="truncate font-semibold text-ink">{project.title}</h2>
+                  <h2 className="truncate text-[17px] font-semibold text-ink">{project.title}</h2>
                   <p className="mt-1 line-clamp-2 min-h-10 text-sm text-ink-muted">
                     {project.description || "No description."}
                   </p>

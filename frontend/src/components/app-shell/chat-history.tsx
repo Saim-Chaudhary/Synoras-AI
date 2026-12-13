@@ -12,7 +12,7 @@ import type { ChatSummary } from "@/lib/chats";
 // The "..." button of a row. On a screen with a mouse it only appears when the row is pointed at
 // or focused; on a touch screen (no hover) it is always there.
 const OPTIONS_BUTTON =
-  "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface hover:text-ink";
+  "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink";
 const OPTIONS_BUTTON_HIDDEN_UNTIL_HOVER =
   "[@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover:inline-flex [@media(hover:hover)]:group-focus-within:inline-flex";
 
@@ -72,7 +72,7 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => event.key === "Escape" && setMode("view")}
             onBlur={() => setMode("view")}
-            className="h-10 w-full rounded-control border border-accent bg-raised px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-live/40"
+            className="h-10 w-full rounded-control border border-accent bg-raised px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
           />
         </form>
         {error && (
@@ -86,13 +86,18 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
 
   if (mode === "delete") {
     return (
-      <li className="rounded-control bg-danger-soft px-3 py-2 text-sm" role="alertdialog" aria-label={`Delete ${chat.title}?`}>
+      <li
+        className="rounded-control bg-danger-soft px-3 py-2 text-sm"
+        role="alertdialog"
+        aria-label={`Delete ${chat.title}?`}
+        onKeyDown={(event) => event.key === "Escape" && setMode("view")}
+      >
         <p className="text-danger">Delete this chat?</p>
         <div className="mt-2 flex gap-2">
-          <button type="button" autoFocus onClick={confirmDelete} className={buttonClass("danger", "!min-h-9 !px-3")}>
+          <button type="button" autoFocus onClick={confirmDelete} className={buttonClass("danger", "!min-h-10 !px-3")}>
             Delete
           </button>
-          <button type="button" onClick={() => setMode("view")} className={buttonClass("secondary", "!min-h-9 !px-3")}>
+          <button type="button" onClick={() => setMode("view")} className={buttonClass("secondary", "!min-h-10 !px-3")}>
             Cancel
           </button>
         </div>
@@ -102,17 +107,16 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
 
   return (
     <li
-      className={`group relative flex items-center rounded-control ${active ? "bg-live-soft" : "hover:bg-surface-hover"}`}
+      className={`group relative flex items-center rounded-control ${active ? "bg-accent-soft" : "hover:bg-surface-hover"}`}
       onBlur={closeMenuOnBlur}
       onKeyDown={closeMenuOnEscape}
     >
-      {active && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-live" />}
       <Link
         href={`/chat/${chat.chat_id}`}
         aria-current={active ? "page" : undefined}
         onClick={onNavigate}
         title={chat.title}
-        className="min-w-0 flex-1 truncate rounded-control py-2.5 pl-3 pr-2 text-sm text-ink"
+        className={`min-w-0 flex-1 truncate rounded-control py-2.5 pl-3 pr-2 text-sm ${active ? "font-semibold text-accent" : "text-ink"}`}
       >
         {chat.title}
       </Link>
@@ -135,7 +139,7 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
         <div
           role="menu"
           aria-label={`Options for ${chat.title}`}
-          className={`absolute right-1 z-20 w-40 rounded-card border border-line bg-raised p-1 shadow-lg ${
+          className={`absolute right-1 z-20 w-40 rounded-card border border-line bg-raised p-1 shadow-soft ${
             openUp ? "bottom-full mb-1" : "top-full mt-1"
           }`}
         >
@@ -217,7 +221,7 @@ export default function ChatHistory({ onNavigate }: { onNavigate?: () => void })
     <div>
       {groupChats(chats).map((group) => (
         <section key={group.label}>
-          <h3 className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-faint">{group.label}</h3>
+          <h3 className="px-3 pb-1 pt-3 font-sans text-xs font-semibold text-ink-muted">{group.label}</h3>
           <ul className="space-y-0.5">
             {group.chats.map((chat) => (
               <ChatRow key={chat.chat_id} chat={chat} active={chat.chat_id === activeChatId} onNavigate={onNavigate} />

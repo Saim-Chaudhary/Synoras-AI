@@ -8,7 +8,7 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { buttonClass } from "@/components/button";
-import { PlusIcon, SearchIcon } from "@/components/icons";
+import { AlertIcon, PlusIcon, SearchIcon } from "@/components/icons";
 import { NoMemoriesArt } from "@/components/illustrations/empty-states";
 import { ApiError } from "@/lib/api";
 import { addMemory, listConflicts, listMemories, typeLabel, TYPES, type Memory, type MemoryConflict, type MemoryType } from "@/lib/memories";
@@ -162,6 +162,7 @@ export default function MemoryPage() {
       <ConflictsTab
         conflicts={conflicts}
         empty={<Empty text={EMPTY_TEXT.Conflicts} />}
+        onLater={() => switchTab("Active")}
         onResolved={() => {
           void load();
         }}
@@ -189,7 +190,7 @@ export default function MemoryPage() {
   } else {
     body = (
       <>
-        <ul className="space-y-3">
+        <ul className="divide-y divide-line rounded-card border border-line bg-raised">
           {filtered.slice(0, shown).map((memory) => (
             <li key={memory.memory_id}>
               <MemoryCard memory={memory} startEditing={memory.memory_id === editId} onChanged={replace} onDeleted={remove} onHistory={setHistory} />
@@ -208,11 +209,26 @@ export default function MemoryPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-3xl px-4 py-5 sm:px-6">
       <MemoryHeader />
 
+      {pendingCount > 0 && tab !== "Conflicts" && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-card border border-live bg-live-soft px-3 py-2">
+          <AlertIcon className="size-5 shrink-0 text-ink" />
+          <p className="min-w-0 flex-1 basis-56 text-sm text-ink">
+            <strong>
+              {pendingCount === 1 ? "1 update disagrees" : `${pendingCount} updates disagree`} with what is saved.
+            </strong>{" "}
+            Pick the right one.
+          </p>
+          <button type="button" onClick={() => switchTab("Conflicts")} className={buttonClass("secondary")}>
+            Review
+          </button>
+        </div>
+      )}
+
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Memory views" className="flex flex-wrap gap-1">
+        <div role="tablist" aria-label="Memory views" className="flex flex-wrap gap-0.5 rounded-control bg-sidebar p-1">
           {TABS.map((name) => (
             <button
               key={name}
@@ -224,8 +240,8 @@ export default function MemoryPage() {
               tabIndex={tab === name ? 0 : -1}
               onKeyDown={tabKeys}
               onClick={() => switchTab(name)}
-              className={`inline-flex min-h-10 items-center gap-2 rounded-control px-4 text-sm ${
-                tab === name ? "bg-accent-soft font-medium text-ink" : "text-ink-muted hover:bg-surface-hover"
+              className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 text-sm ${
+                tab === name ? "bg-raised font-semibold text-ink shadow-soft" : "text-ink-muted hover:bg-surface-hover"
               }`}
             >
               {name}
@@ -253,7 +269,7 @@ export default function MemoryPage() {
       </div>
 
       {adding && (
-        <div className="mt-4 rounded-card border border-line-strong bg-raised p-4">
+        <div className="mt-4 rounded-card border border-line bg-raised p-4 shadow-soft">
           <h2 className="mb-3 text-base font-semibold text-ink">Add a memory</h2>
           <MemoryForm
             idPrefix="add"
@@ -290,7 +306,7 @@ export default function MemoryPage() {
                   setShown(PAGE);
                 }}
                 placeholder="Search your memories"
-                className="block h-10 w-full rounded-control border border-line-strong bg-raised pl-9 pr-3 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/35"
+                className="block h-10 w-full rounded-control border border-line-strong bg-raised pl-9 pr-3 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
               />
             </div>
           </div>
@@ -305,7 +321,7 @@ export default function MemoryPage() {
                 setType(event.target.value as MemoryType | "all");
                 setShown(PAGE);
               }}
-              className="h-10 w-full rounded-control border border-line-strong bg-raised px-3 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/35"
+              className="h-10 w-full rounded-control border border-line-strong bg-raised px-3 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
             >
               <option value="all">Any length of time</option>
               {TYPES.map((t) => (
@@ -326,7 +342,7 @@ export default function MemoryPage() {
                 setCategory(event.target.value);
                 setShown(PAGE);
               }}
-              className="h-10 w-full rounded-control border border-line-strong bg-raised px-3 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/35"
+              className="h-10 w-full rounded-control border border-line-strong bg-raised px-3 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
             >
               <option value="all">Any category</option>
               {categories.map((name) => (

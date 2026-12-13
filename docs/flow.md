@@ -116,7 +116,7 @@ Backend skeleton is built. For now we build the backend only and test it through
 **The app shell: the frame around every page after login (sample UI, decisions A21 and A22)**
 - **User does:** logs in and lands on `/chat`; collapses the sidebar, opens the side panel, switches between the light and dark theme.
 - **Files, in order:**
-  1. `frontend/src/app/layout.tsx`: the root page. Loads Inter, runs the theme script before the first paint, and sets the favicon.
+  1. `frontend/src/app/layout.tsx`: the root page. Loads the fonts, runs the theme script before the first paint, and sets the favicon.
   2. `frontend/src/app/globals.css`: **the only place with color values.** The brand colors, the light and dark palettes, and the class names components use (`bg-surface`, `text-ink`, `border-line`, `bg-accent`, ...). To change a color, change it here.
   3. `frontend/src/app/(app)/layout.tsx`: the login guard (`useRequireAuth`), the loading and error screen (`components/status-screen.tsx`), and the shell. Every page inside `(app)` gets the shell.
   4. `components/app-shell/shell-context.tsx`: the state the parts share: the user, whether the sidebar is collapsed (remembered) and whether the side panel is open.
@@ -368,3 +368,9 @@ Not built yet.
 ## The sidebar
 
 `components/app-shell/`: `sidebar.tsx` (layout), `nav.tsx` (main sections), `chat-history.tsx` (pinned and dated chats), `projects-section.tsx`, `user-menu.tsx` (settings and Log out).
+
+## The design (A61 to A64)
+- `app/globals.css`: all colours (light and dark), the shape scale, the four font roles, the mascot movements and the reduced-motion rule. `app/layout.tsx` loads the font files.
+- `lib/theme.ts`: light unless the person chose dark. `lib/use-dismiss.ts`: popovers close on Escape or an outside press and give focus back.
+- `components/graph/graph-types.ts` and `type-mark.tsx`: one shape and colour per entity type, used by the canvas and the legends.
+- `scripts/contrast.mjs`: reads the tokens and checks every pair. `/dev/design` and `/dev/mascot` (development only) show the tokens, controls and mascot states.

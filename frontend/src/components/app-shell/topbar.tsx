@@ -22,14 +22,17 @@ function pageTitle(pathname: string): string {
 // theme and side panel buttons on the right.
 export default function Topbar() {
   const { panelOpen, togglePanel, drawerOpen, openDrawer } = useShell();
-  const { title: chatTitle, project: chatProject } = useChat();
+  const { title: chatTitle, project: chatProject, messages } = useChat();
   const pathname = usePathname();
   const inChat = pathname.startsWith("/chat");
   const title = inChat ? chatTitle : pageTitle(pathname);
   const project = inChat ? chatProject : null;
+  const bare = inChat && messages.length === 0; // the greeting screen has no line under the bar
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line px-2 sm:px-4">
+    <header
+      className={`flex h-13 shrink-0 items-center justify-between gap-2 border-b px-2 sm:px-4 ${bare ? "border-transparent" : "border-line"}`}
+    >
       <div className="flex min-w-0 items-center gap-1">
         <div className="md:hidden">
           <IconButton label="Open menu" expanded={drawerOpen} onClick={openDrawer}>
@@ -50,7 +53,7 @@ export default function Topbar() {
             </span>
           </>
         )}
-        <p className="truncate px-2 text-sm font-medium text-ink md:px-1">{title}</p>
+        <p className="truncate px-2 text-sm font-semibold text-ink md:px-1">{title}</p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />

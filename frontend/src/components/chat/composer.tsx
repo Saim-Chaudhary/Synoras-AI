@@ -54,22 +54,22 @@ export default function Composer({ value, onChange, attachments }: Props) {
       <AttachmentChips attachments={attachments} />
       <form
         onSubmit={submit}
-        className="rounded-composer border border-line-strong bg-raised p-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-live/40"
+        className="rounded-composer border border-line-strong bg-raised px-2.5 pb-2 pt-3 shadow-soft focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent-soft"
       >
         <label htmlFor="message" className="sr-only">
           Message Synoras AI
         </label>
         <textarea
           id="message"
-          rows={2}
+          rows={1}
           value={value}
           maxLength={8000}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Message Synoras AI"
-          className="block max-h-52 w-full resize-none overflow-y-auto bg-transparent px-2 py-1 text-[15px] leading-6 text-ink [field-sizing:content] focus:outline-none"
+          className="block max-h-52 min-h-10 w-full resize-none overflow-y-auto bg-transparent px-2 py-1 text-[15px] leading-6 text-ink [field-sizing:content] focus:outline-none"
         />
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-1 flex items-center gap-1.5">
           <input
             ref={picker}
             type="file"
@@ -109,14 +109,14 @@ export default function Composer({ value, onChange, attachments }: Props) {
               type="submit"
               aria-label="Send message"
               disabled={phase !== "idle" || !value.trim()}
-              className="ml-auto inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+              className="ml-auto inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-surface-hover disabled:text-ink-muted"
             >
               <ArrowUpIcon />
             </button>
           )}
         </div>
       </form>
-      <p className="mt-1 text-center text-xs text-ink-muted" data-testid="scope-label">
+      <p className="mt-1.5 text-center text-xs text-ink-muted" data-testid="scope-label">
         {scopeLabel(scope)}
       </p>
       <p className="text-center text-xs text-ink-faint">Synoras AI can make mistakes. Check important information.</p>

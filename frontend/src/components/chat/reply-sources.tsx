@@ -48,7 +48,7 @@ function PassagePanel({ source, onClose }: { source: ReplySource; onClose: () =>
   }, [source.chunk_id]);
 
   return (
-    <section aria-label={`Source ${source.number}`} className="mt-2 rounded-card border border-line-strong p-3" data-testid="passage">
+    <section aria-label={`Source ${source.number}`} className="mt-2 rounded-card border border-line bg-sidebar p-3" data-testid="passage">
       <div className="flex items-start justify-between gap-2">
         <p className="break-words font-medium text-ink">{label(source)}</p>
         <button type="button" onClick={onClose} className={buttonClass("quiet", "!px-2")}>

@@ -37,10 +37,10 @@ export default function ConfirmBox({ title, detail, confirmLabel = "Delete", bus
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        <button ref={cancelButton} type="button" onClick={onCancel} className={buttonClass("secondary", "!min-h-9 !px-3")}>
+        <button ref={cancelButton} type="button" onClick={onCancel} className={buttonClass("secondary", "!min-h-10 !px-3")}>
           Cancel
         </button>
-        <button type="button" disabled={busy} onClick={onConfirm} className={buttonClass("danger", "!min-h-9 !px-3")}>
+        <button type="button" disabled={busy} onClick={onConfirm} className={buttonClass("danger", "!min-h-10 !px-3")}>
           {busy ? "Deleting..." : confirmLabel}
         </button>
       </div>

@@ -33,7 +33,7 @@ function errorText(error: unknown): string {
 }
 
 const SMALL_BUTTON =
-  "inline-flex min-h-9 items-center gap-1.5 rounded-control px-2.5 text-sm text-ink-muted hover:bg-surface-hover hover:text-ink disabled:opacity-50";
+  "inline-flex min-h-10 items-center gap-1.5 rounded-control px-2.5 text-sm text-ink-muted hover:bg-surface-hover hover:text-ink disabled:opacity-50";
 
 export default function TasksPage() {
   const { project, refreshProject } = useProject();
@@ -125,7 +125,7 @@ export default function TasksPage() {
             <section key={column} aria-labelledby={`column-${column}`} className="rounded-card border border-line bg-sidebar p-3">
               <h3 id={`column-${column}`} className="flex items-center justify-between px-1 pb-3 text-sm font-semibold text-ink">
                 {STATUS_LABELS[column]}
-                <span className="rounded-full border border-line px-2 py-0.5 text-xs font-normal text-ink-muted">
+                <span className="rounded-full bg-raised px-2 py-0.5 font-sans text-xs font-normal text-ink-muted">
                   {inColumn.length}
                 </span>
               </h3>
@@ -161,7 +161,7 @@ export default function TasksPage() {
                         onCancel={() => setDeletingId(null)}
                       />
                     ) : (
-                      <article className="rounded-card border border-line bg-raised p-3">
+                      <article className="rounded-control border border-line bg-raised p-3">
                         <h4 className="break-words font-medium text-ink">{task.title}</h4>
                         {task.description && (
                           <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-sm text-ink-muted">{task.description}</p>
@@ -209,7 +209,7 @@ export default function TasksPage() {
                                 setAdding(false);
                                 setEditingId(task.task_id);
                               }}
-                              className="inline-flex size-9 items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink"
+                              className="inline-flex size-10 items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink"
                             >
                               <PencilIcon className="size-4" />
                             </button>
@@ -221,7 +221,7 @@ export default function TasksPage() {
                                 setDeleteError(null);
                                 setDeletingId(task.task_id);
                               }}
-                              className="inline-flex size-9 items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink"
+                              className="inline-flex size-10 items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink"
                             >
                               <TrashIcon className="size-4" />
                             </button>

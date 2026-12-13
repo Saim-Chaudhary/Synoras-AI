@@ -7,8 +7,8 @@ const THEME_KEY = "synoras_theme";
 
 // This small script runs while the browser reads the page, BEFORE the first paint, so a
 // visitor who saved the dark theme never sees a light flash (Next.js guide "Preventing Flash").
-// Without a saved choice it follows the computer's own light/dark setting.
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
+// Without a saved choice the theme is light (decisions A61).
+export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");if(t!=="dark"){t="light"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
 // A tiny store, so any component can show the current theme and re-render when it changes
 // (used with React's useSyncExternalStore).

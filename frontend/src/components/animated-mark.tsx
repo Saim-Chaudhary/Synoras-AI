@@ -105,7 +105,7 @@ export function AnimatedMark({ size, mode = "still", tone = "auto", label = "Syn
   );
 }
 
-// The mark with the name, like public/logo-full.svg (the name is text in the app's Inter).
+// The mark with the name, like public/logo-full.svg (the name is text in the title font).
 // `size` is the height of the mark; the name is sized in proportion, as in the logo file.
 export function AnimatedLogo({
   size,
@@ -121,7 +121,7 @@ export function AnimatedLogo({
     <span className="inline-flex items-center" style={{ gap: size * 0.11, ...style }}>
       <AnimatedMark size={size} mode={mode} tone={tone} label="" />
       <span
-        className="font-semibold leading-none"
+        className="font-display font-bold leading-none"
         style={{ fontSize: size * 0.54, letterSpacing: size * 0.007, color: tone === "onDark" ? "var(--on-panel)" : "var(--ink)" }}
       >
         Synoras
