@@ -14,12 +14,14 @@ from app.api.deps import get_current_user
 from app.core.clock import get_now
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
-from app.memory import store
+from app.memory import profile, store
 from app.memory.store import MemoryProblem
 from app.models.memory import Memory, MemoryConflict
 from app.models.user import User
 from app.rag.embeddings import EmbeddingError
 from app.schemas.memory import (
+    BulkAction,
+    CategoryCount,
     ConflictOut,
     DeleteAll,
     MemoryActivity,
@@ -32,6 +34,7 @@ from app.schemas.memory import (
     NewConflict,
     ResolveBody,
     SavedMemory,
+    SummaryText,
     VersionOut,
 )
 
@@ -75,13 +78,18 @@ def list_memories(
     status: Literal["active", "needs_check", "archived"] | None = None,
     type: Literal["stable", "slow", "fast"] | None = None,
     search: str | None = Query(default=None, max_length=200),
+    category: str | None = Query(default=None, max_length=50),
+    sort: Literal["newest", "oldest", "attention"] | None = None,
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
     now: datetime = Depends(get_now),
 ):
-    """My memories, newest change first, with their confidence and the days left before a check."""
-    found = store.list_memories(db, user.user_id, settings, now, status, type, search)
+    """My memories with their confidence and the days left before a check. Without `sort`: newest
+    change first. Without `limit`: all of them."""
+    found = store.list_memories(db, user.user_id, settings, now, status, type, search, category, sort, limit, offset)
     return [to_out(m, settings, now) for m in found]
 
 
@@ -97,6 +105,7 @@ def add_memory(
         memory = store.add_by_hand(db, user.user_id, body.text, body.type, body.category, settings, now)
     except (MemoryProblem, EmbeddingError) as error:
         raise problem(error) from None
+    profile.request(db, user.user_id, settings, now)
     return to_out(memory, settings, now)
 
 
@@ -110,6 +119,58 @@ def delete_all(
     if not body.confirm:
         raise HTTPException(status_code=400, detail='Send {"confirm": true} to delete all memories.')
     return {"deleted": store.delete_all(db, user.user_id)}
+
+
+@router.get("/categories", response_model=list[CategoryCount])
+def list_categories(
+    status: Literal["active", "needs_check", "archived"] | None = None,
+    type: Literal["stable", "slow", "fast"] | None = None,
+    search: str | None = Query(default=None, max_length=200),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    """My categories and how many memories each has, under the same filters as the list."""
+    found = store.categories(db, user.user_id, settings, now, status, type, search)
+    return [CategoryCount(category=name, count=count) for name, count in found]
+
+
+@router.post("/bulk")
+def bulk_action(
+    body: BulkAction,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    """Archive or delete the chosen memories in one call."""
+    done = store.bulk(db, user.user_id, body.ids, body.action, now)
+    profile.request(db, user.user_id, settings, now)
+    return {"done": done}
+
+
+@router.get("/summary-text", response_model=SummaryText)
+def summary_text(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    """The paragraph about me, written from my active memories (decisions A70)."""
+    return profile.view(db, user.user_id, settings, now)
+
+
+@router.post("/summary-text/refresh", response_model=SummaryText)
+def refresh_summary_text(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    """Write it again now. Nothing happens when no memory changed."""
+    profile.request(db, user.user_id, settings, now, force=True)
+    return profile.view(db, user.user_id, settings, now)
 
 
 @router.get("/conflicts", response_model=list[ConflictOut])
@@ -135,6 +196,7 @@ def resolve_conflict(
         memory = store.own_memory(db, user.user_id, conflict.existing_memory_id)
     except (MemoryProblem, EmbeddingError) as error:
         raise problem(error) from None
+    profile.request(db, user.user_id, settings, now)
     return conflict_out(conflict, memory.text)
 
 
@@ -184,6 +246,23 @@ def recheck(
     return [to_out(m, settings, now) for m in found]
 
 
+@router.get("/{memory_id}", response_model=MemoryOut)
+def get_memory(
+    memory_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
+    """One memory of mine (the chat links to a single one)."""
+    store.sweep(db, settings, now, user.user_id)
+    try:
+        memory = store.own_memory(db, user.user_id, memory_id)
+    except MemoryProblem as error:
+        raise problem(error) from None
+    return to_out(memory, settings, now)
+
+
 @router.patch("/{memory_id}", response_model=MemoryOut)
 def update_memory(
     memory_id: int,
@@ -199,6 +278,7 @@ def update_memory(
         memory = store.edit(db, user.user_id, memory_id, settings, now, body.text, body.type, body.category, body.status)
     except (MemoryProblem, EmbeddingError) as error:
         raise problem(error) from None
+    profile.request(db, user.user_id, settings, now)
     return to_out(memory, settings, now)
 
 
@@ -215,15 +295,23 @@ def confirm_memory(
         memory = store.confirm_by_user(db, user.user_id, memory_id, now)
     except MemoryProblem as error:
         raise problem(error) from None
+    profile.request(db, user.user_id, settings, now)
     return to_out(memory, settings, now)
 
 
 @router.delete("/{memory_id}", status_code=204)
-def delete_memory(memory_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def delete_memory(
+    memory_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    now: datetime = Depends(get_now),
+):
     try:
         store.delete_memory(db, user.user_id, memory_id)
     except MemoryProblem as error:
         raise problem(error) from None
+    profile.request(db, user.user_id, settings, now)
     return Response(status_code=204)
 
 
@@ -248,6 +336,7 @@ def restore_version(
         memory = store.restore(db, user.user_id, memory_id, version_id, settings, now)
     except (MemoryProblem, EmbeddingError) as error:
         raise problem(error) from None
+    profile.request(db, user.user_id, settings, now)
     return to_out(memory, settings, now)
 
 

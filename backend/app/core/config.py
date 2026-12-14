@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     memory_top_k: int = 5  # memories added to one answer
     memory_max_per_user: int = 200
     memory_context_messages: int = 3  # messages before the user's message shown to the extractor
+    # The summary paragraph is written again at most this often after NEW memories (decisions A70).
+    # A deleted or changed memory does not wait.
+    memory_summary_min_seconds: int = 180
     # Who writes the memories: "groq" (small cloud), "ollama" (local, nothing leaves the PC), or
     # empty = memory is not collected. With groq the user's message is sent to Groq.
     memory_extraction_provider: Literal["groq", "ollama", ""] = "groq"

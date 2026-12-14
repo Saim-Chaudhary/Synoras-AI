@@ -110,8 +110,8 @@ def model(monkeypatch):
     return fake
 
 
-def candidate(text: str, kind: str = "slow", category: str = "preference") -> extraction.Candidate:
-    return extraction.Candidate(text=text, type=kind, category=category)
+def candidate(text: str, kind: str = "slow", category: str = "preference", evidence: str = "") -> extraction.Candidate:
+    return extraction.Candidate(text=text, type=kind, category=category, evidence=evidence)
 
 
 def add_memory(

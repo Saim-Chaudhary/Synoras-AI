@@ -6,7 +6,8 @@ Every row belongs to a user, and every query filters by user_id (BR-1, BR-14).
 from datetime import datetime
 
 from pgvector.sqlalchemy import VECTOR
-from sqlalchemy import CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -117,3 +118,18 @@ class MessageMemory(Base):
 
     message_id: Mapped[int] = mapped_column(ForeignKey("messages.message_id", ondelete="CASCADE"), primary_key=True)
     memory_id: Mapped[int] = mapped_column(ForeignKey("memories.memory_id", ondelete="CASCADE"), primary_key=True)
+
+
+class MemorySummaryText(Base):
+    """The paragraph "What Synoras knows about you", one per user (decisions A70)."""
+
+    __tablename__ = "memory_summaries"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
+    text: Mapped[str] = mapped_column(Text, server_default="")  # empty = nothing to show
+    generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    memory_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    source_hash: Mapped[str] = mapped_column(String(64), server_default="")  # of all sources: did anything change?
+    sources: Mapped[dict] = mapped_column(JSONB, server_default="{}")  # {memory id: fingerprint}: is it still true?
+    pending: Mapped[bool] = mapped_column(Boolean, server_default="false")  # a job is on its way
+    queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

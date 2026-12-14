@@ -5,6 +5,7 @@ import logging
 from app.core.config import get_settings
 from app.core import clock
 from app.db.session import get_session_factory
+from app.memory import profile as memory_profile
 from app.memory import service as memory_service
 from app.memory import store as memory_store
 from app.models.document import INDEXED, Document
@@ -65,7 +66,16 @@ def queue_graph(document_id: int, session_factory, rebuild: bool = False) -> Non
 @celery_app.task(name="memory.extract")
 def extract_memories_task(user_id: int, chat_id: int, user_message_id: int) -> None:
     """Read one user message and keep what is worth remembering. Never raises."""
-    memory_service.run_extraction(get_session_factory(), get_settings(), user_id, chat_id, user_message_id)
+    outcome = memory_service.run_extraction(get_session_factory(), get_settings(), user_id, chat_id, user_message_id)
+    # Celery says "succeeded" even when nothing was kept, so say what happened (never any text).
+    logger.info("Memory job for message %s: %s", user_message_id, outcome)
+
+
+@celery_app.task(name="memory.summary")
+def memory_summary_task(user_id: int, force: bool = False) -> None:
+    """Write the "What Synoras knows about you" paragraph again if needed. Never raises."""
+    outcome = memory_profile.run(get_session_factory(), get_settings(), user_id, force)
+    logger.info("Memory summary of user %s: %s", user_id, outcome)
 
 
 @celery_app.task(name="memory.daily_sweep")

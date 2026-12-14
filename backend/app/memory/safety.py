@@ -11,6 +11,8 @@ talked out of it.
 
 import re
 
+from app.memory import guard
+
 # Whole-word markers. Contractions are expanded first, so "doesn't" becomes "does not".
 NEGATORS = {"not", "no", "never", "none", "nothing", "without", "non", "nobody", "neither", "nor", "cannot"}
 # Each pair: one side in one statement and the other side in the other = opposite.
@@ -41,6 +43,25 @@ def opposite(a: str, b: str) -> bool:
         if (left in words_a and right in words_b) or (right in words_a and left in words_b):
             return True
     return False
+
+
+# Words that say something changed.
+CHANGE_WORDS = {"now", "instead", "over", "anymore", "moved", "switched", "changed"}
+_FILLER = {"the", "user", "users", "a", "an", "is", "are", "of", "in", "at", "to", "s", "their", "user's"}
+
+
+def changes_something(old: str, new: str) -> bool:
+    """Is `new` more than `old` said again? Embeddings call "lives in Lahore" and "lives in
+    Karachi" nearly identical, so before confirming without a model the words are compared:
+    a swapped word, a new name or number, or a word that announces a change."""
+    old_words, new_words = _words(old) - _FILLER, _words(new) - _FILLER
+    if (old_words - new_words) and (new_words - old_words):
+        return True
+    if (new_words - old_words) & CHANGE_WORDS:
+        return True
+    # A name or number that the old text does not have, even in long form ("FYP" = "final year project").
+    known = set(guard.words(old))
+    return any(set(guard.words(n)) - known for n in re.findall(r"\b(?:[A-Z][A-Za-z0-9+#]*|\d+)\b", new) if n != "The")
 
 
 # ---------- secrets ----------

@@ -99,3 +99,23 @@ class MemoryActivity(BaseModel):
 
     saved: list[SavedMemory]
     conflicts: list[NewConflict]
+
+
+class CategoryCount(BaseModel):
+    category: str
+    count: int
+
+
+class BulkAction(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500)
+    action: Literal["archive", "delete"]
+
+
+class SummaryText(BaseModel):
+    """The paragraph on the Memory page. text is only set in the state "ready"."""
+
+    state: Literal["off", "too_few", "unavailable", "ready", "updating", "waiting"]
+    text: str | None
+    generated_at: datetime | None
+    memory_count: int
+    newer: bool = Field(description="Memories were added since it was written")

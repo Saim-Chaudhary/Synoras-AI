@@ -10,9 +10,9 @@ from app.models.graph import (
     GraphRelation,
     GraphRelationChunk,
 )
-from app.models.memory import Memory, MemoryConflict, MemoryRecheck, MemoryVersion, MessageMemory
+from app.models.memory import Memory, MemoryConflict, MemoryRecheck, MemorySummaryText, MemoryVersion, MessageMemory
 from app.models.project import Project, ProjectNote, Task
 from app.models.retrieval import MessageRetrieval
 from app.models.user import User
 
-__all__ = ["Chat", "Collection", "Document", "DocumentChunk", "GraphEntity", "GraphEntityChunk", "GraphExtractionLog", "GraphRelation", "GraphRelationChunk", "MessageRetrieval", "Memory", "MemoryConflict", "MemoryRecheck", "MemoryVersion", "Message", "MessageMemory", "Project", "ProjectNote", "Subtask", "Task", "User"]
+__all__ = ["Chat", "Collection", "Document", "DocumentChunk", "GraphEntity", "GraphEntityChunk", "GraphExtractionLog", "GraphRelation", "GraphRelationChunk", "MessageRetrieval", "Memory", "MemoryConflict", "MemoryRecheck", "MemorySummaryText", "MemoryVersion", "Message", "MessageMemory", "Project", "ProjectNote", "Subtask", "Task", "User"]

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.db.session import engine, get_db, get_session_factory
 from app.main import app
+from app.memory import profile as memory_profile
 from app.memory import service as memory_service
 from app.services import title_service
 
@@ -56,6 +57,19 @@ def db_session(database_available):
 def queued_memory_jobs() -> list[tuple]:
     """(user_id, chat_id, user_message_id) of every memory job the chat stream asked for."""
     return []
+
+
+@pytest.fixture
+def queued_summaries() -> list[tuple]:
+    """(user_id, force, countdown) of every memory summary job that was asked for."""
+    return []
+
+
+@pytest.fixture(autouse=True)
+def no_real_summary_queue(monkeypatch, queued_summaries):
+    """No test puts a summary job in Redis: asking only records the call, at once."""
+    monkeypatch.setattr(memory_profile, "run_in_background", lambda job: job())
+    monkeypatch.setattr(memory_profile, "enqueue", lambda *args: queued_summaries.append(args))
 
 
 @pytest.fixture

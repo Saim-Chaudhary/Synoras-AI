@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.config import Settings
-from app.memory import extraction, safety, store
+from app.memory import extraction, profile, safety, store
 from app.models.chat import Chat, Message
 from app.models.memory import MessageMemory
 from app.models.user import User
@@ -101,6 +101,8 @@ def _extract(session_factory: SessionFactory, settings: Settings, user_id: int, 
         source = store.Source(chat_id, user_message_id)
         budget = store.JudgeBudget(settings.memory_max_judge_calls_per_message)  # one budget for the whole message
         outcomes = [store.save_candidate(db, user_id, c, settings, now, source, budget) for c in candidates[:MAX_CANDIDATES]]
+        if {"created", "confirmed"} & set(outcomes):
+            profile.request(db, user_id, settings, now)
         return ",".join(outcomes) or "nothing"
 
 

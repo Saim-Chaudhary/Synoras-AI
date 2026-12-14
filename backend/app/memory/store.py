@@ -25,6 +25,7 @@ from app.models.memory import (
     Memory,
     MemoryConflict,
     MemoryRecheck,
+    MemorySummaryText,
     MemoryVersion,
 )
 from app.rag import embeddings
@@ -283,6 +284,7 @@ def delete_memory(db: Session, user_id: int, memory_id: int) -> None:
 
 def delete_all(db: Session, user_id: int) -> int:
     count = db.execute(delete(Memory).where(Memory.user_id == user_id)).rowcount
+    db.execute(delete(MemorySummaryText).where(MemorySummaryText.user_id == user_id))  # it says what they said
     db.commit()
     return count
 
@@ -306,20 +308,67 @@ def _like(text: str) -> str:
     return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
-def list_memories(
-    db: Session, user_id: int, settings: Settings, now: datetime,
-    status: str | None = None, kind: str | None = None, search: str | None = None,
-) -> list[Memory]:
-    sweep(db, settings, now, user_id)
-    query = select(Memory).where(Memory.user_id == user_id)
+def _filtered(query, user_id: int, status: str | None, kind: str | None, search: str | None, category: str | None = None):
+    query = query.where(Memory.user_id == user_id)
     if status:
         query = query.where(Memory.status == status)
     if kind:
         query = query.where(Memory.type == kind)
-    if search:
+    if category is not None:
+        query = query.where(Memory.category == category)
+    if search and search.strip():
         pattern = _like(search.strip())
         query = query.where(or_(Memory.text.ilike(pattern, escape="\\"), Memory.category.ilike(pattern, escape="\\")))
-    return list(db.scalars(query.order_by(Memory.updated_at.desc(), Memory.memory_id.desc())))
+    return query
+
+
+def _order(sort: str | None, settings: Settings) -> list:
+    if sort == "newest":
+        return [Memory.created_at.desc(), Memory.memory_id.desc()]
+    if sort == "oldest":
+        return [Memory.created_at.asc(), Memory.memory_id.asc()]
+    if sort == "attention":  # those that need a check first, then those that will need one soonest
+        lasts = case(
+            *[
+                (Memory.type == kind, literal(decay.check_after_days(rate, settings.memory_threshold) * decay.SECONDS_PER_DAY))
+                for kind, rate in decay.rates(settings).items()
+            ]
+        )
+        due = func.extract("epoch", Memory.last_confirmed_at) + lasts
+        return [(Memory.status != NEEDS_CHECK).asc(), due.asc(), Memory.memory_id.asc()]
+    return [Memory.updated_at.desc(), Memory.memory_id.desc()]
+
+
+def list_memories(
+    db: Session, user_id: int, settings: Settings, now: datetime,
+    status: str | None = None, kind: str | None = None, search: str | None = None,
+    category: str | None = None, sort: str | None = None, limit: int | None = None, offset: int = 0,
+) -> list[Memory]:
+    sweep(db, settings, now, user_id)
+    query = _filtered(select(Memory), user_id, status, kind, search, category)
+    query = query.order_by(*_order(sort, settings)).offset(offset).limit(limit)
+    return list(db.scalars(query))
+
+
+def categories(
+    db: Session, user_id: int, settings: Settings, now: datetime,
+    status: str | None = None, kind: str | None = None, search: str | None = None,
+) -> list[tuple[str, int]]:
+    """(category, number of memories) under the same filters as the list."""
+    sweep(db, settings, now, user_id)
+    query = _filtered(select(Memory.category, func.count()), user_id, status, kind, search)
+    return [(name, count) for name, count in db.execute(query.group_by(Memory.category).order_by(Memory.category))]
+
+
+def bulk(db: Session, user_id: int, memory_ids: list[int], action: str, now: datetime) -> int:
+    """Archive or delete several of MY memories. Ids that are not mine are ignored."""
+    mine = and_(Memory.user_id == user_id, Memory.memory_id.in_(memory_ids))
+    if action == "delete":
+        done = db.execute(delete(Memory).where(mine)).rowcount  # histories and links go with them (CASCADE)
+    else:
+        done = db.execute(update(Memory).where(mine, Memory.status != ARCHIVED).values(status=ARCHIVED, updated_at=now)).rowcount
+    db.commit()
+    return done
 
 
 # ---------- writing memories from a conversation ----------
@@ -372,7 +421,8 @@ def save_candidate(
     For each stored memory that is close in meaning, nearest first:
       1. one says "not" or an opposite word and the other does not  -> conflict (no model asked)
          (only from the conflict similarity up: below it the words alone prove nothing)
-      2. very similar (restate threshold)                             -> the user said it again: confirm
+      2. very similar (restate threshold) and nothing swapped or new  -> the user said it again: confirm
+         (a changed name, number or value goes to the judge instead, decisions A69)
       3. similar (conflict threshold)                                 -> a model judges:
            same -> confirm, contradicts or no answer -> conflict, unrelated -> keep looking
       4. a little less similar, but the SAME category (A56)           -> a model judges too:
@@ -398,7 +448,7 @@ def save_candidate(
         if close and safety.opposite(memory.text, text):
             _add_conflict(db, user_id, memory, text, candidate.type, candidate.category, source, now)
             return "conflict"
-        if close and similarity >= settings.memory_restate_similarity:
+        if close and similarity >= settings.memory_restate_similarity and not safety.changes_something(memory.text, text):
             confirm(db, memory, now)
             db.commit()
             return "confirmed"
