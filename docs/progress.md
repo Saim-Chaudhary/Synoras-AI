@@ -120,6 +120,10 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [ ] Later: wire the mascot's "saved" and "conflict" states (Memory steps)
 - [x] The chat's Stop button no longer waits for the title: it is written in the background (A33)
 
+## Local model speed (A68, 2026-12-14)
+- [x] Checked that the app sends `think: false` (it does on this PC); tests for it; `OLLAMA_DEBUG_TIMING` line
+- [ ] On the second laptop (`qwen3.5:9b`): pull, restart the API, set `OLLAMA_DEBUG_TIMING=true`, send "hi" and read the line
+
 ## Blocked / waiting
 - Docker: **no longer blocked** (installed and working; database and Redis containers are running).
 - Ollama: installed, with `qwen3.5:0.8b` (testing) and `nomic-embed-text`. Not blocked any more.

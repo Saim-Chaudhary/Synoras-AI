@@ -179,7 +179,7 @@ Backend skeleton is built. For now we build the backend only and test it through
 
 **4. Rename, delete, search:** `PATCH /chats/{id}`, `DELETE /chats/{id}`, `GET /chats?q=text` (title or any message text, case-insensitive). All limited to the user's own chats.
 
-**Local model (Low tier):** `routing/model_client.py` builds Ollama with thinking off; `routing/think_filter.py` removes any `<think>` text. If it is too slow or does not fit in memory, the next tier up answers.
+**Local model (Low tier):** `routing/model_client.py` builds Ollama with thinking off; `routing/think_filter.py` removes any `<think>` text. With `OLLAMA_DEBUG_TIMING=true` each local reply prints a timing line (times and token counts, no text; A68). If it is too slow or does not fit in memory, the next tier up answers.
 
 **The mascot while you chat**
 - **User does:** sends a message and watches the little figure under it.

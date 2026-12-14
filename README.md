@@ -255,6 +255,7 @@ All are in `backend/.env`. Restart the API **and** the worker after changing the
 |---|---|---|
 | `OLLAMA_MODEL` | `qwen3.5:0.8b` | local chat model; empty means "no local model" |
 | `OLLAMA_TIMEOUT_SECONDS` | `120` | how long to wait for the local model before using the cloud |
+| `OLLAMA_DEBUG_TIMING` | `false` | `true` prints a timing line for every local reply in the server terminal (no message text) |
 | `GROQ_API_KEY`, `GROQ_MODEL` | key empty | the small cloud tier |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | key empty | the strong cloud tier (optional) |
 | `EXTRACTION_PROVIDER` | `groq` | who builds the knowledge graph: `groq`, `openrouter`, `ollama` or `router` |
@@ -305,6 +306,7 @@ npm run build         # production build
 | A document shows **Failed** | Check that Ollama is running and `ollama list` shows `nomic-embed-text`. Then re-index the document. |
 | The graph fails or stays on **Building graph** | Check `GROQ_API_KEY` (or your `EXTRACTION_PROVIDER`) and read the worker's terminal. Free plans have limits, so the worker may be waiting. |
 | Simple messages are answered by a cloud model, not the local one | Start Ollama, and check that `OLLAMA_MODEL` matches a name in `ollama list`. |
+| The local model is slow | Compare `ollama run <model> --verbose hi` with the same command plus `--think=false`. Thinking must be off (the app switches it off). If the app is still slow, set `OLLAMA_DEBUG_TIMING=true`, restart the API and read the `Ollama timing` line: a high `load` means the model was being loaded, a high `prompt_time` means a long prompt, and `output_tokens` far above what `visible_chars` needs (about 4 characters per token) means it was still thinking. |
 | Chat says a model is "not configured" | A key or model name is empty in `backend/.env`. |
 | "Cannot connect to the Docker daemon" | Docker Desktop is not running. Open it and wait. |
 | `/health/db` says `unreachable` | The containers are not up. Run `docker compose -f docker/docker-compose.yml ps` and wait for `healthy`. |

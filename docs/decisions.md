@@ -681,3 +681,9 @@ Seven more small inconsistencies are listed at the bottom of `docs/spec-changes.
 ### A67. The new chat screen's entrance
 - **Status:** Approved (by you, 2026-12-14).
 - **Decision:** mascot, greeting, question and the three ideas come in one after another in about half a second, with plain CSS (`rise-in`, `pop-in` in `globals.css`); the message box does not move; none under reduced motion. The word-by-word blur greeting (Motion Primitives `text-effect`, A29) is removed.
+
+### A68. Checking that local thinking is off, and a timing line
+- **Status:** Approved (by you, 2026-12-14).
+- **Finding:** on this PC (`qwen3.5:0.8b`, Ollama 0.40.22, `langchain-ollama` 1.1.0) the app already sends `think: false` for chat streaming, titles and extraction, and no thinking comes back. The same model thinks when `think` is not sent. So the flag (A30) was not changed, and nothing was upgraded. The slow reply on the second laptop (`qwen3.5:9b`) is **not explained yet**.
+- **Decision:** `OLLAMA_DEBUG_TIMING` (default off) logs one line per local reply or title: the `think` value, time to the first visible text, total, load and prompt time, token counts and visible characters. No message text. It is logged as a warning because the app sets up no logging, so a lower level would not be printed. Extraction calls are not logged.
+- **Thinking tokens:** Ollama gives no separate count, and with `reasoning=False` LangChain drops any thinking text, so `output_tokens` compared with `visible_chars` is the sign to look for.
