@@ -267,6 +267,11 @@ Conflicts are part of it (below). Screens come in the next stage.
 ## Memory in the chat (frontend, decisions A59)
 `MemoryProvider` (above `ChatProvider`) gives the chat the on/off state and `refreshSummary`. **Used memories:** the stream event `memories_used` (or `memories_used` of a reloaded message) fills `UiMessage.memoriesUsed`, and `message-item.tsx` shows `UsedMemories` under the reply. **Cards:** `MemoryRecheck` (above the composer) asks `GET /memories/recheck` once per chat. **Notices:** on "done", `ChatProvider` starts `watchMemoryActivity` (3 looks at `GET /memories/activity`, only when memory is on); a result sets `memoryNotice` and the mascot state `saved` or `conflict`, and `MemoryNotice` shows it with Undo or a link to `/memory?tab=conflicts`. **Sidebar:** `nav.tsx` reads `attention` (conflicts plus needs-check) from the provider.
 
+## Memory: what may be saved, the summary, the compact page (A69 to A71)
+- **Extraction:** `ask_candidates` gives the model the earlier messages as background and the new message separately. Each fact comes with `evidence`; `memory/guard.py` `supported()` drops what the user did not say. For an explicit "remember that", `explicit_request()` and `fallback_fact()` keep the user's words if the model gives nothing.
+- **Summary:** after a change (API endpoints, or the extraction job) `profile.request()` blanks a paragraph that used a removed memory and queues `memory.summary`. The worker (`profile.run`) compares fingerprints, asks the model, checks names, numbers and length, and saves. The page reads `GET /memories/summary-text` (`POST .../refresh`); it asks again every 3 seconds while one is being written.
+- **Page:** `memory-page.tsx` asks `GET /memories/categories` for the groups and counts; each open group is a `memory-list.tsx` that loads `GET /memories` 25 at a time; `memory-row.tsx` is one row with its menu. After any action a `version` number goes up and everything reloads.
+
 ## Multi-agent with routing
 Only the model layer is built so far (no planner, reviewer or database logging yet).
 

@@ -120,6 +120,15 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [ ] Later: wire the mascot's "saved" and "conflict" states (Memory steps)
 - [x] The chat's Stop button no longer waits for the title: it is written in the background (A33)
 
+## Memory fixes, summary and compact page (A69 to A71, 2026-12-14)
+- [x] Facts only from the user's own words (code guard); explicit "remember that" always kept; chat told not to guess
+- [x] Summary paragraph on the Memory page (migration 0013, `memory.summary` task)
+- [x] Compact rows, groups, sorting, server search and paging, select mode; checked with 200 fake memories
+- [x] 650 backend tests, ruff, frontend lint, `tsc`, build, contrast; end to end with the real worker and Groq (scripted chat replies, demo user, deleted afterwards)
+- [ ] On the second laptop: pull, `uv run alembic upgrade head`, restart the API and the worker
+- [ ] Groq's free plan allows few requests a day per model (100 seen for `gpt-oss-20b`): a failed extraction is not retried later (explicit requests are still kept)
+- [ ] A screen reader pass on the new rows and menu
+
 ## Local model speed (A68, 2026-12-14)
 - [x] Checked that the app sends `think: false` (it does on this PC); tests for it; `OLLAMA_DEBUG_TIMING` line
 - [ ] On the second laptop (`qwen3.5:9b`): pull, restart the API, set `OLLAMA_DEBUG_TIMING=true`, send "hi" and read the line

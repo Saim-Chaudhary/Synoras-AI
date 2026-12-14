@@ -21,7 +21,7 @@
 
 Synoras AI is a web app for chatting with AI, with **smart model routing**: each message goes to a model of the right size.
 Its **Knowledge Base** answers from your own documents using **graph retrieval**, and shows the sources.
-**Long-term memory** and **PDF reports** are part of the design and are still to be built.
+Its **long-term memory** keeps facts you told it, fades them with time and asks before changing one. **PDF reports** are part of the design and are still to be built.
 
 ### Status
 
@@ -209,7 +209,7 @@ uv run celery -A app.workers.celery_app beat --loglevel=info
 > **About the worker**
 > - **Restart it after any backend code change** (`Ctrl+C`, then run the command again). Unlike the API, it does not reload by itself.
 > - `--pool=solo` is there because this project runs on Windows.
-> - **It also collects memories** after chat replies. Without the worker, chat works but nothing new is remembered.
+> - **It also collects memories** after chat replies, and writes the summary at the top of the Memory page. Without the worker, chat works but nothing new is remembered and no summary is written.
 > - **The daily memory job** (marks old memories "needs a check") needs the clock in terminal 4. `worker --beat` is **not possible on Windows** (Celery refuses it). If you do not want a fourth terminal, run the job by hand or from Windows Task Scheduler: `uv run python -m app.workers.run_daily_memory_sweep` (from `backend/`). Nothing breaks if it never runs: memory age is also checked every time memories are read.
 > - **If it is not running**, uploaded documents stay on **Indexing** with the message "Waiting to be indexed. If this stays, check that the worker is running."
 
@@ -231,7 +231,7 @@ cd ../frontend
 npm install
 ```
 
-Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend.
+Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend. The newest migration (0013) adds the table for the memory summary.
 
 ## Where to open it
 
@@ -266,6 +266,7 @@ All are in `backend/.env`. Restart the API **and** the worker after changing the
 | `MEMORY_RESTATE_SIMILARITY`, `MEMORY_CONFLICT_SIMILARITY` | `0.90`, `0.75` | how alike a new fact and a stored one must be to count as "said again" or to be checked for a contradiction |
 | `MEMORY_SAME_CATEGORY_SIMILARITY`, `MEMORY_MAX_JUDGE_CALLS_PER_MESSAGE` | `0.55`, `3` | facts in the same category that are at least this alike are also checked for a contradiction; the most checks for one message |
 | `MEMORY_MIN_RELEVANCE` | `0.55` | a memory is added to an answer only if it is at least this similar to your message (0 = always the closest ones). Raise it if unrelated memories appear. Very short identity questions ("Who am I?") can score just below it and miss; measured numbers are in `docs/decisions.md` (A57) |
+| `MEMORY_SUMMARY_MIN_SECONDS` | `180` | after new memories, the summary on the Memory page is rewritten at most this often (a deleted or changed memory does not wait) |
 | `MEMORY_TOP_K`, `MEMORY_MAX_PER_USER` | `5`, `200` | memories added to one answer, and the most one user can keep |
 | `MAX_UPLOAD_MB` | `20` | largest file |
 | `MAX_DOCUMENTS_PER_USER` | `200` | documents one user can keep |
@@ -276,7 +277,7 @@ All are in `backend/.env`. Restart the API **and** the worker after changing the
 
 **Without a local model**, Low-rated messages go to the cloud instead. Documents still need Ollama for `nomic-embed-text`.
 
-**Privacy (memory):** with `MEMORY_EXTRACTION_PROVIDER=groq`, your chat messages are sent to Groq to find facts worth remembering. A message that contains a password, key or card number is never sent. Use `ollama` to keep it on your computer. You can switch memory off per user (`PATCH /settings/memory`).
+**Privacy (memory):** with `MEMORY_EXTRACTION_PROVIDER=groq`, your chat messages are sent to Groq to find facts worth remembering, and your saved memories are sent to it to write the summary. A message that contains a password, key or card number is never sent. Use `ollama` to keep it on your computer. You can switch memory off per user (`PATCH /settings/memory`).
 
 **Privacy:** with `EXTRACTION_PROVIDER=groq` or `openrouter`, the **text of your documents is sent to that service**. Cloud chat answers also send your messages, and the document pieces used for the answer. `ollama` keeps graph building on your computer (not yet tested with a real model).
 

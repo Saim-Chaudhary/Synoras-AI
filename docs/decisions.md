@@ -555,6 +555,23 @@ The `*.css` rule in `frontend/next.config.ts` runs the Tailwind loader on every 
 - **Still undone (carried to `docs/progress.md`):** project memory (it comes with project documents); tuning the extraction prompt and the judge with a real model, and re-checking `MEMORY_MIN_RELEVANCE` (0.55) with real memories; the real worker end to end (the browser pass played the worker with a script); a screen reader pass (only the keyboard and the accessibility labels were checked); the "identity questions score just under the floor" gap (A57); `npm audit fix` for the dev-tooling findings.
 - **Suggested next:** a real end-to-end run with Groq or local Ollama and the worker (a short checklist is in `progress.md`), then project memory together with project documents, then the multi-agent step.
 
+### A69. Memory comes only from what the user said, checked in code
+- **Status:** Built (2026-12-14, your brief). Changes A49 and A50.
+- **Problem, from a real test:** (1) the extractor was shown the 3 messages before, assistant replies included, and nothing checked where a fact came from: an invented reply became a "fact" about the user, and even "ok thanks" made it return old facts again, which reset their confidence without the user confirming. (2) "Remember that my FYP is called ..." once saved nothing. That exact miss could not be reproduced; the likely cause is Groq's free limit (seen here: 100 requests a day for `gpt-oss-20b`), because a failed job still shows as "succeeded" in Celery.
+- **Decision:** the model must return `evidence` (the user's own words) with every fact. `app/memory/guard.py` drops a fact when the quote is not in the **new** message, sits in a question, a supposition, a joke or quoted text, uses a word that only an assistant said, has a name or number the user never said, adds more than 2 new words, or is about a password or card. An **explicit request** ("remember that", "don't forget", "note that I ...") is kept even when the model returns nothing or cannot be reached: the user's words are stored. Restating confirms without a model only when nothing is swapped or new ("Lahore" to "Karachi" goes to the judge). The chat prompt now says not to guess facts about the user. The worker logs the outcome of each memory job (never text). FYP is saved with the existing types: `slow`, category `project`.
+- **Alternatives:** a prompt rule only (a request, not a guarantee); not showing assistant replies at all (then "yes, that one" could not be understood).
+- **Cost, accepted:** a true fact can be missed (for example a one-word answer whose noun only the assistant said). A missed fact can be added by hand; an invented one is worse.
+- **Test:** 45 fake messages against the real extraction model, 45 passed; their recorded answers are in `tests/data/memory_matrix.json`.
+
+### A70. The summary paragraph
+- **Status:** Built (2026-12-14). Not in the SRS; your request.
+- **Decision:** "What Synoras knows about you": one third person paragraph from **active** memories only, written by `MEMORY_EXTRACTION_PROVIDER` in a Celery job (`memory.summary`), stored in `memory_summaries` (migration 0013). Every name and number in it must appear in the memories and it may have at most 140 words; otherwise one retry, then the old text stays. The row keeps which memories it used: if one is deleted, archived or edited, the text is blanked at once and never returned, and a new one is written without waiting. If memories were only added, the old text stays and a new one is written at most every `MEMORY_SUMMARY_MIN_SECONDS` (180); the Refresh button does not wait. Nothing changed = no model call. Fewer than 2 memories, memory off, or no provider = no summary. "Delete all memories" deletes it. It is not used in chat.
+- **Limit:** the check covers names and numbers, not every ordinary word.
+
+### A71. A Memory page that stays short
+- **Status:** Built (2026-12-14). Changes A58 (cards, filtering in the browser, 20 per "Show more").
+- **Decision:** compact rows with two chips and a "more" menu; press a row for the details. Grouped by category with counts (only the first group open; a search opens all) or one list; sort newest, oldest or needs attention first. Search, filters, sorting and paging happen on the server, 25 at a time: `GET /memories` got `category`, `sort`, `limit`, `offset` (without them it behaves as before), plus `GET /memories/categories`, `GET /memories/{id}` and `POST /memories/bulk` (archive or delete several). Select mode asks before acting. A link from a chat shows that memory at the top of the page.
+
 ---
 
 ## Part B: Problems found in the documents
