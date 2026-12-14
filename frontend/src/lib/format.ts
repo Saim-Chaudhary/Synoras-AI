@@ -40,3 +40,12 @@ export function formatDateTime(iso: string): string {
   const date = new Date(iso);
   return `${formatDate(iso)}, ${date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
 }
+
+// "just now", "3 min ago", "2 h ago", or the date for anything older than a day.
+export function timeAgo(iso: string, now: number): string {
+  const minutes = Math.floor((now - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
+  return `on ${formatDate(iso)}`;
+}

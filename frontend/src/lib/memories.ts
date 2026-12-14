@@ -56,7 +56,45 @@ export type MemoryActivity = {
 
 export type MemorySummary = { active: number; needs_check: number; archived: number; pending_conflicts: number };
 
-export const listMemories = () => authFetch<Memory[]>("/memories");
+export type MemorySort = "newest" | "oldest" | "attention";
+
+export type MemoryFilters = {
+  status?: MemoryStatus;
+  type?: MemoryType;
+  search?: string;
+  category?: string;
+};
+
+export type CategoryCount = { category: string; count: number };
+
+// The paragraph "What Synoras knows about you". text is only there in the state "ready".
+export type SummaryText = {
+  state: "off" | "too_few" | "unavailable" | "ready" | "updating" | "waiting";
+  text: string | null;
+  generated_at: string | null;
+  memory_count: number;
+  newer: boolean; // memories were added since it was written
+};
+
+function query(values: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export const listMemories = (values: MemoryFilters & { sort?: MemorySort; limit?: number; offset?: number } = {}) =>
+  authFetch<Memory[]>(`/memories${query(values)}`);
+export const listCategories = (values: Omit<MemoryFilters, "category"> = {}) =>
+  authFetch<CategoryCount[]>(`/memories/categories${query(values)}`);
+export const getMemory = (id: number) => authFetch<Memory>(`/memories/${id}`);
+export const bulkMemories = (ids: number[], action: "archive" | "delete") =>
+  authFetch<{ done: number }>("/memories/bulk", { method: "POST", body: { ids, action } });
+
+export const getSummaryText = () => authFetch<SummaryText>("/memories/summary-text");
+export const refreshSummaryText = () => authFetch<SummaryText>("/memories/summary-text/refresh", { method: "POST" });
 export const memorySummary = () => authFetch<MemorySummary>("/memories/summary");
 
 export const addMemory = (body: { text: string; type: MemoryType; category: string }) =>

@@ -745,3 +745,54 @@ button:hover > .pebble-figure[data-state="idle"] .pebble-arm-right,
   animation: none !important;
   transition: none !important;
 }
+
+/* 9. The Memory page (decisions A71): the summary card and the compact rows. Only tokens, so
+   both themes follow by themselves. */
+@layer components {
+  .memory-summary {
+    @apply mt-5 rounded-card border border-line bg-surface p-4;
+  }
+  .memory-list {
+    @apply divide-y divide-line;
+  }
+  .memory-box {
+    @apply rounded-card border border-line bg-raised;
+  }
+  .memory-row {
+    @apply flex items-start gap-1 py-1 pl-2 pr-1;
+  }
+  .memory-row-main {
+    @apply flex min-h-10 min-w-0 flex-1 flex-col justify-center rounded-control px-2 py-1 text-left hover:bg-surface-hover;
+  }
+  .memory-row-text {
+    @apply line-clamp-2 break-words text-[15px] text-ink;
+  }
+  .memory-row-details {
+    @apply px-4 pb-4 pt-1;
+  }
+  .memory-chip {
+    @apply inline-flex items-center gap-1 rounded-full bg-surface-hover px-2 py-0.5 text-xs text-ink-muted;
+  }
+  .memory-check {
+    @apply flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-control hover:bg-surface-hover;
+  }
+  .memory-icon-button {
+    @apply inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink;
+  }
+  .memory-menu {
+    @apply absolute right-0 z-20 w-44 rounded-card border border-line bg-raised p-1 shadow-soft;
+  }
+  .memory-menu-item {
+    @apply flex min-h-10 w-full items-center rounded-control px-3 text-left text-sm text-ink hover:bg-surface-hover;
+  }
+  .memory-group-header {
+    @apply flex min-h-10 w-full items-center gap-2 rounded-card px-3 text-left font-sans text-sm font-semibold text-ink hover:bg-surface-hover;
+  }
+  .memory-select {
+    @apply h-10 w-full rounded-control border border-line-strong bg-raised px-3 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40;
+  }
+  .memory-toolbar {
+    @apply mt-3 flex flex-wrap items-center gap-2;
+  }
+}
+

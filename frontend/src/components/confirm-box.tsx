@@ -12,13 +12,15 @@ type Props = {
   title: string; // for example "Delete this task?"
   detail?: string; // what else will happen (BR-13)
   confirmLabel?: string;
+  busyLabel?: string;
+  safe?: boolean; // the action can be undone (archive): the button is not red
   busy?: boolean;
   error?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-export default function ConfirmBox({ title, detail, confirmLabel = "Delete", busy, error, onConfirm, onCancel }: Props) {
+export default function ConfirmBox({ title, detail, confirmLabel = "Delete", busyLabel = "Deleting...", safe, busy, error, onConfirm, onCancel }: Props) {
   const cancelButton = useRef<HTMLButtonElement>(null);
   useEffect(() => cancelButton.current?.focus(), []);
 
@@ -40,8 +42,8 @@ export default function ConfirmBox({ title, detail, confirmLabel = "Delete", bus
         <button ref={cancelButton} type="button" onClick={onCancel} className={buttonClass("secondary", "!min-h-10 !px-3")}>
           Cancel
         </button>
-        <button type="button" disabled={busy} onClick={onConfirm} className={buttonClass("danger", "!min-h-10 !px-3")}>
-          {busy ? "Deleting..." : confirmLabel}
+        <button type="button" disabled={busy} onClick={onConfirm} className={buttonClass(safe ? "primary" : "danger", "!min-h-10 !px-3")}>
+          {busy ? busyLabel : confirmLabel}
         </button>
       </div>
     </div>
