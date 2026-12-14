@@ -9,7 +9,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { buttonClass } from "@/components/button";
 import { useChat } from "@/components/chat/chat-provider";
@@ -117,7 +117,10 @@ export default function Sidebar() {
   const { user, logout, sidebarCollapsed, toggleSidebar, drawerOpen, openDrawer, closeDrawer } = useShell();
   const { newChat } = useChat();
   const closeButton = useRef<HTMLButtonElement>(null);
-  const duration = useDuration(0.18); // 0 when the person asked for less motion
+  const duration = useDuration(0.22); // 0 when the person asked for less motion
+  // While the width changes, the content is clipped. At rest it is not, so that the tooltips and
+  // the account menu of the narrow strip can stick out.
+  const [resizing, setResizing] = useState(false);
 
   // Ctrl K (Cmd K on a Mac) goes to the chat search, opening the sidebar or the drawer first.
   useEffect(() => {
@@ -148,18 +151,27 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Docked sidebar, from 768 px wide. Collapsed: a narrow strip of icons with tooltips. */}
-      <AnimatePresence initial={false} mode="wait">
-        {sidebarCollapsed ? (
-          <motion.aside
-            key="collapsed"
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -10 }}
-            transition={{ duration }}
-            aria-label="Sidebar"
-            className="relative z-20 hidden w-16 shrink-0 flex-col items-center gap-1 border-r border-line bg-sidebar py-3 md:flex"
-          >
+      {/* Docked sidebar, from 768 px wide. One frame that changes its width, so the page follows it
+          smoothly; the two contents (narrow strip of icons, full list) cross-fade inside it. */}
+      <motion.aside
+        initial={false}
+        animate={{ width: sidebarCollapsed ? 64 : 260 }}
+        transition={{ duration, ease: "easeInOut" }}
+        onAnimationStart={() => setResizing(true)}
+        onAnimationComplete={() => setResizing(false)}
+        aria-label="Sidebar"
+        className={`relative z-20 hidden shrink-0 border-r border-line bg-sidebar md:block ${resizing ? "overflow-hidden" : ""}`}
+      >
+        <AnimatePresence initial={false} mode="popLayout">
+          {sidebarCollapsed ? (
+            <motion.div
+              key="collapsed"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration }}
+              className="flex h-full w-16 flex-col items-center gap-1 py-3"
+            >
             <Logo variant="mark" height={28} priority />
             <Tooltip label="Expand sidebar">
               <IconButton label="Expand sidebar" onClick={toggleSidebar} noTitle>
@@ -191,27 +203,27 @@ export default function Sidebar() {
                 <Avatar name={user.name} />
               </UserMenu>
             </div>
-          </motion.aside>
-        ) : (
-          <motion.aside
-            key="full"
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -10 }}
-            transition={{ duration }}
-            aria-label="Sidebar"
-            className="hidden w-65 shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar md:flex"
-          >
-            <SidebarContent
-              topRight={
-                <IconButton label="Collapse sidebar" onClick={toggleSidebar}>
-                  <PanelLeftIcon />
-                </IconButton>
-              }
-            />
-          </motion.aside>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="full"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration }}
+              className="flex h-full w-65 flex-col overflow-y-auto"
+            >
+              <SidebarContent
+                topRight={
+                  <IconButton label="Collapse sidebar" onClick={toggleSidebar}>
+                    <PanelLeftIcon />
+                  </IconButton>
+                }
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.aside>
 
       {/* Phone drawer: the same sidebar, sliding in over the page. */}
       <AnimatePresence>
@@ -226,10 +238,10 @@ export default function Sidebar() {
           >
             <div aria-hidden="true" className="absolute inset-0 bg-panel/60" onClick={closeDrawer} />
             <motion.aside
-              initial={{ x: -32 }}
+              initial={{ x: "-100%" }}
               animate={{ x: 0 }}
-              exit={{ x: -32 }}
-              transition={{ duration }}
+              exit={{ x: "-100%" }}
+              transition={{ duration, ease: "easeOut" }}
               aria-label="Sidebar"
               className="absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-line bg-sidebar shadow-soft"
             >

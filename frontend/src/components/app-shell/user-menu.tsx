@@ -34,7 +34,7 @@ export default function UserMenu({ name, email, onLogout, compact = false, child
     >
       {open && (
         <div
-          className={`absolute bottom-full left-0 z-40 mb-2 rounded-card border border-line bg-raised p-2 shadow-soft ${
+          className={`menu-pop absolute bottom-full left-0 z-40 mb-2 rounded-card border border-line bg-raised p-2 shadow-soft ${
             compact ? "w-56" : "w-full"
           }`}
         >

@@ -3,12 +3,14 @@
 // The main sections of the app, at the top of the sidebar. One list serves the open sidebar, the
 // narrow collapsed strip (icons with tooltips) and the phone drawer.
 
+import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { BookIcon, ChatIcon, FolderIcon, MemoryIcon } from "@/components/icons";
 import { useMemoryState } from "@/components/memory/memory-provider";
+import { useDuration } from "@/components/motion/safe-motion";
 
 // Reports and Admin (later steps) are added here, after Projects.
 const ITEMS = [
@@ -37,6 +39,12 @@ export default function Nav({ compact = false, onNavigate }: { compact?: boolean
   const pathname = usePathname();
   const { attention } = useMemoryState(); // conflicts to review plus memories that need a check
   const badgeFor = (href: string) => (href === "/memory" ? attention : 0);
+  const duration = useDuration(0.2);
+  const id = useId(); // the docked sidebar and the drawer each have their own highlight
+  // The teal background of the current section: one element that slides to the new place.
+  const highlight = (
+    <motion.span aria-hidden="true" layoutId={`nav-${id}`} transition={{ duration }} className="absolute inset-0 rounded-control bg-accent-soft" />
+  );
   return (
     <nav aria-label="Main">
       <ul className={compact ? "flex flex-col items-center gap-1" : "space-y-0.5"}>
@@ -52,10 +60,11 @@ export default function Nav({ compact = false, onNavigate }: { compact?: boolean
                     aria-label={badge > 0 ? `${label} (${badge} need attention)` : label}
                     aria-current={active ? "page" : undefined}
                     className={`relative inline-flex size-10 items-center justify-center rounded-control ${
-                      active ? "bg-accent-soft text-accent" : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                      active ? "text-accent" : "text-ink-muted hover:bg-surface-hover hover:text-ink"
                     }`}
                   >
-                    <Icon className="size-5" />
+                    {active && highlight}
+                    <Icon className="relative size-5" />
                     {badge > 0 && (
                       <span
                         aria-hidden="true"
@@ -70,12 +79,13 @@ export default function Nav({ compact = false, onNavigate }: { compact?: boolean
             );
           }
           return (
-            <li key={href} className={`relative rounded-control ${active ? "bg-accent-soft" : "hover:bg-surface-hover"}`}>
+            <li key={href} className={`relative rounded-control ${active ? "" : "hover:bg-surface-hover"}`}>
+              {active && highlight}
               <Link
                 href={href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-10 items-center gap-2.5 rounded-control px-3 text-sm ${active ? "font-semibold text-accent" : "text-ink"}`}
+                className={`relative flex min-h-10 items-center gap-2.5 rounded-control px-3 text-sm ${active ? "font-semibold text-accent" : "text-ink"}`}
               >
                 <Icon className={`size-4 shrink-0 ${active ? "text-accent" : "text-ink-muted"}`} />
                 <span className="flex-1 truncate">{label}</span>

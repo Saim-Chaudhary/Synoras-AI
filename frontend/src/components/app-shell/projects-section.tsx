@@ -3,10 +3,12 @@
 // The Projects part of the sidebar: my projects, a "+" to create one, and a link to all of them
 // (UC-5). It looks and behaves like the chat list: the open project has the amber marker.
 
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { ChevronDownIcon, ChevronRightIcon, FolderIcon, PlusIcon } from "@/components/icons";
+import { useDuration } from "@/components/motion/safe-motion";
 import { useProjects } from "@/components/projects/projects-provider";
 import { usePersistedBoolean } from "@/lib/use-persisted";
 
@@ -14,6 +16,7 @@ export default function ProjectsSection({ onNavigate }: { onNavigate?: () => voi
   const { projects, status, errorMessage, refresh } = useProjects();
   const pathname = usePathname();
   const [open, setOpen] = usePersistedBoolean("synoras_projects_open", true);
+  const duration = useDuration(0.2);
 
   return (
     <section aria-label="Your projects">
@@ -38,8 +41,15 @@ export default function ProjectsSection({ onNavigate }: { onNavigate?: () => voi
         </Link>
       </div>
 
+      <AnimatePresence initial={false}>
       {open && (
-        <div>
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration }}
+          className="overflow-hidden"
+        >
           {status === "loading" && <p className="px-3 py-2 text-sm text-ink-muted">Loading projects...</p>}
 
           {status === "error" && (
@@ -85,8 +95,9 @@ export default function ProjectsSection({ onNavigate }: { onNavigate?: () => voi
             </ul>
           )}
 
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </section>
   );
 }

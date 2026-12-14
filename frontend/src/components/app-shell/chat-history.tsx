@@ -139,7 +139,7 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
         <div
           role="menu"
           aria-label={`Options for ${chat.title}`}
-          className={`absolute right-1 z-20 w-40 rounded-card border border-line bg-raised p-1 shadow-soft ${
+          className={`menu-pop absolute right-1 z-20 w-40 rounded-card border border-line bg-raised p-1 shadow-soft ${
             openUp ? "bottom-full mb-1" : "top-full mt-1"
           }`}
         >
