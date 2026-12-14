@@ -10,6 +10,7 @@ The LangChain clients would retry rate limits on their own, so we set their retr
 do the retrying here, where it is easy to see.
 """
 
+import logging
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -26,6 +27,8 @@ from app.core.config import Settings, get_settings
 from app.routing.pricing import estimate_cost
 from app.routing.think_filter import ThinkFilter, strip_think
 from app.routing.types import ModelCallError, Tier
+
+logger = logging.getLogger(__name__)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 MAX_OUTPUT_TOKENS = 2048  # reasoning models spend tokens "thinking", so leave room
@@ -161,6 +164,38 @@ def _text_of(response) -> str:
     return (response.text or "").strip()
 
 
+def _log_local_timing(settings, model, response, total: float, first: float | None, visible: int) -> None:
+    """One line about a local reply, only when OLLAMA_DEBUG_TIMING is on. Never any message text.
+
+    Ollama has no separate count of thinking tokens: output_tokens includes them. Many output
+    tokens for a few visible characters means the model was thinking.
+    """
+    if not settings.ollama_debug_timing:
+        return
+    data = getattr(response, "response_metadata", None) or {}
+
+    def seconds(value: float | None) -> str:
+        return "-" if value is None else f"{value:.2f}s"
+
+    def from_ns(key: str) -> str:  # Ollama sends its durations in nanoseconds
+        return seconds(data[key] / 1e9 if data.get(key) is not None else None)
+
+    # warning, not debug: the app sets up no logging, so anything lower would not be printed
+    logger.warning(
+        "Ollama timing: model=%s think=%s first_text=%s total=%s load=%s prompt_time=%s "
+        "prompt_tokens=%s output_tokens=%s visible_chars=%s",
+        settings.ollama_model,
+        getattr(model, "reasoning", None),
+        seconds(first),
+        seconds(total),
+        from_ns("load_duration"),
+        from_ns("prompt_eval_duration"),
+        data.get("prompt_eval_count", "-"),
+        data.get("eval_count", "-"),
+        visible,
+    )
+
+
 def call_model(
     tier: Tier,
     prompt: str | list,
@@ -194,6 +229,7 @@ def call_model(
     text = _text_of(response)
     if tier is Tier.LOCAL:
         text = strip_think(text)
+        _log_local_timing(settings, model, response, seconds, None, len(text))
     if not text:
         raise ModelCallError(
             "other",
@@ -286,6 +322,7 @@ class StreamedReply:
         model = (self._factory or build_model)(self.tier, self.settings)
         started = self._started = time.perf_counter()
         full = None  # the chunks added together: the token counts are at the end of it
+        first = None  # seconds until the first visible piece
 
         for attempt in range(MAX_RETRIES + 1):
             stream = None
@@ -298,6 +335,8 @@ class StreamedReply:
                     full = chunk if full is None else full + chunk
                     piece = think.feed(chunk.text) if think else chunk.text
                     if piece:
+                        if first is None:
+                            first = time.perf_counter() - started
                         self.text += piece
                         yield piece
                 rest = think.flush() if think else ""
@@ -319,6 +358,8 @@ class StreamedReply:
 
         seconds = round(time.perf_counter() - started, 3)
         text = self.text.strip()
+        if self.tier is Tier.LOCAL:  # before the empty check: an all-thinking answer must show up too
+            _log_local_timing(self.settings, model, full, seconds, first, len(text))
         if not text:
             raise ModelCallError(
                 "other",

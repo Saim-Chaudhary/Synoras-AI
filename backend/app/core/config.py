@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     # A small PC loads and runs a local model slowly, so it gets longer than the cloud models.
     ollama_timeout_seconds: int = 120
+    # On: every local reply prints one timing line in the server terminal (no message text).
+    ollama_debug_timing: bool = False
 
     # Documents (knowledge base). Uploaded files are kept on disk in upload_dir; the database
     # keeps only their path.
