@@ -666,3 +666,18 @@ Seven more small inconsistencies are listed at the bottom of `docs/spec-changes.
 - The mascot beside the newest reply is the live one (it replaces the one under the messages). Older replies show a still one.
 - `frontend/scripts/contrast.mjs` did not exist before; it was written for this work.
 - Fixed on the way: with reduced motion on, the login pages threw a hydration error (the server could not know the setting). `lib/use-still-motion.ts` makes the first draw match.
+
+### A65. The documents menu beside the message box
+- **Status:** Approved (by you, 2026-12-14, in two steps: the pill, then the list).
+- **Decision:** our own menu instead of a `<select>`, because the browser draws a select's list and CSS cannot restyle it. It does its own keyboard work (arrows, Home, End, Enter, Escape, Tab) and uses the menu roles with ticks. "Selected documents" opens a checklist inside it; the separate Choose button is gone.
+- **Outline:** the pill uses the light `line` colour, an exception to the 3:1 edge: the icon and text identify the control, and the focus ring stays.
+
+### A66. Sidebar animations
+- **Status:** Approved (by you, 2026-12-14).
+- **Decision:** one sidebar frame that changes width (260 to 64 px) with its two contents cross-fading; the phone drawer slides fully from the left; the teal highlight of the main navigation slides (`motion` layoutId); the Projects list unfolds; the chat and account menus fade in; hover colours ease. About 0.15 to 0.22 s, none under reduced motion.
+- **Exception:** the width and the list height are animated, beyond the "transform and opacity only" rule, because the page has to follow smoothly (the prototype does the same).
+- **Right side panel (added the same day, approved by you):** beside the chat its width grows from 0 to 288 px so the chat moves with it; on narrower screens it slides in from the right. The content keeps its full width, so the graph is not redrawn on every frame. The tab highlight slides and the tab content fades.
+
+### A67. The new chat screen's entrance
+- **Status:** Approved (by you, 2026-12-14).
+- **Decision:** mascot, greeting, question and the three ideas come in one after another in about half a second, with plain CSS (`rise-in`, `pop-in` in `globals.css`); the message box does not move; none under reduced motion. The word-by-word blur greeting (Motion Primitives `text-effect`, A29) is removed.

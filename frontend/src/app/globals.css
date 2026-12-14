@@ -295,6 +295,43 @@ html {
   }
 }
 
+/* Sidebar polish (A66): colours ease on hover, and a menu fades in while growing a little. */
+aside :is(a, button) {
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+.menu-pop {
+  animation: menu-pop 0.15s ease-out;
+}
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* The new chat screen (A67): the parts come in one after another. "backwards" keeps a part
+   hidden while it waits for its turn; under reduced motion nothing waits and nothing moves. */
+.rise-in {
+  animation: rise-in 0.4s ease-out backwards;
+}
+.pop-in {
+  animation: pop-in 0.35s ease-out backwards;
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
 /* The dotted ground behind the knowledge graph. */
 .dot-grid {
   background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 18px 18px;

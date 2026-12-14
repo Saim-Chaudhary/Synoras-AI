@@ -165,3 +165,6 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [ ] Check documents, graph and memory with your own real data (Ollama and the worker were not running)
 - [ ] 8 npm advisories in the lint tooling (`npm audit`)
 - [ ] The side panel's Memories tab is still the old placeholder ("No memories yet")
+- [x] Documents menu in the message box: pill and our own list (A65)
+- [x] Sidebar and right side panel animations (A66)
+- [x] New chat screen entrance (A67)

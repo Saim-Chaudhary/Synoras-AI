@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { motion, type Variants } from "motion/react";
 
 import { AnimatedGroup } from "@/components/motion-primitives/animated-group";
-import { TextEffect } from "@/components/motion-primitives/text-effect";
 import { useStillMotion } from "@/lib/use-still-motion";
 
 // Small helpers around the "motion" library (decisions A29), so every animation in the app
@@ -44,29 +43,6 @@ export function Appear({ appear, children }: { appear: boolean; children: ReactN
     >
       {children}
     </motion.div>
-  );
-}
-
-// The empty-chat greeting: the words fade in one by one (Motion Primitives "Text Effect"). Same
-// structure under reduced motion, just no movement. Screen readers get the whole sentence at once.
-const STILL_TEXT: { container: Variants; item: Variants } = {
-  container: { hidden: { opacity: 1 }, visible: { opacity: 1 } },
-  item: { hidden: { opacity: 1, y: 0, filter: "blur(0px)" }, visible: { opacity: 1, y: 0, filter: "blur(0px)" } },
-};
-
-export function Greeting({ text, className }: { text: string; className?: string }) {
-  const reduced = useStillMotion();
-  return (
-    <TextEffect
-      as="h1"
-      per="word"
-      preset="fade-in-blur"
-      speedSegment={0.9}
-      variants={reduced ? STILL_TEXT : undefined}
-      className={className}
-    >
-      {text}
-    </TextEffect>
   );
 }
 

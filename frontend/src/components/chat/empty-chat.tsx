@@ -7,7 +7,6 @@ import { BulbIcon, CalendarIcon, CodeIcon } from "@/components/icons";
 import { EmptyChatArt } from "@/components/illustrations/empty-states";
 import Mascot from "@/components/mascot/mascot";
 import { useShowMascot } from "@/components/mascot/use-show-mascot";
-import { Greeting } from "@/components/motion/safe-motion";
 
 function greetingFor(hour: number): string {
   if (hour < 12) return "Good morning";
@@ -31,18 +30,18 @@ export default function EmptyChat() {
 
   return (
     <div className="flex flex-col items-center px-2 pb-6 text-center">
+      {/* one after another, from the top: mascot, greeting, question, then the ideas below */}
       {showMascot ? (
-        <div data-gesture="wave">
+        <div className="pop-in" data-gesture="wave">
           <Mascot size={96} interactive />
         </div>
       ) : (
-        <EmptyChatArt className="h-24 w-auto" />
+        <EmptyChatArt className="pop-in h-24 w-auto" />
       )}
-      <Greeting
-        text={`${greeting}, ${firstName}`}
-        className="mt-7 font-display text-[clamp(24px,3.2vw,32px)] font-bold leading-tight text-ink"
-      />
-      <p className="mt-1 text-[15.5px] text-ink-muted">How can I help you today?</p>
+      <h1 className="rise-in mt-7 text-[clamp(24px,3.2vw,32px)] font-bold leading-tight text-ink [animation-delay:80ms]">
+        {greeting}, {firstName}
+      </h1>
+      <p className="rise-in mt-1 text-[15.5px] text-ink-muted [animation-delay:150ms]">How can I help you today?</p>
     </div>
   );
 }
@@ -51,8 +50,8 @@ export default function EmptyChat() {
 export function Starters({ onPick }: { onPick: (text: string) => void }) {
   return (
     <ul className="mt-3 grid gap-2.5 sm:grid-cols-3">
-      {STARTERS.map(({ text, icon: Icon }) => (
-        <li key={text}>
+      {STARTERS.map(({ text, icon: Icon }, index) => (
+        <li key={text} className="rise-in" style={{ animationDelay: `${220 + index * 70}ms` }}>
           <button
             type="button"
             onClick={() => onPick(text)}
