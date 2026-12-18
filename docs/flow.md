@@ -386,3 +386,11 @@ Not built yet.
 3. Every proposal passes `guard.py` (quote really there, task_done only for a real task the user said works, no secrets or code, no repeats) and is stored as a **pending suggestion**. The chat is marked read. A failed run is recorded, not marked read, and tried once more later.
 4. Progress tab: Accept / Edit / Reject. Accept runs the normal task code (`update_task`, `create_task`) or saves a fact; reject keeps the hash. Then `state.request` rewrites the plain project state at once and queues the model version (`tracking.state`), which is checked in code.
 5. The next message in a chat **of that project**: `chat_stream._project_state` adds open tasks, decisions, tech and what is built (cut to about 400 tokens) to the system prompt and sends `project_state_used` (chip "Using project notes"). Other projects and normal chats never get it.
+
+## Logout, sessions and the Account page (A79 to A82)
+1. Login or register: the token carries the user's `token_version` and a random `jti`.
+2. Every request: `get_current_session` decodes it, loads the user, refuses a deactivated account, a different `token_version`, or a `jti` found in `revoked_tokens`. The streamed chat uses the same check when the stream starts.
+3. Log out (user menu): the browser sends the stop event, calls `POST /auth/logout` (the `jti` is stored), clears its `synoras_*` data and loads `/login`. Log out of all devices and change password add 1 to `token_version` instead.
+4. Any 401: `sessionEnded()` clears the same data and goes to `/login` with "You were signed out." (not when already on a login page).
+5. Login with a wrong password: user row counted, or for an email without an account a hashed row in `login_throttle`; the 5th wrong starts 15 minutes of 423 for both.
+6. Delete account: password (counted like a login) and the word DELETE, one `DELETE FROM users` (cascades), then the folder `uploads/<id>`, then the browser clears itself and loads `/login`.

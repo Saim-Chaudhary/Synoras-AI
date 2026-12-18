@@ -231,7 +231,7 @@ cd ../frontend
 npm install
 ```
 
-Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend. The newest migration (0014) adds the tables for project tracking (the worker must be restarted: it runs the analysis of project chats).
+Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend. The newest migration (0015) adds sessions for logout (`users.token_version`, `users.created_at`, tables `revoked_tokens` and `login_throttle`); migration 0014 added project tracking (the worker must be restarted: it runs the analysis of project chats).
 
 ## Where to open it
 
@@ -290,7 +290,7 @@ Backend, from `backend/`:
 uv run pytest
 ```
 
-The tests use fake models, so no keys or tokens are needed. Some tests use the real database: start the containers first, or those tests are skipped. The backend lint (ruff) is set up for the memory code only: `uv run ruff check app/memory app/models/memory.py app/api/memories.py app/schemas/memory.py app/core/clock.py tests/test_memory_*.py tests/memory_helpers.py app/tracking app/models/tracking.py app/api/tracking.py app/schemas/tracking.py tests/tracking_helpers.py tests/test_tracking_*.py` (from `backend/`).
+The tests use fake models, so no keys or tokens are needed. Some tests use the real database: start the containers first, or those tests are skipped. The backend lint (ruff) is set up for the memory code only: `uv run ruff check app/memory app/models/memory.py app/api/memories.py app/schemas/memory.py app/core/clock.py tests/test_memory_*.py tests/memory_helpers.py app/tracking app/models/tracking.py app/api/tracking.py app/schemas/tracking.py tests/tracking_helpers.py tests/test_tracking_*.py` (from `backend/`). The login and account code has its own check: `uv run ruff check app/api/account.py app/api/auth.py app/api/deps.py app/services/account_service.py app/services/auth_service.py app/core/security.py app/schemas/auth.py tests/test_account.py tests/account_helpers.py`.
 
 Frontend, from `frontend/`:
 
@@ -357,3 +357,10 @@ The requirements and design are in [`docs/spec/`](docs/spec/) (Scope, SRS, SDD).
 ---
 
 <p align="center"><sub>Final year project, COMSATS Sahiwal.</sub></p>
+
+## Logout and account
+
+- `POST /auth/logout` ends the session of the token you send (the server remembers it as revoked until it would have expired). `POST /auth/logout-all` ends every session of the user.
+- `GET /auth/me`, `PATCH /auth/me` (name only), `POST /auth/change-password` (returns a new token for this device, ends the others), `GET /account/overview` (counts for the Account page), `DELETE /account` (password and the word DELETE; removes the user and all their data, and their uploaded files). All of them only work on the account of the token.
+- Five wrong passwords in a row (login, change password or delete account) lock the account for 15 minutes; an email that does not exist behaves the same, so the lock does not reveal which emails are registered.
+- In the app: the account menu (bottom of the sidebar) has Profile (`/account`) and Log out.

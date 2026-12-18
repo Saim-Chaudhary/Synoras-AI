@@ -190,3 +190,16 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [ ] Try it with a real project of yours and tune the prompt in `backend/app/tracking/analysis.py`
 - [ ] "Using project notes" is not kept after a reload; project documents and project memory are still not built
 - [ ] Groq's daily limit is shared with memory and the graph: tracking uses at most `PROJECT_TRACKING_MAX_RUNS_PER_DAY` readings
+
+## Logout and Account page (A79 to A82, 2026-12-18)
+- [x] Migration 0015 (`users.token_version`, `users.created_at`, tables `revoked_tokens` and `login_throttle`); real logout, log out of all devices, change password with other sessions ended, name change, `GET /account/overview`, `DELETE /account`
+- [x] FR-2 checked: the lock worked, but leaked which emails exist; fixed (A80)
+- [x] Frontend: user menu with Profile and Log out, `/account`, `lib/session.ts` cleanup, 401 handling without a loop, Back and other-tab handling
+- [x] 757 backend tests (43 new in `tests/test_account.py`, none skipped); ruff clean on the new files and the memory code; frontend lint, `tsc` and build pass; contrast unchanged (no token changed)
+- [x] Real check in a browser with throwaway demo users (deleted afterwards): register, menu, Profile, name, password (wrong then right), logout, Back, old token refused, login, log out of all devices (second session refused), garbage token ("You were signed out"), lockout (real and unknown email identical), dark theme, 390 px width, delete account and the rows gone
+- [ ] On the second laptop: pull, `uv sync`, `uv run alembic upgrade head`, restart the API (and the worker), `npm install`, `npm run dev`
+- [ ] Not built: email change, avatar upload, two-factor, password reset by email, a rate limit on registering. The browser check did not upload documents (the file removal is covered by a test)
+
+## Layout pass on all pages (A83, 2026-12-18)
+- [x] Account menu, Account page, Projects (list, new, overview, Tasks, Notes, Progress), Memory and Knowledge Base use the same frame, header, flat rows and underline tabs; checked in a real browser in light and dark with a throwaway demo user (deleted afterwards); `tsc`, lint and build pass; no colour token changed
+- [ ] Not changed on purpose: the chat screen. Not checked at 390 px for the pages of this pass (only the Account page was); the Graph tab and the document rows inside Knowledge Base were restyled only at their outer frame

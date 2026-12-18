@@ -734,3 +734,28 @@ Seven more small inconsistencies are listed at the bottom of `docs/spec-changes.
 
 ### A78. Settings
 - `PROJECT_TRACKING_PROVIDER` (not set = `MEMORY_EXTRACTION_PROVIDER`; empty = off), `_MAX_RUNS_PER_DAY`, `_QUIET_MINUTES`, `_MIN_NEW_MESSAGES`, `_RETRY_MINUTES`, `_MAX_MESSAGES_PER_RUN`, `_MAX_FACTS`, `_MAX_PENDING`, `_STATE_DEBOUNCE_SECONDS`, `_PROMPT_TOKENS`. With groq the chat text (no code blocks, no secrets) is sent to Groq.
+
+## Logout and the Account page (A79 to A82, 2026-12-18)
+
+### A79. Sessions: how logout really ends a token
+- The login token is a JWT checked on every request (`get_current_session` in `api/deps.py`). It now carries `ver` (the user's `token_version`) and `jti` (its own id). A token is refused when `ver` differs from `users.token_version`, or when its `jti` is in `revoked_tokens`.
+- **Log out** (`POST /auth/logout`) writes the token's `jti` in `revoked_tokens` (kept until the token would have expired anyway, expired rows are deleted at each logout). Other devices stay signed in. **Log out of all devices** (`POST /auth/logout-all`) and **change password** add 1 to `token_version`. A token made before this feature has neither claim: it still works (`ver` counts as 0) and its logout ends every session, because it cannot be named.
+- Smallest design that fits the stateless JWT: one column, one small table, one extra lookup per request (a primary key read). No session table, no refresh tokens.
+- Browser: `lib/session.ts` clears every `synoras_*` key except the device preferences (theme, mascot, sidebar, project list folding), sends a stop event to the chat, and leaves with a **full page load** to `/login`, so React's cached chats, memories and projects are thrown away. A 401 anywhere (`authFetch`, the chat stream) does the same with the message "You were signed out." and never redirects when already on a login page (no loop). A logout in another tab (storage event) and Back from the browser cache (`pageshow`) are handled in `useRequireAuth`.
+- `users.created_at` ("Member since") was added at the same time; existing accounts get the date of their first chat.
+
+### A80. FR-2: the lock no longer reveals which emails exist
+- The lock (5 wrong in a row, 15 minutes) was already there, but only a real email ever answered "locked": five guesses then showed whether an email was registered. Now an email without a usable account is counted too, in `login_throttle` (stored as a SHA-256 hash, rows older than a day are deleted when a new one is made), with the same slow password work, the same 401 five times, then the same 423. `authenticate` reads the time from `app/core/clock.py`, so tests use the fake clock. Registering still answers "Email already used" (UC-1 says so; a rate limit for that is not built).
+
+### A81. Account page and deleting the account
+- `/account`: initials avatar (no pictures), name (trimmed, 1 to 100, no control characters), email read-only, role, member since, change password, "Your data" counts (one endpoint, four COUNTs), the memory switch (same component as the Memory page), log out of all devices, danger zone.
+- **Change password** and **delete account** need the current password. A wrong one counts like a wrong login (the same counter, so 5 in a row lock the account for 15 minutes: a stolen session cannot guess the password here). The answer is **400**, not 401, because the browser takes 401 as "signed out". The new password follows BR-10 (8 characters) and must differ from the old one. The changing device gets a new token; every other session ends.
+- **Delete account** (`DELETE /account` with `{password, confirm: "DELETE"}`): no user id in the address, it is always the token's owner. One `DELETE FROM users`; every table of a user already points at `users` with ON DELETE CASCADE, so chats, messages, documents, chunks, graph, collections, memories, versions, summaries, projects, tasks, notes and tracking data go in one transaction. Then `uploads/<user_id>/` is removed (only that folder). Queued jobs find nothing and do nothing (checked by a test; a job that raced the delete cannot write, the foreign keys refuse it).
+
+### A82. Tests that keep the delete honest
+- `tests/account_helpers.py` fills one row in **every** table from the model list, so a table added later is filled too and the test fails until the table is cleaned up.
+
+### A83. One page layout for every page except chat (2026-12-18)
+- Same frame and header everywhere: `components/page/page-frame.tsx` (`PageFrame` width default/narrow/wide, `PageHeader` with a 30 px title, a line of explanation and the main actions on the right, `EmptyState` without a box). The Account page's `Section` (title and explanation left, content right, thin line between) is the pattern for settings-like pages.
+- Cards are gone from lists: Projects, project chats, notes, documents and memories are rows between two thin lines. Tabs are underline tabs (Memory, Knowledge Base, the project tabs), not a grey pill. The memory summary is a tinted block, the danger zones are a line and a red title. The Tasks board keeps its columns (a board needs them) but without borders. Forms that open in place keep a bordered panel. The shared `tracking-card` and `tracking-list` classes were flattened for the Progress tab. No behaviour changed.
+- The account menu (sidebar) is a card with name, email, Profile and Log out; "Show mascot" moved to a Preferences row on the Account page (`components/switch.tsx` is the shared switch).
