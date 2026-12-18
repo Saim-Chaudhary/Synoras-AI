@@ -12,9 +12,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.security import TokenError, decode_access_token
+from app.core.security import TokenClaims, TokenError, decode_token
 from app.db.session import get_db
-from app.models.user import User
+from app.models.user import RevokedToken, User
 
 # Shows the "Authorize" button on /docs. auto_error=False so that WE answer a missing token
 # with a clear 401 (FastAPI's own answer for "no token" has changed between versions).
@@ -30,24 +30,35 @@ def unauthorized(message: str) -> HTTPException:
     )
 
 
-def get_current_user(
+def get_current_session(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
-) -> User:
-    """Read the token, find the user, and refuse everything that is not a valid active account."""
+) -> tuple[User, TokenClaims]:
+    """Read the token, find the user, and refuse everything that is not a valid live session."""
     if credentials is None:
         raise unauthorized("Not authenticated")
     try:
-        user_id = decode_access_token(credentials.credentials, settings)
+        claims = decode_token(credentials.credentials, settings)
     except TokenError:
         raise unauthorized("Invalid or expired token") from None
 
-    user = db.get(User, user_id)
+    user = db.get(User, claims.user_id)
     # Checked on every request, so deactivating an account stops its old tokens too.
     if user is None or user.status != "Active":
         raise unauthorized("Invalid or expired token")
-    return user
+    # "Log out of all devices" and a password change add 1 to token_version: older tokens end here.
+    if claims.version != user.token_version:
+        raise unauthorized("Invalid or expired token")
+    # One device signed out: its token id is on the list until the token would have expired.
+    if claims.jti and db.get(RevokedToken, claims.jti) is not None:
+        raise unauthorized("Invalid or expired token")
+    return user, claims
+
+
+def get_current_user(session: tuple[User, TokenClaims] = Depends(get_current_session)) -> User:
+    """The logged-in user (any endpoint that needs a login depends on this)."""
+    return session[0]
 
 
 def require_admin(user: User = Depends(get_current_user)) -> User:

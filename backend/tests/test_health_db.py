@@ -90,4 +90,6 @@ def test_users_table_has_the_columns_from_the_sdd(real_database):
         "auto_memory",
         "failed_attempts",
         "locked_until",
+        "token_version",  # decisions A79: ends all sessions
+        "created_at",  # "Member since" on the Account page
     }

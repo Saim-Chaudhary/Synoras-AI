@@ -1,6 +1,7 @@
 """The shape of the data going in and out of the /auth endpoints."""
 
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
@@ -42,6 +43,7 @@ class UserResponse(BaseModel):
     role: str
     status: str
     auto_memory: bool
+    created_at: datetime  # "Member since"
 
 
 class TokenResponse(BaseModel):
@@ -53,3 +55,36 @@ class RegisterResponse(TokenResponse):
     """After registering the user is logged in (SRS UC-1 POST-1), so a token comes with the user."""
 
     user: UserResponse
+
+
+class NameChange(BaseModel):
+    """PATCH /auth/me. Same rule as at registration, and no line breaks or other control characters."""
+
+    name: Name
+
+    @field_validator("name")
+    @classmethod
+    def no_control_characters(cls, value: str) -> str:
+        if any(ord(char) < 32 or ord(char) == 127 for char in value):
+            raise ValueError("Name cannot contain line breaks or control characters")
+        return value
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    new_password: str = Field(max_length=MAX_PASSWORD_LENGTH)  # "too short" is checked in the service
+
+
+class AccountDeletion(BaseModel):
+    password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    confirm: Literal["DELETE"]  # the person has to type the word
+
+
+class AccountOverview(BaseModel):
+    """Cheap counts for the "Your data" card."""
+
+    chats: int
+    documents: int
+    memories: int
+    projects: int
+    memory_enabled: bool
