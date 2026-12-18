@@ -1,359 +1,382 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Synoras AI" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="frontend/public/logo-full-dark.svg">
+    <img src="frontend/public/logo-full.svg" alt="Synoras AI" width="340">
+  </picture>
 </p>
 
+<p align="center"><b>An AI assistant that picks the right model for each question, remembers you, and answers from your own documents.</b></p>
+
 <p align="center">
-  <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js">
-  <img src="https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React">
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+  <img src="https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.14">
   <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
-  <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/LangChain-1C3C3C?style=flat-square&logo=langchain&logoColor=white" alt="LangChain">
-  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL with pgvector">
   <img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis">
-  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/Celery-37814A?style=flat-square&logo=celery&logoColor=white" alt="Celery">
+  <img src="https://img.shields.io/badge/Ollama-000000?style=flat-square&logo=ollama&logoColor=white" alt="Ollama">
 </p>
 
 ---
 
+## Contents
+
+- [What is Synoras AI?](#what-is-synoras-ai)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [How it works](#how-it-works)
+- [Model tiers](#model-tiers)
+- [Tech stack](#tech-stack)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [Project structure](#project-structure)
+- [Testing and quality](#testing-and-quality)
+- [Troubleshooting](#troubleshooting)
+- [Roadmap](#roadmap)
+- [Documentation](#documentation)
+- [About](#about)
+
 ## What is Synoras AI?
 
-Synoras AI is a web app for chatting with AI, with **smart model routing**: each message goes to a model of the right size.
-Its **Knowledge Base** answers from your own documents using **graph retrieval**, and shows the sources.
-Its **long-term memory** keeps facts you told it, fades them with time and asks before changing one. **PDF reports** are part of the design and are still to be built.
+Synoras AI is a web app for chatting with an AI assistant.
+It rates every question and sends it to the cheapest model that can answer it: a small model on your own computer, or a bigger one in the cloud.
+It keeps long-term memory of facts you tell it, and it asks you before it changes one.
+It can also answer from your own documents, and it shows you the sources.
 
-### Status
+It is a final year university project, built and tested on a student laptop.
 
-| Built | Still to come |
-|---|---|
-| Register and login | Project memory (it comes with project documents) |
-| Chat | PDF reports |
-| Project workspaces (tasks, notes, project chats) and project tracking (suggested updates you accept, a project state added to that project's chats) | Admin pages |
-| Knowledge Base with graph retrieval | Project documents (upload inside a project) |
-| Memory: collects facts, fades with time, conflicts, the Memory page, and memory inside the chat | |
-| | The team of AI agents |
+## Features
 
-Details are in [`docs/progress.md`](docs/progress.md).
+**Smart routing**
+- A rule-based classifier rates each message Low, Medium or High.
+- Three tiers: Local (Ollama), Small cloud (Groq) and Strong cloud (OpenRouter).
+- If a tier fails or is not set up, the message moves to the next one. This never happens after the first word is shown.
+- A routing line under each answer shows the tier, the model, the time and the estimated cost.
 
-## Main features built so far
+**Chat**
+- Streamed answers with Stop, Regenerate and edit last message.
+- Markdown and code blocks, copy buttons, search, rename, delete and pin.
+- Attach files straight from the message box.
+- Clickable citations that open the source passage.
 
-- **Chat with routing.** A rule-based classifier rates each message and picks a model:
+**Knowledge base (GraphRAG)**
+- Upload PDF, TXT and Markdown files (up to 20 MB). Group them into collections.
+- Documents are split and embedded locally, then a knowledge graph of entities and relations is built from them.
+- Answers use graph retrieval together with the closest text pieces, only inside the scope you choose.
+- A graph view you can explore, filters, and a search page.
 
-  | Rating | Model tier | Runs on | Setting |
-  |---|---|---|---|
-  | Low | Local | your computer (Ollama) | `OLLAMA_MODEL` |
-  | Medium | Small cloud | Groq | `GROQ_MODEL` |
-  | High | Strong cloud | OpenRouter | `OPENROUTER_MODEL` |
+**Personal memory**
+- Facts come only from your own words (checked in code), after each reply, in the background.
+- Three types (stable, slow, fast) that fade over time at different speeds. An old memory is checked with you before it is used again.
+- A contradiction never overwrites anything: you choose keep old, use new or keep both.
+- A Memory page with a summary paragraph, search, edit, archive, history and restore. You can switch memory off.
 
-  Replies are streamed, with Stop, Regenerate, edit, search, rename, delete and pin.
-- **Knowledge Base.** Collections, documents (PDF, TXT, Markdown), a graph view you can explore, and search.
-- **Attach files in chat**, and choose which part of the Knowledge Base an answer may use.
-- **Cited sources** that you can click.
-- **Project workspaces** with a task board, notes and project chats.
-- **Pebble**, the mascot.
-- Light theme (default) and dark theme, a phone layout, keyboard support and reduced-motion support.
-- One design for every screen: colours, fonts and shapes are tokens in `frontend/src/app/globals.css`. The fonts (Figtree, Bricolage Grotesque, Newsreader, JetBrains Mono, all SIL OFL) are bundled, so the app needs no internet for them. `node scripts/contrast.mjs` (from `frontend/`) checks text contrast in both themes.
+**Projects**
+- A task board (To Do, In Progress, Done), notes, and chats that belong to a project.
+- **Project tracking:** chats of a project are read in the background and updates are *suggested* (task done, new task, decision, tool, solution). You accept, edit or reject each one.
+- Accepted items and the task board make a short project state, added to the chats of that project only.
+
+**Interface**
+- Light and dark themes, a phone layout, keyboard support and reduced-motion support.
+- One design system: colours, fonts and shapes are tokens in `frontend/src/app/globals.css`.
+
+## Screenshots
+
+<!--
+Add screenshots here (save them in docs/images/), for example:
+
+![Chat with the routing line](docs/images/chat-routing.png)
+![Knowledge base graph](docs/images/knowledge-graph.png)
+![Memory page with the summary](docs/images/memory.png)
+![Project Progress tab](docs/images/project-progress.png)
+![Dark theme](docs/images/dark-theme.png)
+-->
+
+_Screenshots will be added here._
+
+## How it works
+
+The whole system. Only PostgreSQL and Redis run in Docker.
+
+```mermaid
+flowchart LR
+    B["Browser"] --> N["Next.js frontend"]
+    N -->|"REST and streamed replies"| A["FastAPI backend"]
+    A --> R["Classifier and router"]
+    R --> L["Local model (Ollama)"]
+    R --> G["Small cloud (Groq)"]
+    R --> O["Strong cloud (OpenRouter)"]
+    A --> P[("PostgreSQL + pgvector")]
+    A -->|"queue jobs"| Q[("Redis")]
+    Q --> W["Celery worker"]
+    W --> P
+    W --> E["Ollama embeddings"]
+    W --> G
+```
+
+The path of one question:
+
+```mermaid
+flowchart TD
+    M["User sends a message"] --> C["Classify: Low, Medium or High"]
+    C --> T["Pick a tier (fall back if it fails)"]
+    T --> MEM["Add the top memories"]
+    MEM --> PRJ["In a project chat: add the project state"]
+    PRJ --> DOC["If a scope is chosen: graph retrieval over your documents"]
+    DOC --> ANS["Stream the answer with sources"]
+    ANS --> SAVE["Save the reply and the routing line"]
+    SAVE --> J1["Background: find new memories"]
+    SAVE --> J2["Background: read the project chat and suggest updates"]
+```
+
+## Model tiers
+
+| Tier | Default model | Where it runs | Used when | Cost |
+|---|---|---|---|---|
+| Local | `qwen3.5:0.8b` (development) or `qwen3.5:9b` | your computer, through Ollama | the message is rated Low | free (your hardware) |
+| Small cloud | `openai/gpt-oss-20b` | Groq | the message is rated Medium, or as a fallback | free plan, with a daily limit |
+| Strong cloud | `nvidia/nemotron-3-ultra-550b-a55b:free` | OpenRouter | the message is rated High | free model, with a daily limit |
+
+Model names come from `backend/.env`. An empty name means "not configured", and the router skips that tier. The routing line shows an *estimated* cost: what the same tokens would cost at the model's published price.
 
 ## Tech stack
 
 | Part | Used |
 |---|---|
-| Frontend | Next.js, React, TypeScript, Tailwind CSS, Cytoscape.js (graph) |
-| Backend | Python, FastAPI, SQLAlchemy, Alembic |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Cytoscape.js (graph), react-markdown |
+| Backend | Python 3.14, FastAPI, SQLAlchemy, Alembic, Pydantic |
 | AI | LangChain, LangGraph, Ollama, Groq, OpenRouter |
-| Data | PostgreSQL 18 + pgvector, Redis |
+| Data | PostgreSQL 18 with pgvector, Redis |
 | Background jobs | Celery |
-| Running locally | Docker (database and Redis only), uv, npm |
+| Tools | Docker (database and Redis only), uv, npm, pytest, ruff |
 
-## Requirements
+## Quick start
 
-Install these once:
+These steps are for **Windows** (PowerShell). On macOS or Linux the commands are the same, except where noted.
+
+### Prerequisites
 
 | Tool | Why | Get it |
 |---|---|---|
 | Git | download the project | <https://git-scm.com/downloads> |
 | Docker Desktop | runs PostgreSQL and Redis | <https://www.docker.com/products/docker-desktop/> |
-| uv | installs Python 3.14 and the backend libraries | <https://docs.astral.sh/uv/getting-started/installation/> |
-| Node.js 20.9 or newer (includes npm) | runs the frontend | <https://nodejs.org> |
+| uv | installs Python and the backend libraries | <https://docs.astral.sh/uv/getting-started/installation/> |
+| Node.js 20.9 or newer | runs the frontend | <https://nodejs.org> |
 | Ollama | runs the embedding model and the local chat model | <https://ollama.com> |
 
-The Ollama models:
+You also need a free [Groq](https://console.groq.com) API key. An [OpenRouter](https://openrouter.ai) key is optional.
 
-| Model | Used for | Which computer |
-|---|---|---|
-| `nomic-embed-text` | embeddings (needed for documents) | **every computer** |
-| `qwen3.5:0.8b` | local chat | a weak laptop |
-| `qwen3.5:9b` | local chat | the project PC |
-
-> **Use the same embedding model on every computer** (`nomic-embed-text`, 768 numbers). Changing it means indexing all documents again, and another size also needs a database migration.
-
-## First-time setup
-
-Do the steps in this order. The commands work in PowerShell.
-
-### 1. Download the project
+### 1. Clone
 
 ```bash
 git clone https://github.com/Saim-Chaudhary/Synoras-AI.git
 cd Synoras-AI
 ```
 
-If you already have the folder, get the newest code instead:
-
-```bash
-git pull
-```
-
 ### 2. Start the database and Redis
 
-Open Docker Desktop and wait until it is running. Then, from the project folder:
+Open Docker Desktop and wait until it runs. Then, from the project folder:
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d
 docker compose -f docker/docker-compose.yml ps
 ```
 
-The first time, Docker downloads the images. Wait until both services show `healthy`.
+Wait until both services show `healthy`. The database is on port **5433** (not 5432).
 
-### 3. Set up the backend
+### 3. Download the Ollama models
+
+```bash
+ollama pull nomic-embed-text
+ollama pull qwen3.5:0.8b
+```
+
+- `nomic-embed-text` is needed for documents and memory. Use the **same embedding model on every computer**.
+- `qwen3.5:0.8b` is for development on a weak laptop. On a stronger machine use `ollama pull qwen3.5:9b` and set `OLLAMA_MODEL=qwen3.5:9b`.
+
+### 4. Set up the backend
 
 ```bash
 cd backend
 Copy-Item .env.example .env      # macOS / Linux: cp .env.example .env
 uv sync
-```
-
-Copy the file **only once**: copying again overwrites your keys.
-
-Make a login secret:
-
-```bash
 uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
+Copy the file only once: copying again overwrites your keys.
 Open `backend/.env` in a text editor and fill in:
 
 | Setting | What to put |
 |---|---|
-| `JWT_SECRET` | the secret you just made (at least 32 characters; each computer uses its own) |
-| `GROQ_API_KEY` | your key from [console.groq.com](https://console.groq.com) |
-| `OPENROUTER_API_KEY` | your key from [openrouter.ai](https://openrouter.ai) (optional) |
-| `OLLAMA_MODEL` | `qwen3.5:0.8b` or `qwen3.5:9b`; leave empty to skip the local model |
-| `GROQ_MODEL`, `OPENROUTER_MODEL` | already filled in; change only if a model is no longer offered |
+| `JWT_SECRET` | the secret printed by the last command (at least 32 characters) |
+| `GROQ_API_KEY` | `your-groq-key` (placeholder: use your own) |
+| `OPENROUTER_API_KEY` | `your-openrouter-key` (optional) |
+| `OLLAMA_MODEL` | `qwen3.5:0.8b`, or leave empty to skip the local model |
 
-Leave the other lines as they are. They already match the Docker setup.
+Save the file as plain UTF-8 **without BOM** (do not write it with PowerShell's `Set-Content -Encoding utf8`). Never commit `.env`.
 
-Then build the database tables:
+Then create the database tables:
 
 ```bash
 uv run alembic upgrade head
 ```
 
-> `backend/.env` holds your keys. It is ignored by git: never commit it. Save it as plain UTF-8 **without BOM** (do not write it with PowerShell's `Set-Content -Encoding utf8`).
+### 5. Run the app
 
-### 4. Download the Ollama models
+Open four terminals. The first three are needed.
 
-```bash
-ollama pull nomic-embed-text
-ollama pull qwen3.5:0.8b         # on the project PC: ollama pull qwen3.5:9b
-```
+| Terminal | Folder | Command |
+|---|---|---|
+| 1. API | `backend` | `uv run fastapi dev app/main.py` |
+| 2. Worker | `backend` | `uv run celery -A app.workers.celery_app worker --pool=solo --loglevel=info` |
+| 3. Frontend | `frontend` | `npm install` (first time), then `npm run dev` |
+| 4. Clock (optional) | `backend` | `uv run celery -A app.workers.celery_app beat --loglevel=info` |
 
-### 5. Set up the frontend
-
-From the project folder (if you are still in `backend/`, run `cd ..` first):
-
-```bash
-cd frontend
-npm install
-```
-
-## Running the app
-
-First make sure Docker Desktop and Ollama are running, and start the containers from the project folder:
-
-```bash
-docker compose -f docker/docker-compose.yml up -d
-```
-
-Then open **three terminals**, each starting in the project folder.
-
-**Terminal 1: API**
-
-```bash
-cd backend
-uv run fastapi dev app/main.py
-```
-
-**Terminal 2: worker** (indexes documents and builds the graph)
-
-```bash
-cd backend
-uv run celery -A app.workers.celery_app worker --pool=solo --loglevel=info
-```
-
-**Terminal 3: frontend**
-
-```bash
-cd frontend
-npm run dev
-```
-
-**Terminal 4 (optional): the clock for the daily memory job**
-
-```bash
-cd backend
-uv run celery -A app.workers.celery_app beat --loglevel=info
-```
-
-> **About the worker**
-> - **Restart it after any backend code change** (`Ctrl+C`, then run the command again). Unlike the API, it does not reload by itself.
-> - `--pool=solo` is there because this project runs on Windows.
-> - **It also collects memories** after chat replies, and writes the summary at the top of the Memory page. Without the worker, chat works but nothing new is remembered and no summary is written.
-> - **The daily memory job** (marks old memories "needs a check") needs the clock in terminal 4. `worker --beat` is **not possible on Windows** (Celery refuses it). If you do not want a fourth terminal, run the job by hand or from Windows Task Scheduler: `uv run python -m app.workers.run_daily_memory_sweep` (from `backend/`). Nothing breaks if it never runs: memory age is also checked every time memories are read.
-> - **If it is not running**, uploaded documents stay on **Indexing** with the message "Waiting to be indexed. If this stays, check that the worker is running."
-
-To stop, press `Ctrl+C` in each terminal. To stop the containers (your data is kept):
-
-```bash
-docker compose -f docker/docker-compose.yml down
-```
-
-> **Never add `-v` to `down`.** It deletes the database data.
-
-### After you pull new code
-
-```bash
-cd backend
-uv sync
-uv run alembic upgrade head
-cd ../frontend
-npm install
-```
-
-Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend. The newest migration (0014) adds the tables for project tracking (the worker must be restarted: it runs the analysis of project chats).
-
-## Where to open it
+Then open:
 
 | What | Address |
 |---|---|
 | The app | <http://localhost:3000> |
-| API documentation (try the endpoints) | <http://127.0.0.1:8000/docs> |
+| API documentation | <http://127.0.0.1:8000/docs> |
 | Database check | <http://127.0.0.1:8000/health/db> |
 
-Open the app with `localhost`, not `127.0.0.1`: the backend only accepts the address in `FRONTEND_ORIGIN`. Create an account on first use.
+Use `localhost`, not `127.0.0.1`, for the app. Create an account on first use.
 
-The frontend looks for the API at `http://127.0.0.1:8000`. To change that, copy `frontend/.env.example` to `frontend/.env.local`, edit it, and restart `npm run dev`.
+### Good to know
 
-Some `/dev` endpoints are temporary test tools and are not all protected by a login. Use them only on your own computer.
+- **The worker is required for memory and tracking.** It collects memories, writes the memory summary, indexes documents, builds the graph and reads project chats. Without it chat still works, but nothing new is remembered and no suggestions appear.
+- **After a `git pull` or any backend code change, restart the API and the worker.** The worker does not reload by itself.
+- **Changes to `backend/.env` need a full restart** of the API and the worker.
+- **After a pull**, also run `uv sync` and `uv run alembic upgrade head` in `backend`, and `npm install` in `frontend`.
+- The optional clock runs the daily memory job. `celery worker --beat` does not work on Windows, so use terminal 4, or run `uv run python -m app.workers.run_daily_memory_sweep` once a day. Nothing breaks if it never runs.
+- To stop the containers (your data is kept): `docker compose -f docker/docker-compose.yml down`. **Never add `-v`**: it deletes the data.
 
-## Settings that matter
+## Configuration
 
-All are in `backend/.env`. Restart the API **and** the worker after changing them.
+All settings are in `backend/.env` (see `backend/.env.example`). Defaults below are the ones in `backend/app/core/config.py`.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `OLLAMA_MODEL` | `qwen3.5:0.8b` | local chat model; empty means "no local model" |
-| `OLLAMA_TIMEOUT_SECONDS` | `120` | how long to wait for the local model before using the cloud |
-| `OLLAMA_DEBUG_TIMING` | `false` | `true` prints a timing line for every local reply in the server terminal (no message text) |
+| `JWT_SECRET` | empty | signs login tokens; at least 32 characters; login does not work without it |
 | `GROQ_API_KEY`, `GROQ_MODEL` | key empty | the small cloud tier |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | key empty | the strong cloud tier (optional) |
+| `OLLAMA_MODEL` | empty in code, `qwen3.5:0.8b` in `.env.example` | the local chat model; empty means no local model |
+| `OLLAMA_TIMEOUT_SECONDS` | `120` | how long to wait for the local model |
+| `OLLAMA_DEBUG_TIMING` | `false` | `true` prints one timing line per local reply (never message text) |
+| `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | `nomic-embed-text`, `768` | keep the same on every computer |
 | `EXTRACTION_PROVIDER` | `groq` | who builds the knowledge graph: `groq`, `openrouter`, `ollama` or `router` |
-| `PROJECT_TRACKING_PROVIDER` | not set | who reads project chats and suggests updates (Projects, Progress tab): not set = same as `MEMORY_EXTRACTION_PROVIDER`, `groq`, `ollama` or empty (off). With groq the chat text (no code blocks, no secrets) is sent to Groq. Also `PROJECT_TRACKING_MAX_RUNS_PER_DAY` (30), `_QUIET_MINUTES` (5), `_MIN_NEW_MESSAGES` (4): see `.env.example` |
-| `MEMORY_EXTRACTION_PROVIDER` | `groq` | who writes memories from your messages: `groq` (the message is sent to Groq), `ollama` (stays on your computer) or empty (nothing is collected) |
-| `MEMORY_DECAY_STABLE`, `_SLOW`, `_FAST` | `0.001`, `0.005`, `0.03` | how fast a memory fades per day (half-lives about 693, 139 and 23 days) |
-| `MEMORY_THRESHOLD` | `0.5` | below this a memory needs a check and is not used in answers |
-| `MEMORY_RECHECK_PER_CHAT` | `2` | "is this still true?" questions in one chat |
-| `MEMORY_RESTATE_SIMILARITY`, `MEMORY_CONFLICT_SIMILARITY` | `0.90`, `0.75` | how alike a new fact and a stored one must be to count as "said again" or to be checked for a contradiction |
-| `MEMORY_SAME_CATEGORY_SIMILARITY`, `MEMORY_MAX_JUDGE_CALLS_PER_MESSAGE` | `0.55`, `3` | facts in the same category that are at least this alike are also checked for a contradiction; the most checks for one message |
-| `MEMORY_MIN_RELEVANCE` | `0.55` | a memory is added to an answer only if it is at least this similar to your message (0 = always the closest ones). Raise it if unrelated memories appear. Very short identity questions ("Who am I?") can score just below it and miss; measured numbers are in `docs/decisions.md` (A57) |
-| `MEMORY_SUMMARY_MIN_SECONDS` | `180` | after new memories, the summary on the Memory page is rewritten at most this often (a deleted or changed memory does not wait) |
+| `MEMORY_EXTRACTION_PROVIDER` | `groq` | who finds memories in your messages: `groq`, `ollama`, or empty (nothing is collected) |
+| `MEMORY_MIN_RELEVANCE` | `0.55` | a memory is added to an answer only if it is at least this similar to your message |
+| `MEMORY_THRESHOLD` | `0.5` | below this confidence a memory needs a check and is not used |
 | `MEMORY_TOP_K`, `MEMORY_MAX_PER_USER` | `5`, `200` | memories added to one answer, and the most one user can keep |
+| `PROJECT_TRACKING_PROVIDER` | not set | who reads project chats: not set means the same as `MEMORY_EXTRACTION_PROVIDER`; empty switches it off |
+| `PROJECT_TRACKING_MAX_RUNS_PER_DAY` | `30` | most readings per user per day |
+| `PROJECT_TRACKING_QUIET_MINUTES` | `5` | a chat is read after this long without a message |
+| `PROJECT_TRACKING_MIN_NEW_MESSAGES` | `4` | ...and only if it has at least this many new messages |
 | `MAX_UPLOAD_MB` | `20` | largest file |
 | `MAX_DOCUMENTS_PER_USER` | `200` | documents one user can keep |
-| `MAX_DOCUMENTS_PER_COLLECTION` | `50` | documents in one collection ("Unsorted" has no limit of its own) |
-| `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | `nomic-embed-text`, `768` | keep the same on every computer |
+| `MAX_DOCUMENTS_PER_COLLECTION` | `50` | documents in one collection |
+| `DATABASE_URL`, `REDIS_URL` | `127.0.0.1:5433`, `127.0.0.1:6379` | match the Docker setup |
+| `FRONTEND_ORIGIN` | `http://localhost:3000` | the only address allowed to call the API from a browser |
 
-**Without an OpenRouter key**, the app still works: High-rated messages are answered by the Groq model.
+The frontend finds the API at `http://127.0.0.1:8000`. To change it, copy `frontend/.env.example` to `frontend/.env.local` and restart `npm run dev`.
 
-**Without a local model**, Low-rated messages go to the cloud instead. Documents still need Ollama for `nomic-embed-text`.
+**Privacy.** With `groq` or `openrouter` as a provider, the text involved is sent to that service: document text for the graph, your messages for memory, and project chat text (no code blocks, no secrets) for tracking. A message with a password, key or card number is never sent for memory. Use `ollama` to keep a job on your computer.
 
-**Privacy (memory):** with `MEMORY_EXTRACTION_PROVIDER=groq`, your chat messages are sent to Groq to find facts worth remembering, and your saved memories are sent to it to write the summary. A message that contains a password, key or card number is never sent. Use `ollama` to keep it on your computer. You can switch memory off per user (`PATCH /settings/memory`).
+## Project structure
 
-**Privacy:** with `EXTRACTION_PROVIDER=groq` or `openrouter`, the **text of your documents is sent to that service**. Cloud chat answers also send your messages, and the document pieces used for the answer. `ollama` keeps graph building on your computer (not yet tested with a real model).
+```text
+Synoras-AI/
+├── backend/
+│   ├── app/
+│   │   ├── api/         endpoints (URLs)
+│   │   ├── services/    chat, projects, documents, graph logic
+│   │   ├── routing/     classifier, router and model calls
+│   │   ├── rag/         indexing, graph building and retrieval
+│   │   ├── memory/      memory rules, decay, conflicts, summary
+│   │   ├── tracking/    project tracking: analysis, checks, project state
+│   │   ├── models/      database tables
+│   │   ├── schemas/     request and response shapes
+│   │   ├── workers/     Celery app and jobs
+│   │   └── core/        settings and the clock
+│   ├── alembic/         database migrations
+│   └── tests/           backend tests
+├── frontend/
+│   ├── src/app/         pages
+│   ├── src/components/  screen parts
+│   ├── src/lib/         calls to the backend and helpers
+│   └── scripts/         contrast check
+├── docker/              PostgreSQL + pgvector and Redis
+├── docs/                specs, decisions, flow, progress, design
+├── mockups/             early screen drafts
+└── pdf-service/         reserved for PDF reports (not built)
+```
 
-## Tests and checks
+## Testing and quality
 
 Backend, from `backend/`:
 
 ```bash
 uv run pytest
+uv run ruff check app/memory app/models/memory.py app/api/memories.py app/schemas/memory.py app/core/clock.py app/workers/run_daily_memory_sweep.py tests/memory_helpers.py tests/test_memory_*.py app/tracking app/models/tracking.py app/api/tracking.py app/schemas/tracking.py tests/tracking_helpers.py tests/test_tracking_*.py
 ```
 
-The tests use fake models, so no keys or tokens are needed. Some tests use the real database: start the containers first, or those tests are skipped. The backend lint (ruff) is set up for the memory code only: `uv run ruff check app/memory app/models/memory.py app/api/memories.py app/schemas/memory.py app/core/clock.py tests/test_memory_*.py tests/memory_helpers.py app/tracking app/models/tracking.py app/api/tracking.py app/schemas/tracking.py tests/tracking_helpers.py tests/test_tracking_*.py` (from `backend/`).
+- The tests use fake models: no keys and no tokens are used.
+- Tests marked `integration` use the real database and skip themselves if the containers are not running. The database is rolled back after each test.
+- The last full run passed **714 tests**.
+- Ruff is set up for the memory and tracking code only. The older code is not cleaned up.
 
 Frontend, from `frontend/`:
 
 ```bash
-npm run lint          # lint
-npx tsc --noEmit      # type check
-npm run build         # production build
+npm run lint
+npx tsc --noEmit
+npm run build
+node scripts/contrast.mjs
 ```
 
-## Common problems
+The last command checks the text contrast of every colour pair in both themes.
+
+## Troubleshooting
 
 | Problem | Likely cause and fix |
 |---|---|
-| Documents stay on **Indexing** | The worker is not running. Start it (terminal 2). |
-| A document shows **Failed** | Check that Ollama is running and `ollama list` shows `nomic-embed-text`. Then re-index the document. |
-| The graph fails or stays on **Building graph** | Check `GROQ_API_KEY` (or your `EXTRACTION_PROVIDER`) and read the worker's terminal. Free plans have limits, so the worker may be waiting. |
-| Simple messages are answered by a cloud model, not the local one | Start Ollama, and check that `OLLAMA_MODEL` matches a name in `ollama list`. |
-| The local model is slow | Compare `ollama run <model> --verbose hi` with the same command plus `--think=false`. Thinking must be off (the app switches it off). If the app is still slow, set `OLLAMA_DEBUG_TIMING=true`, restart the API and read the `Ollama timing` line: a high `load` means the model was being loaded, a high `prompt_time` means a long prompt, and `output_tokens` far above what `visible_chars` needs (about 4 characters per token) means it was still thinking. |
-| Chat says a model is "not configured" | A key or model name is empty in `backend/.env`. |
-| "Cannot connect to the Docker daemon" | Docker Desktop is not running. Open it and wait. |
-| `/health/db` says `unreachable` | The containers are not up. Run `docker compose -f docker/docker-compose.yml ps` and wait for `healthy`. |
-| Cannot connect to the database | The database is on port **5433**, not 5432. Check `DATABASE_URL` uses `127.0.0.1:5433`, not `localhost`. |
+| Nothing is remembered, or no project suggestions appear | The worker is not running. Start it (terminal 2). Also check that `MEMORY_EXTRACTION_PROVIDER` is not empty and that Ollama is running. |
+| Documents stay on **Indexing** | The worker is not running, or Ollama is not running. |
+| The local model is slow | Thinking must be off (the app turns it off). Compare `ollama run <model> --verbose hi` with the same command plus `--think=false`. Set `OLLAMA_DEBUG_TIMING=true`, restart the API and read the timing line. A high `load` means the model was being loaded: you can keep it in memory longer with the Ollama setting `OLLAMA_KEEP_ALIVE`. |
+| Memory extraction pauses, or the graph or tracking stop | The Groq daily limit is reached. Wait, or use another provider or a local one (`ollama`). Project tracking shows "paused, try later". |
+| A change in `.env` has no effect | `.env` is read when the process starts. Fully restart the API **and** the worker. |
+| Errors about a missing table or column | Migrations are not applied: `uv run alembic upgrade head` in `backend`. |
+| A backend change has no effect on a background job | Restart the worker. |
 | "port is already allocated" | Another program uses 5433 or 6379. Close it, or change the left-hand port in `docker/docker-compose.yml` and in `DATABASE_URL` or `REDIS_URL`. |
-| Errors about a missing table or column | Migrations are not applied: `uv run alembic upgrade head` in `backend/`. |
-| A backend change has no effect on indexing | You forgot to restart the worker. |
-| Nothing is remembered from my chats | The worker is not running, memory is switched off (`GET /settings/memory`), `MEMORY_EXTRACTION_PROVIDER` is empty, or Ollama is not running (memories are compared with the embedding model). |
-| `celery worker --beat` says "-B option does not work on Windows" | Expected. Use terminal 4 (`celery ... beat`) or the one-shot command above. |
-| The login page says "Cannot reach the server" | The API is not running, or `NEXT_PUBLIC_API_URL` is wrong. |
-| The browser console shows a CORS error | Open `http://localhost:3000`, or set `FRONTEND_ORIGIN` to the address you use and restart the API. |
-| Login does not work and the message mentions `JWT_SECRET` | Set a secret of at least 32 characters in `backend/.env` and restart the API. |
+| "Cannot connect to the Docker daemon" | Docker Desktop is not running. Open it and wait. |
+| Cannot connect to the database | The database is on port **5433**. Use `127.0.0.1`, not `localhost`. |
+| Chat says a model is "not configured" | A key or model name is empty in `backend/.env`. |
+| Login says "Cannot reach the server" | The API is not running, or `NEXT_PUBLIC_API_URL` is wrong. |
+| The browser shows a CORS error | Open `http://localhost:3000`, or set `FRONTEND_ORIGIN` to the address you use and restart the API. |
+| Login fails and the message mentions `JWT_SECRET` | Set a secret of at least 32 characters in `backend/.env` and restart the API. |
+| `celery worker --beat` fails | Expected on Windows. Use terminal 4 for the clock. |
 
-## Folder map
+## Roadmap
 
-| Folder | What it holds |
-|---|---|
-| `backend/app/api/` | the URLs (endpoints) |
-| `backend/app/services/` | the app's logic |
-| `backend/app/models/`, `schemas/` | database tables, and request and response shapes |
-| `backend/app/rag/` | indexing, graph building and retrieval |
-| `backend/app/routing/` | classifier, router and model calls |
-| `backend/app/workers/` | Celery jobs |
-| `backend/alembic/` | database migrations |
-| `backend/tests/` | backend tests |
-| `backend/uploads/` | uploaded files (not in git) |
-| `frontend/src/app/` | pages |
-| `frontend/src/components/` | screen parts |
-| `frontend/src/lib/` | calls to the backend and helpers |
-| `docker/` | PostgreSQL and Redis setup |
-| `docs/` | specs (`spec/`), decisions, flow and progress |
-| `mockups/` | screen designs |
-| `pdf-service/` | reserved for the PDF report service (not built) |
+Not built yet:
 
-## Team notes
+- A team of cooperating AI agents (planner, researcher, reviewer) and the quality-check rerun on a stronger model
+- PDF reports (conversation summary, project summary, transparency report)
+- Admin pages (users, job status, error log)
+- Upload of documents inside a project, and project memory
+- Password reset (optional; needs an email service)
 
-- We work on two computers: a laptop and the project PC.
-- **Each computer has its own database and its own uploaded files.** Git does not copy them, so accounts, chats and documents **do not sync**. Upload the documents again on the other computer.
-- Each computer has its own `backend/.env`. Share keys privately, never through git.
-- The local chat model may differ between computers. The embedding model must not.
+## Documentation
 
-## Project documents
+- [Scope](docs/spec/Scope.md), [SRS](docs/spec/SRS.md) and [SDD](docs/spec/SDD.md): the requirements and the design
+- [Decisions](docs/decisions.md): why things are built the way they are
+- [Flow](docs/flow.md): how the main features work step by step
+- [Progress](docs/progress.md): what is done and what is left
+- [Spec changes](docs/spec-changes.md): every change made to the specs
+- [UI design prototype](docs/design/synoras-ui-redesign.html) and [contrast report](docs/design/contrast-report.txt)
 
-The requirements and design are in [`docs/spec/`](docs/spec/) (Scope, SRS, SDD). Working notes: [`decisions.md`](docs/decisions.md), [`flow.md`](docs/flow.md), [`progress.md`](docs/progress.md).
+## About
 
----
-
-<p align="center"><sub>Final year project, COMSATS Sahiwal.</sub></p>
+Synoras AI is a final year project at COMSATS University Islamabad, Sahiwal campus.
+Each computer has its own database and uploaded files, so accounts, chats and documents do not sync through git.
