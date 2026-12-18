@@ -14,6 +14,7 @@ import { ArrowLeftIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import { ApiError } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 import { getProject, type Project } from "@/lib/projects";
+import { getTracking, type Tracking } from "@/lib/tracking";
 
 import { ProjectContext } from "./project-context";
 import ProgressBar from "./progress-bar";
@@ -39,6 +40,7 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
   const { updateProject, deleteProject, replaceProject } = useProjects();
 
   const [project, setProject] = useState<Project | null>(null);
+  const [tracking, setTracking] = useState<Tracking | null>(null);
   const [loadError, setLoadError] = useState<{ status: number; message: string } | null>(null);
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -60,10 +62,23 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
     }
   }, [projectId, replaceProject, router]);
 
+  // The badge on the Progress tab. A failure here is not an error of the project: the badge is just not shown.
+  const loadTracking = useCallback(async () => {
+    try {
+      setTracking(await getTracking(projectId));
+    } catch {
+      setTracking(null);
+    }
+  }, [projectId]);
+
   useLoad(load);
+  useLoad(loadTracking);
 
   // The tabs read the open project from this value.
-  const contextValue = useMemo(() => (project ? { project, refreshProject: load } : null), [project, load]);
+  const contextValue = useMemo(
+    () => (project ? { project, refreshProject: load, tracking, refreshTracking: loadTracking } : null),
+    [project, load, tracking, loadTracking],
+  );
 
   if (loadError) {
     return (
@@ -98,6 +113,7 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
     { href: base, label: "Chats" },
     { href: `${base}/tasks`, label: "Tasks" },
     { href: `${base}/notes`, label: "Notes" },
+    { href: `${base}/progress`, label: "Progress", badge: tracking?.enabled ? tracking.pending_count : 0 },
   ];
 
   async function confirmDelete() {
@@ -202,6 +218,12 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
                 }`}
               >
                 {tab.label}
+                {"badge" in tab && tab.badge ? (
+                  <span className="rounded-full bg-live px-2 py-0.5 text-xs font-semibold text-live-ink">
+                    {tab.badge}
+                    <span className="sr-only"> suggested {tab.badge === 1 ? "update" : "updates"} waiting</span>
+                  </span>
+                ) : null}
               </Link>
             );
           })}

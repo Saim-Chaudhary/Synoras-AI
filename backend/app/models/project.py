@@ -14,6 +14,7 @@ ON DELETE CASCADE, so no row can be left behind.
 from datetime import date, datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -41,6 +42,8 @@ class Project(Base):
     title: Mapped[str] = mapped_column(String(150))
     description: Mapped[str] = mapped_column(Text, server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # "Use project tracking" (decisions A72): off = no suggestions and no project state in chats.
+    tracking_enabled: Mapped[bool] = mapped_column(Boolean, server_default="true")
 
 
 # One user cannot have two projects with the same name, capitals do not matter (FR-11).

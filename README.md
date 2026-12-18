@@ -29,7 +29,7 @@ Its **long-term memory** keeps facts you told it, fades them with time and asks 
 |---|---|
 | Register and login | Project memory (it comes with project documents) |
 | Chat | PDF reports |
-| Project workspaces (tasks, notes, project chats) | Admin pages |
+| Project workspaces (tasks, notes, project chats) and project tracking (suggested updates you accept, a project state added to that project's chats) | Admin pages |
 | Knowledge Base with graph retrieval | Project documents (upload inside a project) |
 | Memory: collects facts, fades with time, conflicts, the Memory page, and memory inside the chat | |
 | | The team of AI agents |
@@ -231,7 +231,7 @@ cd ../frontend
 npm install
 ```
 
-Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend. The newest migration (0013) adds the table for the memory summary.
+Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend. The newest migration (0014) adds the tables for project tracking (the worker must be restarted: it runs the analysis of project chats).
 
 ## Where to open it
 
@@ -259,6 +259,7 @@ All are in `backend/.env`. Restart the API **and** the worker after changing the
 | `GROQ_API_KEY`, `GROQ_MODEL` | key empty | the small cloud tier |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | key empty | the strong cloud tier (optional) |
 | `EXTRACTION_PROVIDER` | `groq` | who builds the knowledge graph: `groq`, `openrouter`, `ollama` or `router` |
+| `PROJECT_TRACKING_PROVIDER` | not set | who reads project chats and suggests updates (Projects, Progress tab): not set = same as `MEMORY_EXTRACTION_PROVIDER`, `groq`, `ollama` or empty (off). With groq the chat text (no code blocks, no secrets) is sent to Groq. Also `PROJECT_TRACKING_MAX_RUNS_PER_DAY` (30), `_QUIET_MINUTES` (5), `_MIN_NEW_MESSAGES` (4): see `.env.example` |
 | `MEMORY_EXTRACTION_PROVIDER` | `groq` | who writes memories from your messages: `groq` (the message is sent to Groq), `ollama` (stays on your computer) or empty (nothing is collected) |
 | `MEMORY_DECAY_STABLE`, `_SLOW`, `_FAST` | `0.001`, `0.005`, `0.03` | how fast a memory fades per day (half-lives about 693, 139 and 23 days) |
 | `MEMORY_THRESHOLD` | `0.5` | below this a memory needs a check and is not used in answers |
@@ -289,7 +290,7 @@ Backend, from `backend/`:
 uv run pytest
 ```
 
-The tests use fake models, so no keys or tokens are needed. Some tests use the real database: start the containers first, or those tests are skipped. The backend lint (ruff) is set up for the memory code only: `uv run ruff check app/memory app/models/memory.py app/api/memories.py app/schemas/memory.py app/core/clock.py tests/test_memory_*.py tests/memory_helpers.py` (from `backend/`).
+The tests use fake models, so no keys or tokens are needed. Some tests use the real database: start the containers first, or those tests are skipped. The backend lint (ruff) is set up for the memory code only: `uv run ruff check app/memory app/models/memory.py app/api/memories.py app/schemas/memory.py app/core/clock.py tests/test_memory_*.py tests/memory_helpers.py app/tracking app/models/tracking.py app/api/tracking.py app/schemas/tracking.py tests/tracking_helpers.py tests/test_tracking_*.py` (from `backend/`).
 
 Frontend, from `frontend/`:
 

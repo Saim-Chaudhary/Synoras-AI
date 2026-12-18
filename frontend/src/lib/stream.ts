@@ -28,6 +28,8 @@ export type ServerEvent =
     }
   // Only when memories were added to the prompt (decisions A51):
   | { event: "memories_used"; data: { memories: UsedMemory[] } }
+  // Only in a chat of a project that has accepted project notes (decisions A76):
+  | { event: "project_state_used"; data: { project_id: number } }
   | { event: "fallback"; data: { from_tier: string; to_tier: string; reason: string } }
   // Only with "Use knowledge base" (SDD Table 4.2.1):
   | { event: "retrieval_started"; data: { knowledge_base: string; graph_ready: boolean } }

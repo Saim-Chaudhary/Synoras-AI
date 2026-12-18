@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { buttonClass } from "@/components/button";
 import MemoryNotice from "@/components/memory/memory-notice";
+import TrackingNotice from "@/components/projects/tracking-notice";
 import MemoryRecheck from "@/components/memory/memory-recheck";
 import { Appear } from "@/components/motion/safe-motion";
 
@@ -141,6 +142,7 @@ export default function ChatScreen() {
             {banner}
           </p>
         )}
+        <TrackingNotice />
         <MemoryRecheck />
         <MemoryNotice />
         {dragging && <p role="status" className="mb-2 text-center text-sm text-ink">Drop the files to attach them.</p>}

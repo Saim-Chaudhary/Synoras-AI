@@ -11,6 +11,8 @@ from app.memory import store as memory_store
 from app.models.document import INDEXED, Document
 from app.rag.graph_build import FAILED, PAUSED, PENDING, READY, REBUILD_KEPT, build_graph
 from app.rag.indexing import index_document
+from app.tracking import analysis as tracking_analysis
+from app.tracking import state as tracking_state
 from app.workers.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
@@ -85,3 +87,22 @@ def daily_memory_sweep_task() -> None:
     with get_session_factory()() as db:
         refreshed, marked = memory_store.daily_sweep(db, get_settings(), clock.now())
     logger.info("Daily memory sweep: %s refreshed, %s now need a check", refreshed, marked)
+
+
+@celery_app.task(name="tracking.analyse")
+def tracking_analyse_task(project_id: int, chat_id: int, manual: bool = False) -> None:
+    """Read one project chat and store suggestions (decisions A73). Never raises."""
+    settings = get_settings()
+    outcome, again = tracking_analysis.run(get_session_factory(), settings, project_id, chat_id, manual)
+    # Celery says "succeeded" even when the run failed, so say what happened (never any chat text).
+    logger.info("Project tracking, chat %s: %s", chat_id, outcome)
+    if again is not None:  # not quiet yet, or one retry after a failed run
+        tracking_analyse_task.apply_async(args=[project_id, chat_id, manual], countdown=again, retry=False)
+
+
+@celery_app.task(name="tracking.state")
+def project_state_task(project_id: int) -> None:
+    """Write the project state again from the accepted facts and the task board. Never raises."""
+    outcome = tracking_state.run(get_session_factory(), get_settings(), project_id)
+    logger.info("Project state of project %s: %s", project_id, outcome)
+

@@ -6,10 +6,15 @@
 import { createContext, useContext } from "react";
 
 import type { Project } from "@/lib/projects";
+import type { Tracking } from "@/lib/tracking";
 
 type OpenProject = {
   project: Project;
   refreshProject: () => Promise<void>;
+  // Project tracking (the Progress tab): null until it has been read. refreshTracking() reads it again,
+  // for example after a suggestion was accepted, so the badge on the tab is right.
+  tracking: Tracking | null;
+  refreshTracking: () => Promise<void>;
 };
 
 export const ProjectContext = createContext<OpenProject | null>(null);

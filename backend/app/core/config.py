@@ -90,6 +90,20 @@ class Settings(BaseSettings):
     # empty = memory is not collected. With groq the user's message is sent to Groq.
     memory_extraction_provider: Literal["groq", "ollama", ""] = "groq"
 
+    # Project tracking (decisions A72 to A78). Who reads project chats and proposes updates: "groq",
+    # "ollama", empty = switched off, or not set = the same as MEMORY_EXTRACTION_PROVIDER. With groq the
+    # text of the chat (without code blocks and secrets) is sent to Groq.
+    project_tracking_provider: Literal["groq", "ollama", ""] | None = None
+    project_tracking_max_runs_per_day: int = 30  # per user, all projects together
+    project_tracking_quiet_minutes: int = 5  # a chat is read after this long without a message
+    project_tracking_min_new_messages: int = 4  # ...and only if it has at least this many new messages
+    project_tracking_retry_minutes: int = 15  # a failed run is tried once more after this long
+    project_tracking_max_messages_per_run: int = 40  # newest messages sent to the model in one run
+    project_tracking_max_facts: int = 150  # accepted facts per project
+    project_tracking_max_pending: int = 40  # waiting suggestions per project
+    project_tracking_state_debounce_seconds: int = 8  # several accepts in a row become one new state
+    project_tracking_prompt_tokens: int = 400  # the most the project state adds to a chat prompt
+
     # Two entities of the same type this similar are merged (0 to 1). 0 = merge equal names only.
     entity_merge_similarity: float = 0.93
     # Between this and the value above, the model is asked "same thing?" (decisions A42).
@@ -122,6 +136,14 @@ class Settings(BaseSettings):
     # with a clear message instead of issuing weak tokens.
     jwt_secret: SecretStr = SecretStr("")
     access_token_expire_minutes: int = 60
+
+
+    @property
+    def tracking_provider(self) -> str:
+        """The provider for project tracking: its own setting, or else the memory one. "" = off."""
+        if self.project_tracking_provider is None:
+            return self.memory_extraction_provider
+        return self.project_tracking_provider
 
 
 @lru_cache

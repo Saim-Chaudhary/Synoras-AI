@@ -14,6 +14,8 @@ from app.main import app
 from app.memory import profile as memory_profile
 from app.memory import service as memory_service
 from app.services import title_service
+from app.tracking import scheduler as tracking_scheduler
+from app.tracking import state as tracking_state
 
 TEST_JWT_SECRET = "test-secret-that-is-long-enough-for-hs256-0123456789"
 
@@ -70,6 +72,27 @@ def no_real_summary_queue(monkeypatch, queued_summaries):
     """No test puts a summary job in Redis: asking only records the call, at once."""
     monkeypatch.setattr(memory_profile, "run_in_background", lambda job: job())
     monkeypatch.setattr(memory_profile, "enqueue", lambda *args: queued_summaries.append(args))
+
+
+@pytest.fixture
+def queued_tracking_jobs() -> list[tuple]:
+    """(project_id, chat_id, countdown) of every project tracking job the chat stream asked for."""
+    return []
+
+
+@pytest.fixture
+def queued_states() -> list[tuple]:
+    """(project_id, countdown) of every project state job that was asked for."""
+    return []
+
+
+@pytest.fixture(autouse=True)
+def no_real_tracking_queue(monkeypatch, queued_tracking_jobs, queued_states):
+    """No test puts a project tracking job in Redis: asking only records the call, at once."""
+    monkeypatch.setattr(tracking_scheduler, "run_in_background", lambda job: job())
+    monkeypatch.setattr(tracking_scheduler, "enqueue", lambda *args: queued_tracking_jobs.append(args))
+    monkeypatch.setattr(tracking_state, "run_in_background", lambda job: job())
+    monkeypatch.setattr(tracking_state, "enqueue", lambda *args: queued_states.append(args))
 
 
 @pytest.fixture

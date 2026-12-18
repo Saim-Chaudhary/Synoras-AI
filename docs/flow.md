@@ -379,3 +379,10 @@ Not built yet.
 - `lib/theme.ts`: light unless the person chose dark. `lib/use-dismiss.ts`: popovers close on Escape or an outside press and give focus back.
 - `components/graph/graph-types.ts` and `type-mark.tsx`: one shape and colour per entity type, used by the canvas and the legends.
 - `scripts/contrast.mjs`: reads the tokens and checks every pair. `/dev/design` and `/dev/mascot` (development only) show the tokens, controls and mascot states.
+
+## Project tracking (A72 to A78)
+1. A reply is saved in a chat that belongs to a project: `scheduler.start` makes sure one delayed job waits for the chat (`tracking.analyse`, Celery).
+2. When it runs (`analysis.run`): provider set? tracking on? chat quiet for 5 minutes? at least 4 new messages (the button skips these two)? under the daily cap? Then the new messages (code blocks cut out, secret messages hidden) go to the model with the task list, the accepted facts and the digest of earlier runs.
+3. Every proposal passes `guard.py` (quote really there, task_done only for a real task the user said works, no secrets or code, no repeats) and is stored as a **pending suggestion**. The chat is marked read. A failed run is recorded, not marked read, and tried once more later.
+4. Progress tab: Accept / Edit / Reject. Accept runs the normal task code (`update_task`, `create_task`) or saves a fact; reject keeps the hash. Then `state.request` rewrites the plain project state at once and queues the model version (`tracking.state`), which is checked in code.
+5. The next message in a chat **of that project**: `chat_stream._project_state` adds open tasks, decisions, tech and what is built (cut to about 400 tokens) to the system prompt and sends `project_state_used` (chip "Using project notes"). Other projects and normal chats never get it.

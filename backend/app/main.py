@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import auth, chats, collections, dev_routing, dev_search, documents, graph, health, memories, projects
+from app.api import auth, chats, collections, dev_routing, dev_search, documents, graph, health, memories, projects, tracking
 from app.core.config import get_settings
 from app.core.security import AuthConfigError
 
@@ -31,6 +31,7 @@ app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(chats.router)
 app.include_router(projects.router)
+app.include_router(tracking.router)
 app.include_router(documents.router)
 app.include_router(collections.router)
 app.include_router(graph.router)

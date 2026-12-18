@@ -262,4 +262,9 @@ def project_context_text(project: Project) -> str:
     if description:
         text += f" Project description: {description[:CONTEXT_DESCRIPTION_MAX_CHARS]}"
     text += " Keep your answers relevant to this project when it makes sense."
+    # Decisions A76: never guess what was built or decided.
+    text += (
+        " If the user asks what has been built or decided in this project and the answer is not in the "
+        "project state, in what you are told about the project, or in this chat, say so and ask: do not guess."
+    )
     return text

@@ -53,6 +53,7 @@ export type UiMessage = {
   routing: Routing | null; // tier, time and estimated cost (replies only)
   retrieval: Retrieval | null; // sources, for a reply from the knowledge base
   memoriesUsed: UsedMemory[]; // the memories the model was given for this reply (live and after a reload)
+  projectNotesUsed: number | null; // the project whose state the model was given (live only, not kept after a reload)
   pending: boolean; // the reply is still being written
   stopped: boolean; // the user pressed Stop
   failed: boolean; // the user's message could not be sent
@@ -146,6 +147,7 @@ function fromServer(message: ServerMessage): UiMessage {
     routing: message.routing,
     retrieval: message.retrieval,
     memoriesUsed: message.memories_used ?? [],
+    projectNotesUsed: null,
     pending: false,
     stopped: false,
     failed: false,
@@ -163,6 +165,7 @@ function blank(sender: "user" | "assistant", text: string, pending: boolean): Ui
     routing: null,
     retrieval: null,
     memoriesUsed: [],
+    projectNotesUsed: null,
     pending,
     stopped: false,
     failed: false,
@@ -450,6 +453,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         } else if (event.event === "memories_used") {
           const used = event.data.memories;
           setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, memoriesUsed: used })) }));
+        } else if (event.event === "project_state_used") {
+          const projectId = event.data.project_id;
+          setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, projectNotesUsed: projectId })) }));
         } else if (event.event === "retrieval_started") {
           searching("Searching your documents...");
         } else if (event.event === "entities_found") {

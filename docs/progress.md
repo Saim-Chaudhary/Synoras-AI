@@ -181,3 +181,12 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [x] Documents menu in the message box: pill and our own list (A65)
 - [x] Sidebar and right side panel animations (A66)
 - [x] New chat screen entrance (A67)
+
+## Project tracking (A72 to A78, 2026-12-18)
+- [x] Migration 0014 (five tables and `projects.tracking_enabled`), analysis job, suggestions API, project state, prompt block for the chats of that project only, Progress tab, chat notice and "Using project notes" chip
+- [x] 714 backend tests (62 new, fake models, none skipped); ruff clean on the memory and tracking code; frontend lint, `tsc`, build, contrast pass
+- [x] Real check with a throwaway demo user (deleted afterwards): real Groq analysis of two scripted chats, nothing wrongly marked done, accept and reject, model-written state, the prompt of a new chat contained the state and the prompts of a second project and a normal chat did not; Progress tab checked in light, dark and 390 px wide; the check button went through the real worker
+- [ ] On the second laptop: pull, `uv sync`, `uv run alembic upgrade head`, restart the API, the **worker** (it runs the analysis) and the frontend
+- [ ] Try it with a real project of yours and tune the prompt in `backend/app/tracking/analysis.py`
+- [ ] "Using project notes" is not kept after a reload; project documents and project memory are still not built
+- [ ] Groq's daily limit is shared with memory and the graph: tracking uses at most `PROJECT_TRACKING_MAX_RUNS_PER_DAY` readings

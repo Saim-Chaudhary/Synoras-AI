@@ -194,6 +194,7 @@ class Turn:
     use_knowledge: bool = False
     collection_id: int | None = None  # scope: only this collection
     document_ids: tuple[int, ...] = ()  # scope: only these documents
+    project_id: int | None = None  # set in a chat that belongs to a project (project tracking, decisions A76)
 
 
 def build_prompt(history: list[tuple[str, str]], project_text: str | None = None) -> list[dict]:
@@ -268,6 +269,7 @@ def prepare_turn(
         user_message_id=user_message.message_id,
         user_text=user_message.text,
         use_knowledge=use_knowledge,
+        project_id=chat.project_id,
         prompt=build_prompt(history, project_context_text(project) if project else None),
     )
     db.commit()  # keep the user's message even if the model cannot answer (FR-3)

@@ -12,6 +12,9 @@ Server-Sent Event. In order, a normal answer sends:
 If the user has memories that fit the message (decisions A51), `memories_used` comes right after
 `start`: the ids and texts that were added to the system prompt. It is only sent when there are some.
 
+In a chat that belongs to a project with accepted project notes (decisions A76), `project_state_used`
+comes next: the project state was added to the system prompt (nothing is sent when there is none).
+
 With the knowledge base on (decisions A38), after `start` there are also the retrieval steps
 (SDD Table 4.2.1): retrieval_started, entities_found, graph_expanded, chunks_collected; and
 `sources` after the last token, before `done`.
@@ -37,8 +40,11 @@ from fastapi.sse import ServerSentEvent
 from app.core.config import Settings
 from app.memory import service as memory_service
 from app.models.chat import Chat, Message, Subtask
+from app.models.project import Project
 from app.models.retrieval import MessageRetrieval
 from app.rag import retrieval
+from app.tracking import scheduler as tracking_scheduler
+from app.tracking import state as tracking_state
 from app.rag.embeddings import EmbeddingError
 from app.routing.classifier import Rating, rate
 from app.routing.model_client import ModelResult, StreamedReply, model_name_for
@@ -209,6 +215,9 @@ def stream_reply(
         turn, used_memories = _recall(turn, settings, session_factory, state)
         if used_memories:
             yield _event("memories_used", memories=used_memories)
+        turn, used_project = _project_state(turn, settings, session_factory)
+        if used_project:
+            yield _event("project_state_used", project_id=turn.project_id)
         if turn.use_knowledge:
             try:
                 turn = yield from _retrieve(turn, settings, session_factory, state)
@@ -239,6 +248,24 @@ def _recall(turn: Turn, settings: Settings, session_factory: SessionFactory, sta
     state.memory_ids = [item["memory_id"] for item in used]
     system, *history = turn.prompt
     return replace(turn, prompt=[{**system, "content": system["content"] + "\n\n" + block}, *history]), used
+
+
+def _project_state(turn: Turn, settings: Settings, session_factory: SessionFactory):
+    """Add the project state to the system prompt of a chat that belongs to a project (decisions A76).
+    Only that project's own chats get it. Never fails and never calls a model."""
+    if turn.project_id is None:
+        return turn, False
+    try:
+        with session_factory() as db:
+            project = db.get(Project, turn.project_id)
+            block = tracking_state.prompt_block(db, project, settings) if project is not None else ""
+    except Exception:
+        logger.warning("Could not read the project state of project %s; answering without it", turn.project_id, exc_info=True)
+        return turn, False
+    if not block:
+        return turn, False
+    system, *history = turn.prompt
+    return replace(turn, prompt=[{**system, "content": system["content"] + "\n\n" + block}, *history]), True
 
 
 def _retrieve(turn: Turn, settings: Settings, session_factory: SessionFactory, state: StreamState):
@@ -332,6 +359,8 @@ def _answer(
         # Started before "done" is sent, so it still happens if the browser leaves right away.
         title_service.start_title_job(session_factory, turn, settings, message_id)
         memory_service.start_extraction(session_factory, settings, turn.user_id, turn.chat_id, turn.user_message_id)
+        if turn.project_id is not None:
+            tracking_scheduler.start(session_factory, settings, turn.user_id, turn.chat_id)
         if state.used is not None:
             yield _event(
                 "sources",
