@@ -15,6 +15,7 @@ import DocumentsTab from "@/components/knowledge/documents-tab";
 import GraphTab from "@/components/knowledge/graph-tab";
 import SearchTab from "@/components/knowledge/search-tab";
 import Mascot, { type MascotState } from "@/components/mascot/mascot";
+import { PageFrame } from "@/components/page/page-frame";
 import { useShowMascot } from "@/components/mascot/use-show-mascot";
 import { ApiError } from "@/lib/api";
 import {
@@ -233,11 +234,11 @@ export default function KnowledgePage() {
   const graphKey = documents.map((d) => `${d.document_id}:${d.entity_count}:${d.relation_count}:${d.collection_id}`).join(",");
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6">
-      <div className="flex items-center justify-between gap-4">
+    <PageFrame width="wide">
+      <div className="flex items-center justify-between gap-4 pb-2">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-ink">Knowledge Base</h1>
-          <p className="mt-1 text-ink-muted">Your documents, what is in them, and how it connects.</p>
+          <h1 className="text-3xl font-bold text-ink">Knowledge Base</h1>
+          <p className="mt-1.5 text-ink-muted">Your documents, what is in them, and how it connects.</p>
         </div>
         {showMascot && <Mascot state={mascot} size={64} interactive />}
       </div>
@@ -248,7 +249,7 @@ export default function KnowledgePage() {
         </p>
       )}
 
-      <div className="mt-4 space-y-4">
+      <div className="mt-4 space-y-5">
         <CollectionsPanel
           list={collections}
           scope={current}
@@ -262,7 +263,7 @@ export default function KnowledgePage() {
         />
 
         <div className="min-w-0">
-          <div role="tablist" aria-label="Knowledge base views" className="inline-flex gap-0.5 rounded-control bg-sidebar p-1">
+          <div role="tablist" aria-label="Knowledge base views" className="flex gap-1 border-b border-line">
             {TABS.map((name) => (
               <button
                 key={name}
@@ -277,8 +278,8 @@ export default function KnowledgePage() {
                   setTab(name);
                   if (name !== "Graph") setGraphDocument(null);
                 }}
-                className={`min-h-10 rounded-lg px-4 text-sm ${
-                  tab === name ? "bg-raised font-semibold text-ink shadow-soft" : "text-ink-muted hover:bg-surface-hover"
+                className={`-mb-px min-h-11 border-b-2 px-4 text-sm ${
+                  tab === name ? "border-accent font-semibold text-accent" : "border-transparent text-ink-muted hover:text-ink"
                 }`}
               >
                 {name}
@@ -286,7 +287,7 @@ export default function KnowledgePage() {
             ))}
           </div>
 
-          <div id="knowledge-tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="pt-4">
+          <div id="knowledge-tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="pt-5">
             {tab === "Documents" && (
               <DocumentsTab
                 documents={shown}
@@ -316,6 +317,6 @@ export default function KnowledgePage() {
           </div>
         </div>
       </div>
-    </div>
+    </PageFrame>
   );
 }

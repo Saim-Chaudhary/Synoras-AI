@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ArrowLeftIcon } from "@/components/icons";
+import { PageFrame, PageHeader } from "@/components/page/page-frame";
 import ProjectForm from "@/components/projects/project-form";
 import { useProjects } from "@/components/projects/projects-provider";
 
@@ -13,15 +14,19 @@ export default function NewProjectPage() {
   const { createProject } = useProjects();
 
   return (
-    <div className="mx-auto w-full max-w-xl px-4 py-8 sm:px-6">
-      <Link href="/projects" className="inline-flex min-h-10 items-center gap-1.5 text-sm text-ink-muted hover:text-ink">
-        <ArrowLeftIcon className="size-4" />
-        All projects
-      </Link>
-      <h1 className="mt-2 text-2xl font-bold text-ink">New project</h1>
-      <p className="mt-1.5 text-ink-muted">A project keeps its own chats, tasks and notes together.</p>
+    <PageFrame width="narrow">
+      <PageHeader
+        eyebrow={
+          <Link href="/projects" className="mb-2 inline-flex min-h-10 items-center gap-1.5 text-sm text-ink-muted hover:text-ink">
+            <ArrowLeftIcon className="size-4" />
+            All projects
+          </Link>
+        }
+        title="New project"
+        description="A project keeps its own chats, tasks and notes together."
+      />
 
-      <div className="mt-6">
+      <div className="max-w-xl border-t border-line pt-6">
         <ProjectForm
           autoFocus
           submitLabel="Create project"
@@ -38,6 +43,6 @@ export default function NewProjectPage() {
           }}
         />
       </div>
-    </div>
+    </PageFrame>
   );
 }

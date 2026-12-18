@@ -32,7 +32,7 @@ export default function ProgressPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="tracking-card">
         <TrackingSwitch projectId={projectId} tracking={tracking} onChanged={changed} />
       </div>

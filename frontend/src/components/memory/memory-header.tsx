@@ -5,19 +5,11 @@
 import { useState } from "react";
 
 import { useMemoryState } from "./memory-provider";
+import MemorySwitch from "./memory-switch";
 
 export default function MemoryHeader() {
-  const { enabled, summary, setEnabled } = useMemoryState();
-  const [busy, setBusy] = useState(false);
+  const { enabled, summary } = useMemoryState();
   const [error, setError] = useState<string | null>(null);
-
-  async function toggle() {
-    setBusy(true);
-    setError(null);
-    const problem = await setEnabled(!enabled);
-    if (problem) setError(problem);
-    setBusy(false);
-  }
 
   const numbers = summary
     ? [
@@ -30,33 +22,13 @@ export default function MemoryHeader() {
 
   return (
     <header>
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 max-w-xl">
-          <h1 className="text-2xl font-bold text-ink">Memory</h1>
-          <p className="mt-1 text-ink-muted">Things Synoras remembers about you. It uses them to give better answers.</p>
+          <h1 className="text-3xl font-bold text-ink">Memory</h1>
+          <p className="mt-1.5 text-ink-muted">Things Synoras remembers about you. It uses them to give better answers.</p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span id="memory-switch-label" className="text-sm font-medium text-ink">
-            {enabled ? "Memory is on" : "Memory is off"}
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={enabled}
-            aria-labelledby="memory-switch-label"
-            disabled={busy}
-            onClick={() => void toggle()}
-            className="inline-flex h-10 w-14 shrink-0 items-center justify-center rounded-control disabled:opacity-50"
-          >
-            <span
-              aria-hidden="true"
-              className={`relative inline-flex h-[22px] w-[38px] items-center rounded-full ${enabled ? "bg-accent" : "bg-line-strong"}`}
-            >
-              <span className={`inline-block size-4 rounded-full bg-knob transition-transform ${enabled ? "translate-x-[19px]" : "translate-x-[3px]"}`} />
-            </span>
-          </button>
-        </div>
+        <MemorySwitch onError={setError} />
       </div>
 
       {!enabled && (

@@ -64,7 +64,7 @@ export default function ConflictsTab({ conflicts, empty, onResolved, onLater }: 
         const result = done.get(conflict.conflict_id)?.resolution;
         const problem = errors.get(conflict.conflict_id);
         return (
-          <li key={conflict.conflict_id} className="rounded-card border border-line bg-raised p-4 shadow-soft">
+          <li key={conflict.conflict_id} className="rounded-card border border-line bg-raised p-4">
             <p className="flex items-center gap-1.5 text-xs text-ink-muted">
               <AlertIcon className="size-4" />
               Noticed on {formatDate(conflict.created_at)}

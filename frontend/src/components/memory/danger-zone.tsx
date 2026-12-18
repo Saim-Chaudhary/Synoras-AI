@@ -38,7 +38,7 @@ export default function DangerZone({ total, onDeleted }: { total: number; onDele
   }
 
   return (
-    <section aria-labelledby="danger-title" className="mt-8 rounded-card border border-danger-line p-4">
+    <section aria-labelledby="danger-title" className="mt-12 border-t border-line pt-8">
       <h2 id="danger-title" className="text-base font-semibold text-danger">
         Danger zone
       </h2>

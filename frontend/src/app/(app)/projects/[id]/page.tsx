@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { EmptyState } from "@/components/page/page-frame";
 import { buttonClass } from "@/components/button";
 import ConfirmBox from "@/components/confirm-box";
 import { PlusIcon, TrashIcon } from "@/components/icons";
@@ -60,7 +61,7 @@ export default function ProjectChatsPage() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-ink">Chats</h2>
+        <h2 className="text-xl font-semibold text-ink">Chats</h2>
         <button
           type="button"
           onClick={() => startProjectChat({ project_id: projectId, title: project.title })}
@@ -88,18 +89,15 @@ export default function ProjectChatsPage() {
         )}
 
         {status === "ready" && chats.length === 0 && (
-          <div className="rounded-card border border-line bg-raised px-6 py-10 text-center">
-            <h3 className="font-semibold text-ink">No chats in this project yet</h3>
-            <p className="mx-auto mt-1.5 max-w-md text-ink-muted">
-              Start one and the assistant will know this project&apos;s name and description.
-            </p>
-          </div>
+          <EmptyState title="No chats in this project yet">
+            Start one and the assistant will know this project&apos;s name and description.
+          </EmptyState>
         )}
 
         {status === "ready" && chats.length > 0 && (
-          <ul className="divide-y divide-line rounded-card border border-line bg-raised">
+          <ul className="divide-y divide-line border-y border-line">
             {chats.map((chat) => (
-              <li key={chat.chat_id} className="p-1">
+              <li key={chat.chat_id} className="py-1">
                 {deletingId === chat.chat_id ? (
                   <ConfirmBox
                     title="Delete this chat?"

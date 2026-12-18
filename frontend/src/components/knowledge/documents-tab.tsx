@@ -120,7 +120,7 @@ export default function DocumentsTab({
       </ul>
 
       {documents.length === 0 ? (
-        <p className="mt-4 rounded-card border border-line bg-raised p-6 text-center text-ink-muted">
+        <p className="mt-4 border-y border-line py-10 text-center text-ink-muted">
           No documents here yet.
         </p>
       ) : (
@@ -203,7 +203,7 @@ export default function DocumentsTab({
             </p>
           )}
 
-          <ul className="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line empty:hidden">
+          <ul className="mt-2 divide-y divide-line border-y border-line empty:hidden">
             {shown.map((document) => (
               <DocumentRow
                 key={document.document_id}

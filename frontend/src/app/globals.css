@@ -750,13 +750,13 @@ button:hover > .pebble-figure[data-state="idle"] .pebble-arm-right,
    both themes follow by themselves. */
 @layer components {
   .memory-summary {
-    @apply mt-5 rounded-card border border-line bg-surface p-4;
+    @apply mt-6 rounded-card bg-sidebar px-5 py-4;
   }
   .memory-list {
     @apply divide-y divide-line;
   }
   .memory-box {
-    @apply rounded-card border border-line bg-raised;
+    @apply border-y border-line;
   }
   .memory-row {
     @apply flex items-start gap-1 py-1 pl-2 pr-1;
@@ -797,13 +797,13 @@ button:hover > .pebble-figure[data-state="idle"] .pebble-arm-right,
 
   /* Project tracking: the Progress tab and the chat notice (decisions A77). Same tokens as the memory page. */
   .tracking-card {
-    @apply rounded-card border border-line bg-surface p-4;
+    @apply border-t border-line pt-6 first:border-t-0 first:pt-0;
   }
   .tracking-section-title {
     @apply text-sm font-semibold text-ink;
   }
   .tracking-list {
-    @apply divide-y divide-line rounded-card border border-line bg-raised;
+    @apply divide-y divide-line border-y border-line;
   }
   .tracking-row {
     @apply flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2;

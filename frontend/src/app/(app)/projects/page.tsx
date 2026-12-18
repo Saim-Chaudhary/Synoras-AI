@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 import { buttonClass } from "@/components/button";
 import { PlusIcon } from "@/components/icons";
+import { EmptyState, PageFrame, PageHeader } from "@/components/page/page-frame";
 import { NoProjectsArt } from "@/components/illustrations/empty-states";
 import ProgressBar from "@/components/projects/progress-bar";
 import { useProjects } from "@/components/projects/projects-provider";
@@ -19,73 +20,72 @@ export default function ProjectsPage() {
   }, [refresh]);
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-ink">Projects</h1>
-          <p className="mt-1 text-ink-muted">Each project keeps its own chats, tasks and notes.</p>
+    <PageFrame>
+      <PageHeader
+        title="Projects"
+        description="Each project keeps its own chats, tasks and notes."
+        actions={
+          <Link href="/projects/new" className={buttonClass("primary")}>
+            <PlusIcon className="size-4" />
+            New project
+          </Link>
+        }
+      />
+
+      {status === "loading" && (
+        <p role="status" className="text-ink-muted">
+          Loading projects...
+        </p>
+      )}
+
+      {status === "error" && (
+        <div role="alert" className="max-w-md rounded-card border border-danger-line bg-danger-soft p-4">
+          <p className="text-danger">{errorMessage}</p>
+          <button type="button" onClick={() => void refresh()} className={buttonClass("secondary", "mt-3")}>
+            Try again
+          </button>
         </div>
-        <Link href="/projects/new" className={buttonClass("primary")}>
-          <PlusIcon className="size-4" />
-          New project
-        </Link>
-      </div>
+      )}
 
-      <div className="mt-8">
-        {status === "loading" && (
-          <p role="status" className="text-ink-muted">
-            Loading projects...
-          </p>
-        )}
-
-        {status === "error" && (
-          <div role="alert" className="max-w-md rounded-card border border-danger-line bg-danger-soft p-4">
-            <p className="text-danger">{errorMessage}</p>
-            <button type="button" onClick={() => void refresh()} className={buttonClass("secondary", "mt-3")}>
-              Try again
-            </button>
-          </div>
-        )}
-
-        {status === "ready" && projects.length === 0 && (
-          <div className="flex flex-col items-center rounded-card border border-line bg-raised px-6 py-14 text-center">
-            <NoProjectsArt className="h-28 w-auto" />
-            <h2 className="mt-4 text-lg font-semibold text-ink">No projects yet</h2>
-            <p className="mt-1.5 max-w-sm text-ink-muted">
-              Create a project for a piece of work, such as your thesis. You get a task board, notes, and chats that know
-              what the project is about.
-            </p>
+      {status === "ready" && projects.length === 0 && (
+        <EmptyState
+          title="No projects yet"
+          art={<NoProjectsArt className="h-28 w-auto" />}
+        >
+          Create a project for a piece of work, such as your thesis. You get a task board, notes, and chats that know what
+          the project is about.
+          <div>
             <Link href="/projects/new" className={buttonClass("primary", "mt-6")}>
               <PlusIcon className="size-4" />
               Create your first project
             </Link>
           </div>
-        )}
+        </EmptyState>
+      )}
 
-        {status === "ready" && projects.length > 0 && (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <li key={project.project_id}>
-                <Link
-                  href={`/projects/${project.project_id}`}
-                  className="block h-full rounded-card border border-line bg-raised p-4 hover:border-accent hover:shadow-soft"
-                >
-                  <h2 className="truncate text-[17px] font-semibold text-ink">{project.title}</h2>
-                  <p className="mt-1 line-clamp-2 min-h-10 text-sm text-ink-muted">
-                    {project.description || "No description."}
-                  </p>
-                  <div className="mt-4">
-                    <ProgressBar progress={project.progress} />
-                  </div>
-                  <p className="mt-2 text-xs text-ink-muted">
+      {status === "ready" && projects.length > 0 && (
+        <ul className="divide-y divide-line border-y border-line">
+          {projects.map((project) => (
+            <li key={project.project_id}>
+              <Link
+                href={`/projects/${project.project_id}`}
+                className="-mx-3 grid gap-x-8 gap-y-3 rounded-control px-3 py-5 hover:bg-surface-hover sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center"
+              >
+                <div className="min-w-0">
+                  <h2 className="truncate text-lg font-semibold text-ink">{project.title}</h2>
+                  <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{project.description || "No description."}</p>
+                </div>
+                <div>
+                  <ProgressBar progress={project.progress} />
+                  <p className="mt-1.5 text-xs text-ink-muted">
                     {project.chat_count} {project.chat_count === 1 ? "chat" : "chats"}
                   </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PageFrame>
   );
 }

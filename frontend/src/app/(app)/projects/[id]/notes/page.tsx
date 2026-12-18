@@ -5,6 +5,7 @@
 
 import { useCallback, useState } from "react";
 
+import { EmptyState } from "@/components/page/page-frame";
 import { buttonClass } from "@/components/button";
 import ConfirmBox from "@/components/confirm-box";
 import { PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
@@ -115,19 +116,16 @@ export default function NotesPage() {
         )}
 
         {status === "ready" && notes.length === 0 && !adding && (
-          <div className="rounded-card border border-line bg-raised px-6 py-10 text-center">
-            <h3 className="font-semibold text-ink">No notes yet</h3>
-            <p className="mx-auto mt-1.5 max-w-md text-ink-muted">
-              Notes are short summaries and decisions about this project, for example &quot;We use one database for
-              everything&quot;.
-            </p>
-          </div>
+          <EmptyState title="No notes yet">
+            Notes are short summaries and decisions about this project, for example &quot;We use one database for
+            everything&quot;.
+          </EmptyState>
         )}
 
         {status === "ready" && notes.length > 0 && (
-          <ul className="space-y-3">
+          <ul className="divide-y divide-line border-y border-line">
             {notes.map((note) => (
-              <li key={note.note_id} className="max-w-3xl">
+              <li key={note.note_id} className="py-4">
                 {editingId === note.note_id ? (
                   <NoteForm
                     initialKind={note.kind}
@@ -156,7 +154,7 @@ export default function NotesPage() {
                     onCancel={() => setDeletingId(null)}
                   />
                 ) : (
-                  <article className="rounded-card border border-line bg-raised p-4">
+                  <article>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">

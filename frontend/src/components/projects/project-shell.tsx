@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 
+import { PageFrame } from "@/components/page/page-frame";
 import { buttonClass } from "@/components/button";
 import ConfirmBox from "@/components/confirm-box";
 import { ArrowLeftIcon, PencilIcon, TrashIcon } from "@/components/icons";
@@ -127,15 +128,15 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
 
   return (
     <ProjectContext value={contextValue}>
-      <div className="mx-auto w-full max-w-5xl px-4 pb-10 pt-6 sm:px-6">
+      <PageFrame>
         <Link href="/projects" className="inline-flex min-h-10 items-center gap-1.5 text-sm text-ink-muted hover:text-ink">
           <ArrowLeftIcon className="size-4" />
           All projects
         </Link>
 
         {editing ? (
-          <div className="mt-2 max-w-xl rounded-card border border-line bg-raised p-4">
-            <h1 className="mb-4 text-lg font-semibold text-ink">Edit project</h1>
+          <div className="mt-4 max-w-xl border-t border-line pt-6">
+            <h1 className="mb-4 text-2xl font-bold text-ink">Edit project</h1>
             <ProjectForm
               autoFocus
               initialTitle={project.title}
@@ -157,7 +158,7 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
         ) : (
           <div className="mt-2 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="min-w-0 max-w-2xl">
-              <h1 className="break-words text-2xl font-bold text-ink">{project.title}</h1>
+              <h1 className="break-words text-3xl font-bold text-ink">{project.title}</h1>
               {project.description ? (
                 <p className="mt-1.5 whitespace-pre-wrap break-words text-ink-muted">{project.description}</p>
               ) : (
@@ -198,13 +199,13 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
           </div>
         )}
 
-        <div className="mt-5 max-w-md">
+        <div className="mt-5 max-w-sm">
           <ProgressBar progress={project.progress} />
         </div>
 
         <nav
           aria-label="Project sections"
-          className="mt-6 flex overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mt-8 flex overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab) => {
             const active = pathname === tab.href;
@@ -234,8 +235,8 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
           </span>
         </nav>
 
-        <div className="mt-6">{children}</div>
-      </div>
+        <div className="mt-8">{children}</div>
+      </PageFrame>
     </ProjectContext>
   );
 }

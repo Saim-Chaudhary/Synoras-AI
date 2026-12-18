@@ -5,6 +5,7 @@
 // list, select mode, add, edit, history and the danger zone (decisions A58, A71). The server
 // does the searching and filtering, and lists are loaded 25 at a time.
 
+import { PageFrame } from "@/components/page/page-frame";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { buttonClass } from "@/components/button";
@@ -293,7 +294,7 @@ export default function MemoryPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-5 sm:px-6">
+    <PageFrame>
       <MemoryHeader />
 
       {/* At the top, so a link from a chat shows its memory without scrolling. */}
@@ -334,8 +335,8 @@ export default function MemoryPage() {
         </div>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Memory views" className="flex flex-wrap gap-0.5 rounded-control bg-sidebar p-1">
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-b border-line">
+        <div role="tablist" aria-label="Memory views" className="-mb-px flex flex-wrap gap-1">
           {TABS.map((name) => (
             <button
               key={name}
@@ -347,8 +348,8 @@ export default function MemoryPage() {
               tabIndex={tab === name ? 0 : -1}
               onKeyDown={tabKeys}
               onClick={() => switchTab(name)}
-              className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 text-sm ${
-                tab === name ? "bg-raised font-semibold text-ink shadow-soft" : "text-ink-muted hover:bg-surface-hover"
+              className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-3.5 text-sm ${
+                tab === name ? "border-accent font-semibold text-accent" : "border-transparent text-ink-muted hover:text-ink"
               }`}
             >
               {name}
@@ -368,7 +369,7 @@ export default function MemoryPage() {
             setMessage(null);
           }}
           aria-expanded={adding}
-          className={buttonClass("primary")}
+          className={buttonClass("primary", "mb-2")}
         >
           <PlusIcon className="size-4" />
           Add a memory
@@ -376,7 +377,7 @@ export default function MemoryPage() {
       </div>
 
       {adding && (
-        <div className="mt-4 rounded-card border border-line bg-raised p-4 shadow-soft">
+        <div className="mt-4 rounded-card border border-line bg-sidebar p-5">
           <h2 className="mb-3 text-base font-semibold text-ink">Add a memory</h2>
           <MemoryForm
             idPrefix="add"
@@ -395,7 +396,7 @@ export default function MemoryPage() {
       )}
 
       {tab !== "Conflicts" && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+        <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
           <div>
             <label htmlFor="memory-search" className="sr-only">
               Search memories
@@ -565,7 +566,7 @@ export default function MemoryPage() {
           onRestored={() => changed("Restored an older version.")}
         />
       )}
-    </div>
+    </PageFrame>
   );
 }
 

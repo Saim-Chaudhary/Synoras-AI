@@ -122,7 +122,7 @@ export default function TasksPage() {
           const previous = COLUMNS[index - 1];
           const next = COLUMNS[index + 1];
           return (
-            <section key={column} aria-labelledby={`column-${column}`} className="rounded-card border border-line bg-sidebar p-3">
+            <section key={column} aria-labelledby={`column-${column}`} className="rounded-card bg-sidebar p-3">
               <h3 id={`column-${column}`} className="flex items-center justify-between px-1 pb-3 text-sm font-semibold text-ink">
                 {STATUS_LABELS[column]}
                 <span className="rounded-full bg-raised px-2 py-0.5 font-sans text-xs font-normal text-ink-muted">
