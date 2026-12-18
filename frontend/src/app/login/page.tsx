@@ -10,6 +10,7 @@ import { AlertIcon, LockIcon, MailIcon } from "@/components/icons";
 import TextField from "@/components/text-field";
 import { ApiError } from "@/lib/api";
 import { getToken, login } from "@/lib/auth";
+import { takeSessionMessage } from "@/lib/session";
 import { checkEmail, checkPasswordPresent, focusFirstInvalid, focusOnComputers } from "@/lib/validation";
 
 // Turns what went wrong into a sentence for the person, saying what to do next (SDD table 8.2.1).
@@ -37,6 +38,7 @@ export default function LoginPage() {
   const [touched, setTouched] = useState<Record<Field, boolean>>({ email: false, password: false });
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null); // "You were signed out."
 
   const errors: Record<Field, string | undefined> = {
     email: touched.email ? checkEmail(email) : undefined,
@@ -45,7 +47,12 @@ export default function LoginPage() {
 
   // Already logged in? Go straight to the chat (it checks the token is still good).
   useEffect(() => {
-    if (getToken()) router.replace("/chat");
+    if (getToken()) {
+      router.replace("/chat");
+      return;
+    }
+    const message = takeSessionMessage();
+    if (message) setTimeout(() => setNotice(message), 0);
     else focusOnComputers("email");
   }, [router]);
 
@@ -96,6 +103,15 @@ export default function LoginPage() {
       switchHref="/register"
       art="memory"
     >
+      {notice && (
+        <p
+          role="status"
+          className="mb-5 flex items-start gap-2 rounded-control border border-line bg-sidebar px-3 py-2.5 text-sm text-ink"
+        >
+          <AlertIcon className="mt-0.5 size-4 shrink-0" />
+          {notice}
+        </p>
+      )}
       <form onSubmit={handleSubmit} noValidate>
         <TextField
           id="email"

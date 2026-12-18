@@ -12,6 +12,7 @@ import { usePersistedBoolean } from "@/lib/use-persisted";
 type Shell = {
   user: User;
   logout: () => void;
+  updateUser: (user: User) => void; // after the name changed
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
   drawerOpen: boolean;
@@ -27,10 +28,12 @@ const ShellContext = createContext<Shell | null>(null);
 export function ShellProvider({
   user,
   logout,
+  updateUser,
   children,
 }: {
   user: User;
   logout: () => void;
+  updateUser: (user: User) => void;
   children: ReactNode;
 }) {
   // The sidebar choice is remembered between visits. The drawer and the side panel start closed.
@@ -44,6 +47,7 @@ export function ShellProvider({
   const value: Shell = {
     user,
     logout,
+    updateUser,
     sidebarCollapsed,
     toggleSidebar: () => setSidebarCollapsed(!sidebarCollapsed),
     drawerOpen,

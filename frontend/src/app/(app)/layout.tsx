@@ -14,7 +14,7 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 // (sidebar, top bar, side panel). "(app)" is only a folder name for grouping: it is not part
 // of the web address, so app/(app)/chat/page.tsx is the page /chat.
 export default function AppLayout({ children }: { children: ReactNode }) {
-  const { user, errorMessage, logout } = useRequireAuth();
+  const { user, errorMessage, logout, updateUser } = useRequireAuth();
 
   if (errorMessage) {
     return (
@@ -28,7 +28,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   if (!user) return <StatusScreen kind="loading" />;
 
   return (
-    <ShellProvider user={user} logout={logout}>
+    <ShellProvider user={user} logout={logout} updateUser={updateUser}>
       <MemoryProvider>
         <ChatProvider>
           <ProjectsProvider>

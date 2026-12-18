@@ -9,7 +9,7 @@
 //     <empty line>
 
 import { API_BASE_URL, ApiError, readError } from "@/lib/api";
-import { clearToken, getToken } from "@/lib/auth";
+import { getToken, sessionEnded } from "@/lib/auth";
 import type { Retrieval } from "@/lib/chats";
 import type { UsedMemory } from "@/lib/memories";
 
@@ -117,7 +117,7 @@ export async function streamMessage(
   }
 
   if (!response.ok) {
-    if (response.status === 401) clearToken();
+    if (response.status === 401) sessionEnded();
     throw await readError(response);
   }
   if (!response.body) throw new ApiError(0, "The server sent no data.");

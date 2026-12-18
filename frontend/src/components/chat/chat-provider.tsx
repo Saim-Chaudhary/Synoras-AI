@@ -40,6 +40,7 @@ import { tierLabel } from "@/lib/format";
 import { deleteMemory, type UsedMemory } from "@/lib/memories";
 import type { GraphTrace } from "@/lib/graph";
 import { createProjectChat } from "@/lib/projects";
+import { SIGNING_OUT_EVENT } from "@/lib/session";
 import { streamMessage, type SendAction, type ServerEvent } from "@/lib/stream";
 
 const NEW_CHAT_TITLE = "New chat";
@@ -221,6 +222,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   });
   useEffect(() => () => stopWatchingRef.current?.(), []);
   const abortRef = useRef<AbortController | null>(null);
+  // Logging out stops a reply that is still being written.
+  useEffect(() => {
+    const stopStreaming = () => abortRef.current?.abort();
+    window.addEventListener(SIGNING_OUT_EVENT, stopStreaming);
+    return () => window.removeEventListener(SIGNING_OUT_EVENT, stopStreaming);
+  }, []);
   const busyRef = useRef(false); // blocks a second send while one is running
   const listRequestRef = useRef(0); // to ignore the answer of an older chat-list request
 

@@ -6,8 +6,7 @@
 // exist, so these functions must only be called from the browser (inside effects or handlers).
 
 import { ApiError, apiFetch, type HttpMethod } from "@/lib/api";
-
-const TOKEN_KEY = "synoras_token";
+import { leaveToLogin, TOKEN_KEY, SIGNING_OUT_EVENT } from "@/lib/session";
 
 export type User = {
   user_id: number;
@@ -16,6 +15,7 @@ export type User = {
   role: string;
   status: string;
   auto_memory: boolean;
+  created_at: string; // "Member since"
 };
 
 type TokenResponse = { access_token: string; token_type: string };
@@ -29,19 +29,11 @@ export function getToken(): string | null {
   }
 }
 
-function setToken(token: string): void {
+export function setToken(token: string): void {
   try {
     window.localStorage.setItem(TOKEN_KEY, token);
   } catch {
     // ignore: the user will simply have to log in again after a refresh
-  }
-}
-
-export function clearToken(): void {
-  try {
-    window.localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // ignore
   }
 }
 
@@ -63,12 +55,27 @@ export async function login(email: string, password: string): Promise<void> {
   setToken(result.access_token);
 }
 
-export function logout(): void {
-  clearToken();
+// Log out: the server ends THIS session first (so the token is useless even if somebody copied
+// it), then the browser forgets everything and goes to the login page. If the server cannot be
+// reached the browser still logs out; the token then simply runs out by itself.
+export async function logout(): Promise<void> {
+  window.dispatchEvent(new Event(SIGNING_OUT_EVENT)); // stops a streaming reply
+  const token = getToken();
+  if (token) {
+    const wait = new Promise<void>((resolve) => setTimeout(resolve, 4000));
+    await Promise.race([apiFetch<void>("/auth/logout", { method: "POST", token }).catch(() => undefined), wait]);
+  }
+  leaveToLogin();
+}
+
+// The token is refused (401): ended elsewhere, expired or the account is gone. Clean up and go to
+// the login page with a short message. Does nothing twice and nothing on the login page itself.
+export function sessionEnded(): void {
+  leaveToLogin("You were signed out. Please log in again.");
 }
 
 // Like apiFetch, but adds the stored token. Use this for every page that needs a login.
-// If the backend says the token is no good (401), it is thrown away, so nobody keeps using it.
+// If the backend says the token is no good (401), the session is ended for good.
 export async function authFetch<T>(
   path: string,
   options: { method?: HttpMethod; body?: unknown } = {},
@@ -78,7 +85,7 @@ export async function authFetch<T>(
   try {
     return await apiFetch<T>(path, { ...options, token });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) clearToken();
+    if (error instanceof ApiError && error.status === 401) sessionEnded();
     throw error;
   }
 }

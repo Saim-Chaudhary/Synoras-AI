@@ -2,15 +2,17 @@
 
 // Put this at the top of every page that needs a login:
 //
-//     const { user, errorMessage, logout } = useRequireAuth();
+//     const { user, errorMessage, logout, updateUser } = useRequireAuth();
 //
-// No token, or a token the backend refuses: the visitor is sent to /login.
+// No token, or a token the backend refuses: the visitor is sent to /login. A logout in another
+// tab, and the Back button after logging out, are handled here too.
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "@/lib/api";
-import { fetchMe, getToken, logout as clearLogin, type User } from "@/lib/auth";
+import { fetchMe, getToken, logout as endSession, type User } from "@/lib/auth";
+import { leaveToLogin, TOKEN_KEY } from "@/lib/session";
 
 export function useRequireAuth() {
   const router = useRouter();
@@ -30,7 +32,7 @@ export function useRequireAuth() {
         if (!cancelled) setUser(me);
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
-          router.replace("/login"); // authFetch has already thrown the bad token away
+          // authFetch has already ended the session and is taking the visitor to /login
         } else if (!cancelled) {
           setErrorMessage(error instanceof ApiError ? error.message : "Something went wrong.");
         }
@@ -43,10 +45,25 @@ export function useRequireAuth() {
     };
   }, [router]);
 
-  function logout() {
-    clearLogin();
-    router.replace("/login");
-  }
+  // Logged out in another tab: the token disappears from the shared storage. And when the page
+  // comes back from the browser's back/forward cache (Back after logging out), it may still show
+  // the old screen: without a token it must not.
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key === TOKEN_KEY && event.newValue === null) leaveToLogin();
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted && !getToken()) leaveToLogin();
+    }
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, []);
 
-  return { user, errorMessage, logout };
+  const logout = useCallback(() => void endSession(), []);
+
+  return { user, errorMessage, logout, updateUser: setUser };
 }

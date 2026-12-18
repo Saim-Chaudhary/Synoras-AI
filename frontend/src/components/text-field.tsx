@@ -30,6 +30,7 @@ type Props = {
   error?: string; // when set, the input is marked wrong and the message appears below it
   className?: string; // spacing above the field (the default suits a form with many fields)
   labelAction?: ReactNode; // a small link at the right end of the label row ("Forgot password?")
+  readOnly?: boolean; // shown but not editable (the email on the Account page)
   icon?: ReactNode; // a small picture at the left end (mail, lock, ...): it helps to recognise the field, it is decoration
 };
 
@@ -48,6 +49,7 @@ export default function TextField({
   className = "mt-5 [@media(max-height:720px)]:mt-3.5",
   icon,
   labelAction,
+  readOnly,
 }: Props) {
   const [shown, setShown] = useState(false); // password visible?
   const [capsLock, setCapsLock] = useState(false);
@@ -82,6 +84,7 @@ export default function TextField({
           type={isPassword && shown ? "text" : type}
           value={value}
           autoComplete={autoComplete}
+          readOnly={readOnly}
           inputMode={inputMode}
           autoCapitalize={type === "email" || type === "password" ? "none" : undefined}
           spellCheck={type === "email" || type === "password" ? false : undefined}
@@ -94,9 +97,9 @@ export default function TextField({
           onKeyUp={checkCapsLock}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
-          className={`block h-12 w-full rounded-control border bg-raised text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40 ${
+          className={`block h-12 w-full rounded-control border text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40 ${
             icon ? "pl-11" : "pl-3"
-          } ${isPassword ? "pr-12" : "pr-3"} ${error ? "border-danger" : "border-line-strong"}`}
+          } ${isPassword ? "pr-12" : "pr-3"} ${error ? "border-danger" : "border-line-strong"} ${readOnly ? "bg-sidebar text-ink-muted" : "bg-raised text-ink"}`}
         />
         {isPassword && (
           <button
