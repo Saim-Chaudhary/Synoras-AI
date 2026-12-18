@@ -11,6 +11,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import Avatar from "@/components/avatar";
 import { buttonClass } from "@/components/button";
 import { useChat } from "@/components/chat/chat-provider";
 import IconButton, { ICON_BUTTON_CLASS } from "@/components/icon-button";
@@ -23,18 +24,6 @@ import Nav, { Tooltip } from "./nav";
 import ProjectsSection from "./projects-section";
 import { useShell } from "./shell-context";
 import UserMenu from "./user-menu";
-
-// The round badge with the first letter of the user's name.
-function Avatar({ name }: { name: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-highlight-soft text-sm font-semibold text-accent"
-    >
-      {name.trim().charAt(0).toUpperCase()}
-    </span>
-  );
-}
 
 // The full sidebar. It is used twice: docked on the left (from 768 px wide) and in the phone drawer.
 function SidebarContent({ topRight, onNavigate }: { topRight: ReactNode; onNavigate?: () => void }) {
@@ -100,7 +89,7 @@ function SidebarContent({ topRight, onNavigate }: { topRight: ReactNode; onNavig
       </div>
 
       <div className="shrink-0 border-t border-line p-2">
-        <UserMenu name={user.name} email={user.email} onLogout={logout}>
+        <UserMenu name={user.name} email={user.email} onLogout={logout} onNavigate={onNavigate}>
           <Avatar name={user.name} />
         </UserMenu>
       </div>
@@ -172,11 +161,19 @@ export default function Sidebar() {
               transition={{ duration }}
               className="flex h-full w-16 flex-col items-center gap-1 py-3"
             >
-            <Logo variant="mark" height={28} priority />
+            {/* One button: the logo, which turns into the expand icon when pointed at or focused. */}
             <Tooltip label="Expand sidebar">
-              <IconButton label="Expand sidebar" onClick={toggleSidebar} noTitle>
-                <PanelLeftIcon />
-              </IconButton>
+              <button
+                type="button"
+                aria-label="Expand sidebar"
+                onClick={toggleSidebar}
+                className="group/logo grid size-10 shrink-0 place-items-center rounded-control hover:bg-surface-hover focus-visible:bg-surface-hover"
+              >
+                <span className="col-start-1 row-start-1 flex motion-safe:transition-opacity motion-safe:duration-150 group-hover/logo:opacity-0 group-focus-visible/logo:opacity-0">
+                  <Logo variant="mark" height={24} priority />
+                </span>
+                <PanelLeftIcon className="col-start-1 row-start-1 size-5 text-ink opacity-0 motion-safe:transition-opacity motion-safe:duration-150 group-hover/logo:opacity-100 group-focus-visible/logo:opacity-100" />
+              </button>
             </Tooltip>
             <Tooltip label="New chat">
               <Link href="/chat" onClick={newChat} aria-label="New chat" className={ICON_BUTTON_CLASS}>

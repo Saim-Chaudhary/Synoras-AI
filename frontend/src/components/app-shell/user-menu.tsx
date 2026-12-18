@@ -1,25 +1,31 @@
 "use client";
 
-// The account button at the bottom of the sidebar. It opens a small menu with settings and
-// "Log out". In the collapsed sidebar only the round letter is shown.
+// The account button at the bottom of the sidebar. It opens a small card with who you are,
+// Profile, and "Log out". In the collapsed sidebar only the round badge is shown and the card
+// opens to the right of the strip.
 
+import Link from "next/link";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 
-import { LogOutIcon } from "@/components/icons";
-import { useShowMascot } from "@/components/mascot/use-show-mascot";
+import Avatar from "@/components/avatar";
+import { LogOutIcon, UserIcon } from "@/components/icons";
 import { useDismiss } from "@/lib/use-dismiss";
 
 type Props = {
   name: string;
   email: string;
   onLogout: () => void;
+  onNavigate?: () => void; // closes the phone drawer when a link was followed
   compact?: boolean;
-  children: ReactNode; // the round letter
+  children: ReactNode; // the round badge
 };
 
-export default function UserMenu({ name, email, onLogout, compact = false, children }: Props) {
+const ITEM =
+  "flex min-h-10 w-full items-center gap-3 rounded-control px-3 text-left text-sm font-medium text-ink hover:bg-surface-hover focus-visible:bg-surface-hover disabled:opacity-50";
+
+export default function UserMenu({ name, email, onLogout, onNavigate, compact = false, children }: Props) {
   const [open, setOpen] = useState(false);
-  const [showMascot, setShowMascot] = useShowMascot();
+  const [loggingOut, setLoggingOut] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -34,33 +40,53 @@ export default function UserMenu({ name, email, onLogout, compact = false, child
     >
       {open && (
         <div
-          className={`menu-pop absolute bottom-full left-0 z-40 mb-2 rounded-card border border-line bg-raised p-2 shadow-soft ${
-            compact ? "w-56" : "w-full"
+          role="menu"
+          aria-label="Account"
+          className={`menu-pop absolute z-40 overflow-hidden rounded-card border border-line bg-raised shadow-soft ${
+            compact ? "bottom-0 left-full ml-3 w-64 origin-bottom-left" : "inset-x-0 bottom-full mb-2 origin-bottom"
           }`}
         >
-          <p className="break-words px-2 py-1 text-xs text-ink-muted">{email}</p>
-          <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-control px-2 text-sm text-ink hover:bg-surface-hover">
-            <input
-              type="checkbox"
-              checked={showMascot}
-              onChange={(event) => setShowMascot(event.target.checked)}
-              className="size-4 accent-accent"
-            />
-            Show mascot
-          </label>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="flex min-h-10 w-full items-center gap-2 rounded-control px-2 text-left text-sm text-ink hover:bg-surface-hover"
-          >
-            <LogOutIcon className="size-4" />
-            Log out
-          </button>
+          <div className="flex items-center gap-3 px-4 py-3">
+            <Avatar name={name} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">{name}</p>
+              <p className="truncate text-xs text-ink-muted">{email}</p>
+            </div>
+          </div>
+          <div className="border-t border-line p-1.5">
+            <Link
+              href="/account"
+              role="menuitem"
+              autoFocus
+              onClick={() => {
+                setOpen(false);
+                onNavigate?.();
+              }}
+              className={ITEM}
+            >
+              <UserIcon className="size-4 text-ink-muted" />
+              Profile
+            </Link>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={loggingOut}
+              onClick={() => {
+                setLoggingOut(true);
+                onLogout();
+              }}
+              className={ITEM}
+            >
+              <LogOutIcon className="size-4 text-ink-muted" />
+              {loggingOut ? "Logging out..." : "Log out"}
+            </button>
+          </div>
         </div>
       )}
       <button
         ref={trigger}
         type="button"
+        aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account menu for ${name}`}
         title={`${name} (${email})`}
@@ -70,7 +96,7 @@ export default function UserMenu({ name, email, onLogout, compact = false, child
         }}
         className={`flex min-h-10 items-center gap-3 rounded-control text-left hover:bg-surface-hover ${
           compact ? "mx-auto size-10 justify-center" : "w-full px-1"
-        }`}
+        } ${open ? "bg-surface-hover" : ""}`}
       >
         {children}
         {!compact && (
