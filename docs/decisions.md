@@ -759,3 +759,42 @@ Seven more small inconsistencies are listed at the bottom of `docs/spec-changes.
 - Same frame and header everywhere: `components/page/page-frame.tsx` (`PageFrame` width default/narrow/wide, `PageHeader` with a 30 px title, a line of explanation and the main actions on the right, `EmptyState` without a box). The Account page's `Section` (title and explanation left, content right, thin line between) is the pattern for settings-like pages.
 - Cards are gone from lists: Projects, project chats, notes, documents and memories are rows between two thin lines. Tabs are underline tabs (Memory, Knowledge Base, the project tabs), not a grey pill. The memory summary is a tinted block, the danger zones are a line and a red title. The Tasks board keeps its columns (a board needs them) but without borders. Forms that open in place keep a bordered panel. The shared `tracking-card` and `tracking-list` classes were flattened for the Progress tab. No behaviour changed.
 - The account menu (sidebar) is a card with name, email, Profile and Log out; "Show mascot" moved to a Preferences row on the Account page (`components/switch.tsx` is the shared switch).
+
+## Task mode, the multi-agent module (A84 to A91, 2026-12-19)
+
+### A84. When it runs
+- Only when the user asks: the "Task mode" toggle in the composer (off by default, off again in another chat), or the chip "This looks complex. Run it as a multi-step task?". The chip appears when the classifier rates the message **High** and it has at least two parts (`app/agents/suggest.py`, rules only). It answers the same message again as a task. Normal chat is unchanged.
+
+### A85. The graph and the agents
+- LangGraph (installed 1.2.22, no pin needed): `plan -> classify -> research -> review`, per subtask. The final answer is **not** a node: it is streamed with the same `StreamedReply`, fallback rule and citation clean-up as chat.
+- Planner: 2 to `AGENT_MAX_SUBTASKS` subtasks; unreadable twice means one subtask with the whole request (the planner step is logged as failed).
+- Researcher: only existing retrieval (documents within the chat's scope, memories, project state) and the chat. A finding without a real source tag is dropped by code.
+- Everything read from documents, memories, the chat or another agent is inside `<data>` blocks that cannot be closed from inside; loops, subtasks and tiers are decided by code.
+
+### A86. Tiers and fallbacks
+- Researcher and responder: the subtask's tier (the responder: the hardest subtask). Planner and reviewer: the small cloud tier. `AGENT_LOCAL_ONLY=true`: every step on Ollama, no fallback to a cloud model.
+- Fallbacks are `router.next_tier`, as in chat, so the A39 step down also applies (without an OpenRouter key a rate-limited Groq step can end on the local model).
+- A tier that is not set up in `.env` does not count towards the model call limit: no model was asked.
+
+### A87. The review loop
+- At most `AGENT_MAX_REVIEW_LOOPS` (2) send-backs **for the whole task** (SRS BR-5), not per subtask. After that the findings are accepted and the gaps are passed to the responder. A loop is skipped when the call limit has no room for the remaining subtasks and the answer.
+- A Low or Medium subtask that is sent back is researched one tier stronger (FR-21, the quality check), and the new findings are **added** to the old ones. An unreadable researcher answer also moves one tier up.
+- The planned quality check for normal chat replies is still not built.
+
+### A88. Failures, limits, Stop
+- A step is tried 3 times in all (FR-19), with `AGENT_RETRY_DELAY_SECONDS` between. Then the task ends with a partial result **written by code** that names the step. If no model has answered at all, the task stops with a message and nothing is saved.
+- A step has `AGENT_STEP_TIMEOUT_SECONDS`. Python cannot kill a thread, so a call that is too slow is abandoned, not cancelled: it can still use tokens.
+- Caps: model calls, task time, tasks per user per day (UTC). Stop sets `agent_runs.cancel_requested`, checked between steps (and about once a second while the answer is written); pressing Stop again just disconnects.
+
+### A89. The log and saving
+- Migration 0016: `agent_runs` and `agent_steps`. One row per step with role, subtask, complexity, tier, model, time, tokens, estimated cost, retries, status (`success`, `retried`, `failed`, `cancelled`). This extends the SDD's `agent_steps`: rows belong to a run (not only to a message), and agent names are planner, researcher, reviewer, responder.
+- A task's answer has no `subtasks` row; its steps are the routing log (FR-22). Titles, memory extraction and project tracking run as after a normal reply.
+- Deleting the chat or account removes the rows. Regenerating only empties the link, so the daily limit still counts the task. Deleting a chat does lower that count (accepted).
+- Endpoints (owner only): `GET /chats/{chat}/messages/{message}/steps`, `POST /agent-runs/{run}/cancel`, `GET /settings/agents`.
+
+### A90. The screens
+- "Steps" panel above the answer (open while it runs), a totals line under it, the toggle and chip in the composer, the Stop button. Styles are `.task-*` in `globals.css`; no token or library was added.
+
+### A91. UI audit (2026-12-19)
+- Every page, both themes, 1280 and 390 px, scanned with axe-core (kept outside the project). Fixed: 16 px fields on phones, account button name, chat heading, heading order on Knowledge Base, keyboard access to wide code and tables, Memory tabs wrapping, the Task button crowding the document menu.
+- Also fixed: the title job crashed when its reply had been replaced meanwhile.

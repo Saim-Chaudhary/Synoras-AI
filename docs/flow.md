@@ -273,7 +273,15 @@ Conflicts are part of it (below). Screens come in the next stage.
 - **Page:** `memory-page.tsx` asks `GET /memories/categories` for the groups and counts; each open group is a `memory-list.tsx` that loads `GET /memories` 25 at a time; `memory-row.tsx` is one row with its menu. After any action a `version` number goes up and everything reloads.
 
 ## Multi-agent with routing
-Only the model layer is built so far (no planner, reviewer or database logging yet).
+
+**Task mode** (FR-18 to FR-22, decisions A84 to A90)
+1. The composer sends `task_mode: true`. `api/chats.get_turn` checks the daily limit and saves the message as usual.
+2. `agents/stream.py` creates the `agent_runs` row and sends `start`.
+3. `agents/pipeline.py` (LangGraph): planner, then for each subtask: rate it, `evidence.py` collects documents, memories, project state and chat, researcher, reviewer (back to research at most 2 times).
+4. Every step goes through `agents/engine.py`: tier, fallback, time limit, retries, one `agent_steps` row, events `step_start`, `retry`, `step_done`.
+5. The responder streams the answer (`token`). If a step failed for good, a limit was hit or Stop was pressed: `partial` with a text written by code.
+6. The answer is saved, then `sources`, `done` (with the totals). The same background jobs run as after a normal reply.
+7. The browser: `chat-provider.tsx` collects the events, `task-steps.tsx` shows them; after a reload it reads `GET .../steps`.
 
 **Model layer: classify a message and run it on a tier** (FR-20, FR-21; SDD 6.2)
 - **User does:** for now, you send a message to `POST /dev/route` on the `/docs` page. (`POST /dev/classify` only rates it, for free.)

@@ -203,3 +203,13 @@ Rules now in force (see `decisions.md` A6 to A9):
 ## Layout pass on all pages (A83, 2026-12-18)
 - [x] Account menu, Account page, Projects (list, new, overview, Tasks, Notes, Progress), Memory and Knowledge Base use the same frame, header, flat rows and underline tabs; checked in a real browser in light and dark with a throwaway demo user (deleted afterwards); `tsc`, lint and build pass; no colour token changed
 - [ ] Not changed on purpose: the chat screen. Not checked at 390 px for the pages of this pass (only the Account page was); the Graph tab and the document rows inside Knowledge Base were restyled only at their outer frame
+
+## Task mode, multi-agent (A84 to A91, 2026-12-19)
+- [x] FR-18 to FR-22: planner, researcher, reviewer, responder (LangGraph), tiers, retries and partial results, limits, Stop, step log (migration 0016), events, Steps panel, toggle and suggestion chip
+- [x] 797 backend tests (40 new in `tests/test_agents.py`, fake models, none skipped); ruff clean on the new code; frontend lint, `tsc`, build, contrast pass
+- [x] Real check with a throwaway user in a separate database: simple question (no chip), complex question in Task mode (6 steps, citation, log), forced failure (retry, partial result, failed step named), light, dark, 390 px; comparison in `docs/evaluation/agents.md`
+- [x] UI audit of every page (A91)
+- [ ] On the second laptop: pull, `uv sync`, `uv run alembic upgrade head`, restart the API and worker, `npm install`, `npm run dev`
+- [ ] Task mode did not answer better than one reply in the small test (it cited the document for things it does not say). Try a stronger reviewer model and a larger test
+- [ ] Not tried for real: OpenRouter (no key here), local only mode, memories and a project chat inside a task, Stop in a browser (all covered by tests with fake models except memories and project chat, which have no task test)
+- [ ] Not built: the routing and cost log view (FR-23), a quality check for normal chat replies

@@ -31,8 +31,8 @@ Its **long-term memory** keeps facts you told it, fades them with time and asks 
 | Chat | PDF reports |
 | Project workspaces (tasks, notes, project chats) and project tracking (suggested updates you accept, a project state added to that project's chats) | Admin pages |
 | Knowledge Base with graph retrieval | Project documents (upload inside a project) |
-| Memory: collects facts, fades with time, conflicts, the Memory page, and memory inside the chat | |
-| | The team of AI agents |
+| Memory: collects facts, fades with time, conflicts, the Memory page, and memory inside the chat | The routing and cost log page |
+| Task mode: a team of AI agents for complex requests | |
 
 Details are in [`docs/progress.md`](docs/progress.md).
 
@@ -47,6 +47,7 @@ Details are in [`docs/progress.md`](docs/progress.md).
   | High | Strong cloud | OpenRouter | `OPENROUTER_MODEL` |
 
   Replies are streamed, with Stop, Regenerate, edit, search, rename, delete and pin.
+- **Task mode** (off until you switch it on in the message box). A planner splits the request, a researcher collects facts from your documents and memories, a reviewer checks them, and a responder writes the answer. You see every step with its model, time and estimated cost, and can stop it. It is much slower and costs more than a normal reply: see [`docs/evaluation/agents.md`](docs/evaluation/agents.md).
 - **Knowledge Base.** Collections, documents (PDF, TXT, Markdown), a graph view you can explore, and search.
 - **Attach files in chat**, and choose which part of the Knowledge Base an answer may use.
 - **Cited sources** that you can click.
@@ -231,7 +232,7 @@ cd ../frontend
 npm install
 ```
 
-Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend. The newest migration (0015) adds sessions for logout (`users.token_version`, `users.created_at`, tables `revoked_tokens` and `login_throttle`); migration 0014 added project tracking (the worker must be restarted: it runs the analysis of project chats).
+Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend. The newest migration (0016) adds the Task mode log (tables `agent_runs` and `agent_steps`); restart the API and the worker after it. Migration 0015 adds sessions for logout (`users.token_version`, `users.created_at`, tables `revoked_tokens` and `login_throttle`); migration 0014 added project tracking (the worker must be restarted: it runs the analysis of project chats).
 
 ## Where to open it
 
@@ -258,6 +259,10 @@ All are in `backend/.env`. Restart the API **and** the worker after changing the
 | `OLLAMA_DEBUG_TIMING` | `false` | `true` prints a timing line for every local reply in the server terminal (no message text) |
 | `GROQ_API_KEY`, `GROQ_MODEL` | key empty | the small cloud tier |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | key empty | the strong cloud tier (optional) |
+| `AGENT_LOCAL_ONLY` | `false` | Task mode: `true` runs every step on Ollama, nothing goes to a cloud model |
+| `AGENT_MAX_SUBTASKS`, `AGENT_MAX_REVIEW_LOOPS` | `4`, `2` | subtasks in one task, and how often the reviewer may send work back (whole task) |
+| `AGENT_MAX_MODEL_CALLS_PER_TASK`, `AGENT_MAX_TASKS_PER_DAY` | `12`, `20` | limits that protect the free plans |
+| `AGENT_STEP_TIMEOUT_SECONDS`, `AGENT_TASK_TIMEOUT_SECONDS`, `AGENT_RETRY_DELAY_SECONDS` | `120`, `420`, `2` | time limits and the wait before a retry |
 | `EXTRACTION_PROVIDER` | `groq` | who builds the knowledge graph: `groq`, `openrouter`, `ollama` or `router` |
 | `PROJECT_TRACKING_PROVIDER` | not set | who reads project chats and suggests updates (Projects, Progress tab): not set = same as `MEMORY_EXTRACTION_PROVIDER`, `groq`, `ollama` or empty (off). With groq the chat text (no code blocks, no secrets) is sent to Groq. Also `PROJECT_TRACKING_MAX_RUNS_PER_DAY` (30), `_QUIET_MINUTES` (5), `_MIN_NEW_MESSAGES` (4): see `.env.example` |
 | `MEMORY_EXTRACTION_PROVIDER` | `groq` | who writes memories from your messages: `groq` (the message is sent to Groq), `ollama` (stays on your computer) or empty (nothing is collected) |
@@ -290,7 +295,7 @@ Backend, from `backend/`:
 uv run pytest
 ```
 
-The tests use fake models, so no keys or tokens are needed. Some tests use the real database: start the containers first, or those tests are skipped. The backend lint (ruff) is set up for the memory code only: `uv run ruff check app/memory app/models/memory.py app/api/memories.py app/schemas/memory.py app/core/clock.py tests/test_memory_*.py tests/memory_helpers.py app/tracking app/models/tracking.py app/api/tracking.py app/schemas/tracking.py tests/tracking_helpers.py tests/test_tracking_*.py` (from `backend/`). The login and account code has its own check: `uv run ruff check app/api/account.py app/api/auth.py app/api/deps.py app/services/account_service.py app/services/auth_service.py app/core/security.py app/schemas/auth.py tests/test_account.py tests/account_helpers.py`.
+The tests use fake models, so no keys or tokens are needed. Some tests use the real database: start the containers first, or those tests are skipped. The backend lint (ruff) is set up for the memory code only: `uv run ruff check app/memory app/models/memory.py app/api/memories.py app/schemas/memory.py app/core/clock.py tests/test_memory_*.py tests/memory_helpers.py app/tracking app/models/tracking.py app/api/tracking.py app/schemas/tracking.py tests/tracking_helpers.py tests/test_tracking_*.py` (from `backend/`). Task mode: `uv run ruff check app/agents app/models/agent.py app/api/agents.py app/schemas/agent.py tests/test_agents.py`. The login and account code has its own check: `uv run ruff check app/api/account.py app/api/auth.py app/api/deps.py app/services/account_service.py app/services/auth_service.py app/core/security.py app/schemas/auth.py tests/test_account.py tests/account_helpers.py`.
 
 Frontend, from `frontend/`:
 
