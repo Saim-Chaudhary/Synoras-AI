@@ -12,13 +12,16 @@ from sqlalchemy import and_, delete, exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.agents.service import summaries_for_messages
+from app.core.config import Settings, get_settings
 from app.models.chat import DEFAULT_TITLE, Chat, Message, Subtask
 from app.models.memory import Memory, MessageMemory
 from app.models.project import Project
 from app.models.retrieval import MessageRetrieval
+from app.models.web import MessageExtra
 from app.schemas.chat import MessageOut, RetrievalOut, RoutingOut, UsedMemoryOut
+from app.schemas.web import PlanOut, WebOut
 from app.rag.citations import clean_citations
-from app.services.project_service import project_context_text
+from app.services import project_context
 
 # How much of the conversation is sent to the model as context (FR-3). Free plans are small
 # (Groq: 8K tokens a minute), so the history is capped by message count AND by size.
@@ -141,6 +144,10 @@ def chat_messages(db: Session, chat_id: int) -> list[MessageOut]:
     ):
         memories.setdefault(message_id, []).append(UsedMemoryOut(memory_id=memory_id, text=memory_text))
     tasks = summaries_for_messages(db, [m.message_id for m, _ in rows])
+    extras = {
+        row.message_id: row
+        for row in db.scalars(select(MessageExtra).where(MessageExtra.message_id.in_([m.message_id for m, _ in rows])))
+    }
     result = []
     for message, subtask in rows:
         routing = None
@@ -154,9 +161,12 @@ def chat_messages(db: Session, chat_id: int) -> list[MessageOut]:
                 note=subtask.note,
             )
         found = used.get(message.message_id)
+        extra = extras.get(message.message_id)
+        web = extra.web if extra else None
         text = message.text
         if found is not None:  # also tidies replies saved before numbers were checked
-            text = clean_citations(text, {s["number"] for s in found.sources})
+            numbers = {s["number"] for s in found.sources} | {r["number"] for r in (web or {}).get("results", [])}
+            text = clean_citations(text, numbers)
         result.append(
             MessageOut(
                 message_id=message.message_id,
@@ -168,6 +178,8 @@ def chat_messages(db: Session, chat_id: int) -> list[MessageOut]:
                 retrieval=retrieval_out(used.get(message.message_id)),
                 memories_used=memories.get(message.message_id, []),
                 task=tasks.get(message.message_id),
+                web=WebOut(**web) if web else None,
+                plan=PlanOut(**extra.plan) if extra and extra.plan else None,
             )
         )
     return result
@@ -199,11 +211,14 @@ class Turn:
     document_ids: tuple[int, ...] = ()  # scope: only these documents
     project_id: int | None = None  # set in a chat that belongs to a project (project tracking, decisions A76)
     task_mode: bool = False  # answer with the multi-agent task (decisions A84)
+    use_web: bool = False  # search the web for this message (decisions A93)
+    project_data: str = ""  # what a project chat knows about its project (decisions A102)
+    uses_project_notes: bool = False
 
 
 def build_prompt(history: list[tuple[str, str]], project_text: str | None = None) -> list[dict]:
     """history = (sender, text) pairs, oldest first, ending with the new user message.
-    project_text is what the model should know about the project, in a project chat (FR-13)."""
+    project_text is what the model should know about the project, in a project chat (FR-13, A102)."""
     recent = history[-HISTORY_MAX_MESSAGES:]
     # Too long? Drop the oldest messages first, but always keep the newest one.
     while len(recent) > 1 and sum(len(text) for _, text in recent) > HISTORY_MAX_CHARS:
@@ -221,7 +236,8 @@ def build_prompt(history: list[tuple[str, str]], project_text: str | None = None
 
 
 def prepare_turn(
-    db: Session, user_id: int, chat: Chat, action: str, text: str | None, use_knowledge: bool = False
+    db: Session, user_id: int, chat: Chat, action: str, text: str | None, use_knowledge: bool = False,
+    settings: Settings | None = None,
 ) -> Turn:
     """Do everything that must happen before the answer is streamed, and save it.
 
@@ -267,6 +283,8 @@ def prepare_turn(
     ).all()
     history = [(sender, body) for sender, body in reversed(newest_first)]
     project = db.get(Project, chat.project_id) if chat.project_id is not None else None
+    # read only for a chat of a project, and only that project (the chat is the user's: own_chat)
+    context = project_context.build(db, project, chat.chat_id, settings or get_settings()) if project else None
     turn = Turn(
         chat_id=chat.chat_id,
         user_id=user_id,
@@ -274,7 +292,9 @@ def prepare_turn(
         user_text=user_message.text,
         use_knowledge=use_knowledge,
         project_id=chat.project_id,
-        prompt=build_prompt(history, project_context_text(project) if project else None),
+        prompt=build_prompt(history, context.system if context else None),
+        project_data=context.data if context else "",
+        uses_project_notes=context.uses_notes if context else False,
     )
     db.commit()  # keep the user's message even if the model cannot answer (FR-3)
     return turn

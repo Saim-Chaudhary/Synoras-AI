@@ -102,7 +102,9 @@ class Settings(BaseSettings):
     project_tracking_max_facts: int = 150  # accepted facts per project
     project_tracking_max_pending: int = 40  # waiting suggestions per project
     project_tracking_state_debounce_seconds: int = 8  # several accepts in a row become one new state
-    project_tracking_prompt_tokens: int = 400  # the most the project state adds to a chat prompt
+
+    # What a chat of a project is told about it: board, plan, notes, state, summaries (decisions A102).
+    project_context_tokens: int = Field(default=900, ge=300, le=3000)
 
     # Two entities of the same type this similar are merged (0 to 1). 0 = merge equal names only.
     entity_merge_similarity: float = 0.93
@@ -121,15 +123,26 @@ class Settings(BaseSettings):
     graph_view_max_nodes: int = 500
     graph_focus_max_nodes: int = 40
 
-    # Task mode, the multi-agent module (FR-18 to FR-22; decisions A84 to A90).
-    agent_max_subtasks: int = Field(default=4, ge=1, le=4)  # the planner makes 2 to this many
-    agent_max_review_loops: int = Field(default=2, ge=0, le=2)  # BR-5: never more than 2
-    agent_max_model_calls_per_task: int = Field(default=12, ge=1)
+    # Task mode, the multi-agent module (FR-18 to FR-22; decisions A84 to A99). Fast defaults.
+    agent_max_subtasks: int = Field(default=3, ge=1, le=4)  # the planner makes 1 to this many
+    agent_max_review_loops: int = Field(default=1, ge=0, le=2)  # BR-5: never more than 2
+    agent_max_model_calls_per_task: int = Field(default=8, ge=1)
+    agent_max_web_searches_per_task: int = Field(default=3, ge=0, le=5)
     agent_step_timeout_seconds: float = Field(default=120, gt=0)  # one attempt of one step
-    agent_task_timeout_seconds: float = Field(default=420, gt=0)  # the whole task
+    agent_task_timeout_seconds: float = Field(default=45, gt=0)  # the whole task (local only: at least 420)
     agent_retry_delay_seconds: float = Field(default=2.0, ge=0)  # wait before a step is tried again
     agent_max_tasks_per_day: int = Field(default=20, ge=0)  # per user, counted from 00:00 UTC
     agent_local_only: bool = False  # true: every step stays on Ollama, no cloud model at all
+
+    # Web search through Tavily, for normal chat ("Web" chip) and Task mode. Off without a key.
+    tavily_api_key: SecretStr = SecretStr("")
+    web_search_enabled: bool = True
+    web_search_max_per_day: int = Field(default=30, ge=0)  # per user, chat and Task mode together
+    web_search_max_results: int = Field(default=4, ge=1, le=10)
+    web_search_timeout_seconds: float = Field(default=10, gt=0)
+    # With "Web" on, a normal chat reply is written by at least this tier (low = local, medium = small
+    # cloud, high = strong cloud). A deliberate change to FR-21 (decisions A101).
+    web_answer_min_tier: Literal["low", "medium", "high"] = "medium"
 
     # Local defaults for the services Docker will run later.
     # Docker maps the container's 5432 to port 5433 on your PC (a Windows PostgreSQL uses 5432).

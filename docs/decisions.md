@@ -798,3 +798,69 @@ Seven more small inconsistencies are listed at the bottom of `docs/spec-changes.
 ### A91. UI audit (2026-12-19)
 - Every page, both themes, 1280 and 390 px, scanned with axe-core (kept outside the project). Fixed: 16 px fields on phones, account button name, chat heading, heading order on Knowledge Base, keyboard access to wide code and tables, Memory tabs wrapping, the Task button crowding the document menu.
 - Also fixed: the title job crashed when its reply had been replaced meanwhile.
+
+## Faster Task mode, web search, project from a plan (A92 to A100, 2026-12-19)
+These replace the parts of A85 to A87 that say otherwise.
+
+### A92. Why the build request failed
+- The researcher dropped every finding without a source tag and the responder could use findings only, so with no document there was nothing to write. Now general knowledge is a source (`general`), an untagged finding counts as general knowledge, and "not found" may only be said about the user's own documents or memories.
+
+### A93. Web search: when
+- Tavily over plain `httpx` (basic depth, no new dependency). Off without `TAVILY_API_KEY` or with `WEB_SEARCH_ENABLED=false`, and the chip is hidden. Only when the "Web" chip is on; off for each new chat; Task mode switches it on (and it can be switched off).
+- `WEB_SEARCH_MAX_PER_DAY` (30) per user, chat and Task mode together, counted from `web_searches`. A failed, limited or skipped search adds one note to the answer.
+
+### A94. Privacy of the query
+- The query writer (chat: a rewrite call; Task mode: the planner) sees **only the user's own messages**, never memories, documents, project notes or replies.
+- `app/websearch/privacy.py` then checks in code: secrets (`memory/safety.py`) stop the search; e-mails, long numbers, the user's name, runs of 4 words copied from private text and full names found there are removed. Only the query length is logged.
+- Limit: code cannot recognise every name. The chat shows the exact query sent.
+- A message holding a secret is not searched at all.
+
+### A95. Web in normal chat
+- One rewrite call (small cloud, then local, `router.call_with_fallback`), logged in `subtasks` as `search_query`; one search; results go into the system prompt inside `<data>` blocks, numbered after the document sources. Citations open the page. A suggestion chip appears for time-sensitive words.
+- A Low question is still answered by the local model (FR-21), which on this laptop is slow and reads web results poorly.
+
+### A96. Storage
+- Migration 0017: `web_searches` (log and daily limit, no query text) and `message_extras` (the query and links shown under a reply, and the plan's tasks). Web text and answers are never read by memory.
+
+### A97. Task mode, faster
+- One planner call, 1 to 3 subtasks; researchers and searches run at the same time (cloud only, the local model one at a time); **one** review of all findings, skipped for a single subtask from general knowledge and web; at most 1 loop; 8 model calls; 45 s (local only: at least 420 s). This still meets BR-5 and keeps the retry and partial-result rules.
+- Per-agent output limits and, for Groq's gpt-oss, `reasoning_effort=low`, so that several calls fit the free tokens per minute. A rate-limited cloud step waits and retries; it never drops to the local model.
+- The task time limit and Stop also apply while the answer is being written.
+
+### A98. Layout and projects
+- Code decides that a request is a project plan (a build request, or "project plan"); the planner's opinion alone is not enough. A plan answer has fixed headings, repaired with one extra call if missing.
+- Code writes the Sources list from what was really used (only the cited web pages), and labels every bullet without a number "(General knowledge)". Tables are not labelled.
+- "Create project with N tasks": a dialog with editable names and tick boxes; nothing is created before the user confirms; owner only; once. It uses `project_service.create_project` and `create_task`.
+
+### A99. Local model inside a task
+- A local attempt gets 8 s, then the next tier answers (except in local-only mode). It is read as a stream and the connection is closed, so Ollama stops: a left-over generation also delayed the embeddings.
+
+### A100. The Steps panel
+- Live timeline while running, one row per stage (side-by-side steps are one row); afterwards one line "Steps · N steps · time · models + Web". Reviewer remarks show only when work was sent back.
+
+### A101. Web answers in normal chat are not written by the local model (deliberate change to FR-21, 2026-12-19)
+- **Decided by the user** after the real check: a Low question with Web on took 51 s on the 0.8b model and the answer was muddled. Web results have to be combined, which that model does badly.
+- With Web on, the reply is planned on at least `WEB_ANSWER_MIN_TIER`: `low`, `medium` (default, small cloud) or `high`. The rating is still logged as it was (for example Low), only the tier is raised. A harder question is never moved down.
+- The query rewrite stays on the cheap tier. Task mode is not affected.
+- Found in the real check: the Groq model writes citations as "【2】". The existing citation cleaner now also runs for web-only answers (chat and Task mode), so they are links.
+- Fallbacks are the existing ones; in addition the local model is the last resort for a web reply when no cloud model can answer (without this, two unreachable cloud providers would end in an error). The routing line says "Planned small_cloud, answered by local".
+- A message with a password or key is not searched and keeps its rated tier, so switching Web on never sends it to a cloud it would not otherwise reach.
+- Trade-off: a simple web question now uses the cloud free plan, and its text is sent to the provider.
+
+## Project chats know their project (A102 to A104, 2026-12-20)
+
+### A102. One project block for every chat of a project
+- **Cause of the bug:** the project state was added only when it had "built", "decisions" or "tech" items. A new project has only To Do tasks, so the block was empty and the model had just the name and "do not guess". This replaces the block of A76.
+- `app/services/project_context.py` builds one block in `prepare_turn`, so normal chat, web answers and Task mode get the same: name and description, the board **numbered in creation order** (a number stays with its task when it is done), open tasks with status and description, done tasks as titles, the saved plan, accepted facts, other notes (newest first), digests of the project's other chats.
+- Code, not the model, says which task "the first task" is (the one in progress, else the first To Do) and which is "the next task" (the first To Do).
+- Cap `PROJECT_CONTEXT_TOKENS` (900, about 4 characters a token). The plan takes at most about 500 and leaves room for the rest; digests go first, then done tasks, then older notes.
+- "Use project tracking" off removes facts and digests; the board and notes are plain project data and stay.
+- Rules: the board and plan are facts; "start task N" gets a step-by-step guide; "do not guess" only for claims found nowhere above. The assistant cannot change the board, so it says to move the task to In Progress on the Tasks tab rather than pretending to do it.
+- The data is inside a `<data>` block and marked as data, not instructions.
+
+### A103. The plan is kept as a note
+- Creating a project from a plan saves the answer's text as the note "Project plan": pinned (listed first), with `project_notes.source_chat_id` (migration 0018; emptied if the chat is deleted). It is editable and deletable like any note, and is **not** an accepted fact.
+- A note the user titles "Project plan" counts as the plan too, for projects made before this.
+
+### A104. Moving the chat
+- The dialog has "Move this chat into the project" (on by default); it sets the chat's `project_id` after the same owner check. The chat then leaves the sidebar list and is found in the project.

@@ -274,14 +274,20 @@ Conflicts are part of it (below). Screens come in the next stage.
 
 ## Multi-agent with routing
 
-**Task mode** (FR-18 to FR-22, decisions A84 to A90)
-1. The composer sends `task_mode: true`. `api/chats.get_turn` checks the daily limit and saves the message as usual.
+**Task mode** (FR-18 to FR-22, decisions A84 to A100)
+1. The composer sends `task_mode: true` (and `web: true`). `api/chats.get_turn` checks the daily limit and saves the message.
 2. `agents/stream.py` creates the `agent_runs` row and sends `start`.
-3. `agents/pipeline.py` (LangGraph): planner, then for each subtask: rate it, `evidence.py` collects documents, memories, project state and chat, researcher, reviewer (back to research at most 2 times).
-4. Every step goes through `agents/engine.py`: tier, fallback, time limit, retries, one `agent_steps` row, events `step_start`, `retry`, `step_done`.
-5. The responder streams the answer (`token`). If a step failed for good, a limit was hit or Stop was pressed: `partial` with a text written by code.
-6. The answer is saved, then `sources`, `done` (with the totals). The same background jobs run as after a normal reply.
-7. The browser: `chat-provider.tsx` collects the events, `task-steps.tsx` shows them; after a reload it reads `GET .../steps`.
+3. `agents/pipeline.py` (LangGraph): planner (one call) → web searches and researchers side by side (`evidence.py` collects documents, memories, project state, chat, web) → one review → at most one more research round.
+4. Every step goes through `agents/engine.py`: tier, fallback, time limit, retries, one `agent_steps` row.
+5. The responder streams the answer. `agents/layout.py` checks the headings, labels bullets, writes the Sources list and reads the task list (`replace`).
+6. The answer is saved with its web and plan data, then `sources`, `done`. A failed step, a limit or Stop gives `partial`.
+7. "Create project": `plan-project.tsx` → `POST /chats/{chat}/messages/{message}/project` (`api/web.py`).
+
+**Web search in normal chat** (decisions A93 to A96)
+1. "Web" chip on: the message is sent with `web: true`.
+2. `websearch/chat.py`: a rewrite call writes the query from the user's messages only → `privacy.py` cleans it → `tavily.py` searches once → `service.py` logs it.
+3. The results are added to the system prompt as data; events `web_searching`, `web`. The answer is written by at least `WEB_ANSWER_MIN_TIER` (small cloud), with the local model as last resort (A101).
+4. `message_extras` keeps the query and links; `web-sources.tsx` shows them, also after a reload.
 
 **Model layer: classify a message and run it on a tier** (FR-20, FR-21; SDD 6.2)
 - **User does:** for now, you send a message to `POST /dev/route` on the `/docs` page. (`POST /dev/classify` only rates it, for free.)
@@ -393,7 +399,8 @@ Not built yet.
 2. When it runs (`analysis.run`): provider set? tracking on? chat quiet for 5 minutes? at least 4 new messages (the button skips these two)? under the daily cap? Then the new messages (code blocks cut out, secret messages hidden) go to the model with the task list, the accepted facts and the digest of earlier runs.
 3. Every proposal passes `guard.py` (quote really there, task_done only for a real task the user said works, no secrets or code, no repeats) and is stored as a **pending suggestion**. The chat is marked read. A failed run is recorded, not marked read, and tried once more later.
 4. Progress tab: Accept / Edit / Reject. Accept runs the normal task code (`update_task`, `create_task`) or saves a fact; reject keeps the hash. Then `state.request` rewrites the plain project state at once and queues the model version (`tracking.state`), which is checked in code.
-5. The next message in a chat **of that project**: `chat_stream._project_state` adds open tasks, decisions, tech and what is built (cut to about 400 tokens) to the system prompt and sends `project_state_used` (chip "Using project notes"). Other projects and normal chats never get it.
+5. The next message in a chat **of that project**: `chat_service.prepare_turn` calls `services/project_context.build`, which puts the numbered task board, the plan note, accepted facts, notes and summaries of other chats into the system prompt (at most about 900 tokens, decisions A102) and `chat_stream` sends `project_state_used` (chip "Using project notes"). Other projects and normal chats never get it.
+6. "Create project with N tasks" (`api/web.py`) also saves the plan as a pinned note and can move the chat into the project (A103, A104).
 
 ## Logout, sessions and the Account page (A79 to A82)
 1. Login or register: the token carries the user's `token_version` and a random `jti`.

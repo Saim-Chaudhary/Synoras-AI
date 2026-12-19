@@ -34,6 +34,7 @@ class TaskOut(BaseModel):
     reason: str | None
     steps: int
     tiers: list[str]
+    web_searches: int = 0
     seconds: float | None
     estimated_cost_usd: float | None
     model_calls: int

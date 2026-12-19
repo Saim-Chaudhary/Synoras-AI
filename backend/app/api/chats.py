@@ -23,6 +23,7 @@ from app.services import chat_service
 from app.services.chat_service import ChatError, Turn
 from app.services.chat_stream import SessionFactory, stream_reply
 from app.services.event_pump import pump
+from app.websearch import service as web_service
 
 router = APIRouter(prefix="/chats", tags=["chats"])
 
@@ -116,9 +117,9 @@ def get_turn(
                 detail=f"You have used all {settings.agent_max_tasks_per_day} tasks of today. Send it as a normal message.",
             )
         turn = chat_service.prepare_turn(
-            db, user.user_id, chat, body.action, body.text, body.use_knowledge or body.scope is not None
+            db, user.user_id, chat, body.action, body.text, body.use_knowledge or body.scope is not None, settings
         )
-        turn = replace(turn, task_mode=body.task_mode)
+        turn = replace(turn, task_mode=body.task_mode, use_web=body.web and web_service.available(settings))
         scope = body.scope
         if scope is None or scope.mode == "all":
             return turn

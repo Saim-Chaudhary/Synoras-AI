@@ -101,6 +101,15 @@ Section numbers follow the Word documents. "B1" etc. refer to the entries in `de
 | Cover page and revision/supervisor block of Scope, SRS, SDD | Team member names and registration numbers replaced with `[Team Member 1-3]` and `[Registration No. 1-3]`; supervisor name replaced with `[Supervisor Name]` | The repo may become public. Put the real values back only in your Word documents |
 | Scope 12 (Team Members table) | Same placeholders in the name and registration columns | Same reason |
 
+## Deliberate deviation from FR-21 (decisions A101, 2026-12-19)
+
+The spec files were not edited; this records where the program differs.
+
+- **SRS FR-21 and SDD 6.2 say:** a Low subtask goes to the local model.
+- **The program does:** in normal chat with **Web** on, the answer is written by at least `WEB_ANSWER_MIN_TIER` (default the small cloud model), also for a Low question. The local model is used when no cloud model can answer, or when the setting is `low`.
+- **Reason:** web results need to be combined into one answer; the small local model was too slow (51 s) and muddled them in a real check.
+- **Unchanged:** the complexity rating and its log, routing without the web, Task mode, and the query rewrite.
+
 ## Not changed on purpose
 - SRS Gantt and SDD introduction: the admin features (FR-25, FR-26) stay in the specs. Only the build order moved them to the last step (see `progress.md`).
 - Library versions in the Scope technology table: you said they are paperwork.

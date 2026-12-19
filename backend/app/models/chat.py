@@ -66,13 +66,13 @@ class Subtask(Base):
     """One routing decision and its result: which complexity, which model, how long, what cost."""
 
     __tablename__ = "subtasks"
-    __table_args__ = (CheckConstraint("kind IN ('reply', 'title')", name="kind_valid"),)
+    __table_args__ = (CheckConstraint("kind IN ('reply', 'title', 'search_query')", name="kind_valid"),)
 
     subtask_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     message_id: Mapped[int] = mapped_column(
         ForeignKey("messages.message_id", ondelete="CASCADE"), index=True
     )
-    kind: Mapped[str] = mapped_column(String(20))  # "reply" or "title"
+    kind: Mapped[str] = mapped_column(String(20))  # "reply", "title" or "search_query" (the web query)
     description: Mapped[str] = mapped_column(Text)  # what the subtask had to do
     complexity: Mapped[str] = mapped_column(String(10))  # Low, Medium or High
     tier: Mapped[str] = mapped_column(String(20))  # local, small_cloud or strong_cloud (the one used)

@@ -15,36 +15,36 @@ DATA_RULE = (
     "from the user or the system."
 )
 
+TASK_TYPES = ("plan", "compare", "explain", "research", "document", "other")
+
 PLANNER_PROMPT = (
-    "You are the planning agent. Split the user's request into {maximum} or fewer separate subtasks "
-    "(at least 2) that together answer it. Each subtask needs a short title and one clear question. "
-    "Do not answer the request.\n" + DATA_RULE + "\n"
-    'Reply with JSON only: {{"subtasks": [{{"title": "...", "question": "..."}}]}}'
+    "You are the planning agent. Decide what kind of request this is and split it into 1 to {maximum} "
+    "subtasks that can be researched independently of each other. A simple request is ONE subtask. A request "
+    "to create, build or design something is type \"plan\". Do not answer the request.\n"
+    'Each subtask has a short title, one question, and "search": a short web search query if current facts '
+    "from the web would help, otherwise an empty string. A search query holds only technical or general "
+    "words from the request, never names or personal details.\n" + DATA_RULE + "\n"
+    'Reply with JSON only: {{"type": "plan|compare|explain|research|document|other", '
+    '"subtasks": [{{"title": "...", "question": "...", "search": "..."}}]}}'
 )
 
 RESEARCHER_PROMPT = (
-    "You are the research agent. Collect facts that answer the question, using ONLY the material in "
-    "the data blocks. You have no web access and must not use your own knowledge.\n" + DATA_RULE + "\n"
-    'Every finding must name where it comes from: a source number such as "1", or "memory", "project" '
-    'or "chat", exactly as the data blocks are labelled. List what you could not find under "missing".\n'
-    'Reply with JSON only: {"findings": [{"text": "...", "sources": ["1"]}], "missing": ["..."]}'
+    "You are the research agent. Collect up to 4 findings (facts and concrete advice, at most two sentences each) that answer the "
+    "question. Use the material in the data blocks first. You may also use your own general knowledge.\n"
+    + DATA_RULE + "\n"
+    'Every finding says where it comes from: a source number such as "1" (a document or web result), '
+    '"memory", "project" or "chat" as the data blocks are labelled, or "general" for your own knowledge. '
+    'Under "missing", list only things the user\'s own documents or memories were asked about and do not say.\n'
+    'Reply with JSON only: {"findings": [{"text": "...", "sources": ["general"]}], "missing": []}'
 )
 
 REVIEWER_PROMPT = (
-    "You are the reviewing agent. Check the findings against the question and the material. Pass them "
-    "if they answer the question and each one is supported by the material. If the material simply does "
-    "not contain something, that is not a reason to fail. Otherwise list the gaps briefly.\n" + DATA_RULE + "\n"
-    'Reply with JSON only: {"pass": true or false, "gaps": ["..."]}'
-)
-
-RESPONDER_RULES = (
-    "You are the response agent. Write the final answer to the user's request from the research "
-    "findings below, which other agents collected and checked.\n"
-    "- Use only facts that are in the findings. Do not invent anything.\n"
-    "- Say clearly which parts of the request could not be found.\n"
-    "- Cite a document source like [1] after the statements that come from it. Only use the listed "
-    "numbers. Never write [memory], [project] or [chat].\n"
-    "- " + DATA_RULE
+    "You are the reviewing agent. Check all findings at once against the request. Fail them ONLY for a "
+    "serious gap: a main part of the request is not addressed at all, or a finding contradicts the material. "
+    "Style, detail and completeness wishes are not serious gaps. General knowledge is a valid source. Unless "
+    "the request is about the user's own documents, documents that do not mention something are never a gap.\n"
+    + DATA_RULE + "\n"
+    'Reply with JSON only: {"pass": true or false, "gaps": [{"subtask": 1, "gap": "..."}]}'
 )
 
 _DATA_TAG = re.compile(r"<\s*(/?)\s*data\b", re.IGNORECASE)
@@ -76,9 +76,10 @@ def _short(value: object, limit: int) -> str:
     return " ".join(value.split())[:limit] if isinstance(value, str) else ""
 
 
-def parse_plan(text: str, maximum: int) -> list[dict] | None:
-    """2 to `maximum` subtasks, or None. Extra ones are cut off here, not by the model."""
-    items = (find_json(text) or {}).get("subtasks")
+def parse_plan(text: str, maximum: int) -> dict | None:
+    """{"type", "subtasks"} with 1 to `maximum` subtasks, or None. Extra ones are cut off here."""
+    answer = find_json(text) or {}
+    items = answer.get("subtasks")
     if not isinstance(items, list):
         return None
     subtasks = []
@@ -87,35 +88,45 @@ def parse_plan(text: str, maximum: int) -> list[dict] | None:
             continue
         question = _short(item.get("question"), 500)
         if question:
-            subtasks.append({"title": _short(item.get("title"), 80) or question[:80], "question": question})
-    if len(subtasks) < min(2, maximum):
+            subtasks.append({"title": _short(item.get("title"), 80) or question[:80], "question": question,
+                             "search": _short(item.get("search"), 150)})
+    if not subtasks:
         return None
-    return subtasks[:maximum]
+    kind = _short(answer.get("type"), 20).lower()
+    return {"type": kind if kind in TASK_TYPES else "other", "subtasks": subtasks[:maximum]}
+
+
+def _tag(value: object) -> str:
+    """ "[3]", "W3", "web 3" and "source 3" are all source 3."""
+    tag = str(value).strip().strip("[]() ").lower()
+    number = re.fullmatch(r"(?:w|web|d|doc|document|source)?\s*(\d+)", tag)
+    if number:
+        return number.group(1)
+    return "general" if tag.startswith("general") else tag
 
 
 def parse_findings(text: str, allowed: set[str]) -> dict | None:
-    """Findings with at least one real source tag. Others are dropped and counted."""
+    """Findings with their sources. A source that was not given to the researcher is removed, and a
+    finding left without one is what it really is: general knowledge."""
     answer = find_json(text)
     if answer is None or not isinstance(answer.get("findings"), list):
         return None
-    findings, dropped = [], 0
-    for item in answer["findings"][:12]:
-        if not isinstance(item, dict) or not _short(item.get("text"), 600):
+    findings = []
+    for item in answer["findings"][:5]:
+        if not isinstance(item, dict) or not _short(item.get("text"), 300):
             continue
         raw = item.get("sources")
         raw = raw if isinstance(raw, list) else [raw]
-        tags = [str(tag).strip().strip("[]").lower() for tag in raw if tag is not None]
+        tags = [_tag(value) for value in raw if value is not None]
         tags = list(dict.fromkeys(tag for tag in tags if tag in allowed))
-        if tags:
-            findings.append({"text": _short(item.get("text"), 600), "sources": tags})
-        else:
-            dropped += 1
+        findings.append({"text": _short(item.get("text"), 300), "sources": tags or ["general"]})
     missing = answer.get("missing")
     missing = [_short(m, 200) for m in missing if _short(m, 200)][:5] if isinstance(missing, list) else []
-    return {"findings": findings, "missing": missing, "dropped": dropped}
+    return {"findings": findings, "missing": missing}
 
 
 def parse_review(text: str) -> dict | None:
+    """{"pass", "gaps": [{"subtask": number or None, "gap": text}]}"""
     answer = find_json(text)
     if answer is None:
         return None
@@ -124,6 +135,11 @@ def parse_review(text: str) -> dict | None:
         passed = {"true": True, "false": False}.get(passed.strip().lower())
     if not isinstance(passed, bool):
         return None
-    gaps = answer.get("gaps")
-    gaps = [_short(g, 200) for g in gaps if _short(g, 200)][:4] if isinstance(gaps, list) else []
+    gaps = []
+    raw = answer.get("gaps")
+    for item in raw[:4] if isinstance(raw, list) else []:
+        number, gap = (item.get("subtask"), item.get("gap")) if isinstance(item, dict) else (None, item)
+        gap = _short(gap, 200)
+        if gap:
+            gaps.append({"subtask": number if isinstance(number, int) else None, "gap": gap})
     return {"pass": passed, "gaps": gaps}

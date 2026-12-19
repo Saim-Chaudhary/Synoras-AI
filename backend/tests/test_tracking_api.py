@@ -5,6 +5,7 @@ from contextlib import nullcontext
 import pytest
 from sqlalchemy import func, select
 
+from app.services import project_context
 from app.models.chat import Chat
 from app.models.project import Project, Task
 from app.models.tracking import (
@@ -342,12 +343,13 @@ def test_the_switch_removes_the_block_and_the_event(client, alice, project, db_s
 def test_the_block_is_cut_to_the_budget_and_the_open_tasks_come_first(client, alice, project, db_session, test_settings):
     make_task(client, alice, project["project_id"], "Write the final report")
     for number in range(40):
-        accept(client, alice, db_session, project, "tech", f"They use library number {number} for the thing.")
+        accept(client, alice, db_session, project, "tech", f"They use library number {number} for the thing, with a long reason.")
     accept(client, alice, db_session, project, "decision", "We chose PostgreSQL.")
     row = db_session.get(Project, project["project_id"])
-    block = state.prompt_block(db_session, row, test_settings)
-    assert len(block) <= test_settings.project_tracking_prompt_tokens * 4 + 200
-    assert "Open tasks: Write the final report" in block and "We chose PostgreSQL." in block and "; ..." in block
+    block = project_context.build(db_session, row, 0, test_settings).system
+    assert len(block) <= test_settings.project_context_tokens * 4 + 200
+    assert "Task 1 [To Do]: Write the final report" in block and "We chose PostgreSQL." in block
+    assert "library number 0 " not in block  # the oldest facts are the first to go
 
 
 def test_a_chat_reply_in_a_project_asks_for_one_waiting_job(client, alice, project, models, queued_tracking_jobs):

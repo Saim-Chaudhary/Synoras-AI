@@ -14,6 +14,7 @@ import queue
 import threading
 import time
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -23,7 +24,7 @@ from app.core import clock
 from app.core.config import Settings
 from app.memory.safety import secret_in
 from app.models.agent import AgentRun, AgentStep
-from app.routing.model_client import ModelResult, call_model
+from app.routing.model_client import ModelResult, StreamedReply, call_model
 from app.routing.router import TIER_ORDER, next_tier
 from app.routing.types import TIER_FOR_COMPLEXITY, Complexity, ModelCallError, Tier
 from app.services.chat_service import Turn
@@ -32,6 +33,12 @@ from app.services.chat_stream_types import SessionFactory
 logger = logging.getLogger(__name__)
 
 MAX_STEP_RETRIES = 2  # FR-19
+# A local attempt inside a task gets this long, then the next tier answers (not in local only mode).
+LOCAL_ATTEMPT_SECONDS = 8
+LOCAL_ONLY_TASK_SECONDS = 420  # a small local model needs far longer than the fast default
+# The most each agent may write. A free cloud plan allows only so many tokens a minute.
+OUTPUT_TOKENS = {"planner": 700, "researcher": 900, "reviewer": 600, "responder": 1800}
+RATE_LIMIT_WAIT_SECONDS = 12  # a rate limit needs longer than an ordinary retry
 # If every failure is one of these and no model has answered yet, no model is reachable.
 NOT_REACHABLE = {"not_configured", "unavailable", "unreachable", "auth", "model_not_found", "timeout"}
 
@@ -50,6 +57,44 @@ def safe_short(text: str, limit: int) -> str:
     """What may be written to the log: short, and nothing that looks like a password or key."""
     text = " ".join(text.split())
     return "[hidden: it looks like a secret]" if secret_in(text) else text[:limit]
+
+
+def one_at_a_time(session_factory: SessionFactory, lock: threading.RLock) -> SessionFactory:
+    """Researchers run at the same time, so their database work takes turns."""
+
+    @contextmanager
+    def open_session():
+        with lock, session_factory() as db:
+            yield db
+
+    return open_session
+
+
+def task_seconds(settings: Settings) -> float:
+    if settings.agent_local_only:
+        return max(settings.agent_task_timeout_seconds, LOCAL_ONLY_TASK_SECONDS)
+    return settings.agent_task_timeout_seconds
+
+
+def fallback_tier(failed: Tier, kind: str, tried: list[Tier], settings: Settings) -> Tier | None:
+    """The same rule as chat, with one difference: a task whose cloud model is only rate limited
+    waits and tries again. It never drops to the local model, which would be far too slow."""
+    if settings.agent_local_only:
+        return None
+    following = next_tier(failed, kind, tried)
+    if following is Tier.LOCAL and kind == "rate_limited":
+        return None
+    return following
+
+
+TIER_NAMES = {Tier.LOCAL: "Local", Tier.SMALL_CLOUD: "Small cloud", Tier.STRONG_CLOUD: "Strong cloud"}
+
+
+def fallback_note(failed: Tier, used: Tier, error: ModelCallError) -> str:
+    """What the Steps panel says when another tier answered."""
+    if error.kind == "not_configured":
+        return f"{TIER_NAMES[failed]} is not set up, used {TIER_NAMES[used]}."
+    return f"{TIER_NAMES[failed]} unavailable ({safe_short(error.message, 120)}), used {TIER_NAMES[used]}."
 
 
 def tier_for(agent: str, complexity: Complexity, settings: Settings) -> Tier:
@@ -71,7 +116,7 @@ class Step:
     subtask_no: int | None
     subtask: str
     complexity: Complexity
-    tier: Tier
+    tier: Tier | None  # None: a web search, which is not a model
     started_at: datetime
     started: float
     model: str | None = None
@@ -91,7 +136,8 @@ class Step:
                 setattr(self, name, (getattr(self, name) or 0) + value)
 
     def label(self) -> str:
-        names = {"planner": "Planning", "researcher": "Research", "reviewer": "Review", "responder": "Answer"}
+        names = {"planner": "Planning", "web_search": "Web search", "researcher": "Research", "reviewer": "Review",
+                 "responder": "Answer"}
         return names[self.agent] + (f": {self.subtask}" if self.subtask_no else "")
 
 
@@ -103,7 +149,8 @@ class Run:
         self.run_id = run_id
         self.turn = turn
         self.settings = settings
-        self.session_factory = session_factory
+        self.lock = threading.RLock()  # for the counters and the database, see one_at_a_time
+        self.session_factory = one_at_a_time(session_factory, self.lock)
         self.sleep = sleep
         self.emit: Callable[[str, dict], None] = lambda name, data: None
         self.started = time.monotonic()
@@ -111,12 +158,12 @@ class Run:
         self.position = 0
         self.answered = 0  # model calls that returned an answer
         self.cost = 0.0
-        self.open: Step | None = None
+        self.open_steps: list[Step] = []
 
     # ---------- limits ----------
 
     def seconds_left(self) -> float:
-        return self.settings.agent_task_timeout_seconds - (time.monotonic() - self.started)
+        return task_seconds(self.settings) - (time.monotonic() - self.started)
 
     def cancelled(self) -> bool:
         with self.session_factory() as db:
@@ -127,49 +174,55 @@ class Run:
         if self.cancelled():
             raise StopTask("cancelled", "You stopped the task.")
         if self.seconds_left() <= 0:
-            limit = f"{self.settings.agent_task_timeout_seconds:g}"
+            limit = f"{task_seconds(self.settings):g}"
             raise StopTask("time", f"The time limit of {limit} seconds for one task was reached.")
 
     def use_call(self) -> None:
         maximum = self.settings.agent_max_model_calls_per_task
-        if self.calls >= maximum:
-            raise StopTask("calls", f"The limit of {maximum} model calls for one task was reached.")
-        self.calls += 1
+        with self.lock:
+            if self.calls >= maximum:
+                raise StopTask("calls", f"The limit of {maximum} model calls for one task was reached.")
+            self.calls += 1
 
     def give_back_call(self, error: ModelCallError) -> None:
         """A tier that is not set up in .env fails before any model is asked: that is not a call."""
         if error.kind == "not_configured":
-            self.calls -= 1
+            with self.lock:
+                self.calls -= 1
 
     # ---------- steps and their log ----------
 
-    def open_step(self, agent: str, subtask: str, complexity: Complexity, tier: Tier, subtask_no: int | None = None) -> Step:
-        self.position += 1
-        step = Step(self.position, agent, subtask_no, safe_short(subtask, 200), complexity, tier, clock.now(), time.monotonic())
-        self.open = step
+    def open_step(self, agent: str, subtask: str, complexity: Complexity, tier: Tier | None,
+                  subtask_no: int | None = None) -> Step:
+        with self.lock:
+            self.position += 1
+            step = Step(self.position, agent, subtask_no, safe_short(subtask, 200), complexity, tier, clock.now(), time.monotonic())
+            self.open_steps.append(step)
         self.emit("step_start", {"position": step.position, "agent": agent, "subtask_no": subtask_no,
-                                 "subtask": step.subtask, "complexity": complexity.value, "tier": tier.value})
+                                 "subtask": step.subtask, "complexity": complexity.value, "tier": tier and tier.value})
         return step
 
-    def close_step(self, step: Step, status: str, error: str | None = None) -> None:
-        if step.closed:
-            return
-        step.closed = True
-        self.open = None
-        seconds = round(time.monotonic() - step.started, 3)
+    def close_step(self, step: Step, status: str, error: str | None = None, seconds: float | None = None) -> None:
+        with self.lock:
+            if step.closed:
+                return
+            step.closed = True
+            self.open_steps.remove(step)
+            self.cost = round(self.cost + (step.cost or 0.0), 6)
+        seconds = round(time.monotonic() - step.started, 3) if seconds is None else seconds
         note = " ".join(step.notes)[:500] or None
         error = safe_short(error, 300) if error else None
-        self.cost = round(self.cost + (step.cost or 0.0), 6)
+        tier = step.tier.value if step.tier else None
         with self.session_factory() as db:
             db.add(AgentStep(
                 run_id=self.run_id, position=step.position, agent=step.agent, subtask_no=step.subtask_no,
-                subtask=step.subtask, complexity=step.complexity.value, tier=step.tier.value, model=step.model,
+                subtask=step.subtask, complexity=step.complexity.value, tier=tier, model=step.model,
                 started_at=step.started_at, seconds=seconds, tokens_in=step.tokens_in, tokens_out=step.tokens_out,
                 cost=step.cost, retries=step.retries, status=status, note=note, error=error,
             ))
             db.commit()
         self.emit("step_done", {"position": step.position, "agent": step.agent, "status": status,
-                                "tier": step.tier.value, "model": step.model, "seconds": seconds,
+                                "tier": tier, "model": step.model, "seconds": seconds,
                                 "cost": step.cost, "retries": step.retries, "note": note, "error": error})
 
     # ---------- retries ----------
@@ -178,7 +231,10 @@ class Run:
         step.retries += 1
         logger.warning("Task %s: retry %s of step %s (%s), %s", self.run_id, step.retries, step.position, step.agent, error.kind)
         self.emit("retry", {"position": step.position, "attempt": step.retries, "reason": safe_short(error.message, 200)})
-        self.sleep(self.settings.agent_retry_delay_seconds)
+        delay = self.settings.agent_retry_delay_seconds
+        if error.kind == "rate_limited" and delay:
+            delay = max(delay, min(RATE_LIMIT_WAIT_SECONDS, self.seconds_left() - 10))
+        self.sleep(delay)
         self.check()
 
     def failure(self, step: Step, errors: list[ModelCallError]) -> StopTask:
@@ -211,23 +267,46 @@ def _with_time_limit(job: Callable[[], ModelResult], seconds: float, tier: Tier)
     return value
 
 
+def _ask_local(run: Run, messages: list[dict], max_tokens: int, seconds: float) -> ModelResult:
+    """A local call that can really be given up. It is read piece by piece: when the time is over
+    the connection is closed and Ollama stops. (Left running, it would also delay the embeddings,
+    which Ollama makes too.)"""
+    deadline = time.monotonic() + seconds
+    reply = StreamedReply(Tier.LOCAL, messages, run.settings, max_tokens=max_tokens, sleep=run.sleep)
+    stream = iter(reply)
+    try:
+        for _ in stream:
+            if time.monotonic() > deadline:
+                raise ModelCallError("unavailable", f"No answer within {seconds:.0f} seconds.", Tier.LOCAL)
+    finally:
+        stream.close()
+    return reply.result
+
+
 def _ask(run: Run, step: Step, base: Tier, messages: list[dict]) -> ModelResult:
     """One attempt: the tier, and if it is unavailable the next one, exactly as in chat."""
     tier = base
     tried: list[Tier] = []
+    tokens = OUTPUT_TOKENS[step.agent]
     while True:
         run.use_call()
         tried.append(tier)
         step.tier = tier
         limit = min(run.settings.agent_step_timeout_seconds, max(run.seconds_left(), 0.001))
+        if tier is Tier.LOCAL and not run.settings.agent_local_only:
+            limit = min(limit, LOCAL_ATTEMPT_SECONDS)
         try:
-            return _with_time_limit(lambda t=tier: call_model(t, messages, run.settings, sleep=run.sleep), limit, tier)
+            if tier is Tier.LOCAL:
+                job = lambda s=limit: _ask_local(run, messages, tokens, s)  # noqa: E731
+            else:
+                job = lambda t=tier: call_model(t, messages, run.settings, sleep=run.sleep, max_tokens=tokens)  # noqa: E731
+            return _with_time_limit(job, limit, tier)
         except ModelCallError as error:
             run.give_back_call(error)
-            following = None if run.settings.agent_local_only else next_tier(tier, error.kind, tried)
+            following = fallback_tier(tier, error.kind, tried, run.settings)
             if following is None:
                 raise
-            step.notes.append(f"{tier.value} unavailable ({safe_short(error.message, 120)}), used {following.value}.")
+            step.notes.append(fallback_note(tier, following, error))
             tier = following
 
 
@@ -250,7 +329,8 @@ def run_step(run: Run, step: Step, messages: list[dict], parse: Callable[[str], 
                 errors.append(error)
             else:
                 step.add(result)
-                run.answered += 1
+                with run.lock:
+                    run.answered += 1
                 value = parse(result.text)
                 if value is not None:
                     return value

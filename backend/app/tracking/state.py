@@ -245,39 +245,3 @@ def run(session_factory: SessionFactory, settings: Settings, project_id: int) ->
 
 
 # ---------- the block added to a chat of this project ----------
-
-BLOCK_RULE = (
-    "Use only the items above for what has been built, decided or left to do in this project; add nothing and "
-    "never guess. If the answer is not in this state or in the chat, say so and ask."
-)
-
-
-def prompt_block(db: Session, project: Project, settings: Settings) -> str:
-    """The project state for the system prompt, or "" (switched off, or nothing accepted yet).
-    The open tasks come live from the board. The rest is cut to the token budget, the least important
-    parts first: built so far, then tech, then decisions."""
-    if not project.tracking_enabled:
-        return ""
-    row = ensure_fresh(db, project)
-    sections = row.sections
-    if not has_content(sections):
-        return ""
-    facts, tasks = sources(db, project)
-    open_tasks = [t.title + (" (in progress)" if t.status == "in_progress" else "") for t in tasks if t.status != "done"]
-    ordered = [("Open tasks", open_tasks), (SECTION_TITLES["decisions"], sections.get("decisions", [])),
-               (SECTION_TITLES["tech"], sections.get("tech", [])), (SECTION_TITLES["built"], sections.get("built", []))]
-    budget = settings.project_tracking_prompt_tokens * 4 - len(BLOCK_RULE) - 40  # about 4 characters a token
-    lines = []
-    for title, bullets in ordered:
-        kept = []
-        for bullet in bullets:
-            cost = len(bullet) + 4
-            if budget - cost < 0:
-                break
-            kept.append(bullet)
-            budget -= cost
-        if kept:
-            lines.append(f"{title}: " + "; ".join(kept) + ("; ..." if len(kept) < len(bullets) else ""))
-    if not lines:
-        return ""
-    return "PROJECT STATE (accepted by the user)\n" + "\n".join(lines) + "\n" + BLOCK_RULE

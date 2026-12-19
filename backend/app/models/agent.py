@@ -47,7 +47,7 @@ class AgentRun(Base):
 class AgentStep(Base):
     __tablename__ = "agent_steps"
     __table_args__ = (
-        CheckConstraint("agent IN ('planner', 'researcher', 'reviewer', 'responder')", name="agent_valid"),
+        CheckConstraint("agent IN ('planner', 'web_search', 'researcher', 'reviewer', 'responder')", name="agent_valid"),
         CheckConstraint("status IN ('success', 'retried', 'failed', 'cancelled')", name="status_valid"),
         Index("ix_agent_steps_run_id_position", "run_id", "position"),
     )

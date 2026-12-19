@@ -107,6 +107,18 @@ def build_model(tier: Tier, settings: Settings):
     )
 
 
+def limit_output(model, tier: Tier, max_tokens: int | None):
+    """A copy of the model that writes at most `max_tokens` (Task mode, so that several calls fit
+    in a free plan's tokens per minute). Groq's gpt-oss models are also told to think less.
+    A test's fake model has no model_copy and is used as it is."""
+    if max_tokens is None or not hasattr(model, "model_copy"):
+        return model
+    changes: dict = {"num_predict" if tier is Tier.LOCAL else "max_tokens": max_tokens}
+    if tier is Tier.SMALL_CLOUD and "gpt-oss" in str(getattr(model, "model_name", "")):
+        changes["reasoning_effort"] = "low"
+    return model.model_copy(update=changes)
+
+
 def to_call_error(error: Exception, tier: Tier, settings: Settings) -> ModelCallError:
     """Turn any library exception into a ModelCallError with a plain message."""
     name = model_name_for(tier, settings)
@@ -203,6 +215,7 @@ def call_model(
     *,
     factory: Callable | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    max_tokens: int | None = None,
 ) -> ModelResult:
     """Send one prompt (text, or a list of {"role", "content"} messages) to a tier.
 
@@ -210,7 +223,7 @@ def call_model(
     runs, not when it is defined, so tests can swap in a fake model.)
     """
     settings = settings or get_settings()
-    model = (factory or build_model)(tier, settings)
+    model = limit_output((factory or build_model)(tier, settings), tier, max_tokens)
     started = time.perf_counter()
 
     for attempt in range(MAX_RETRIES + 1):
@@ -288,7 +301,9 @@ class StreamedReply:
         *,
         factory: Callable | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        max_tokens: int | None = None,
     ):
+        self.max_tokens = max_tokens
         self.tier = tier
         self.messages = messages
         self.settings = settings or get_settings()
@@ -319,7 +334,7 @@ class StreamedReply:
         )
 
     def __iter__(self) -> Iterator[str]:
-        model = (self._factory or build_model)(self.tier, self.settings)
+        model = limit_output((self._factory or build_model)(self.tier, self.settings), self.tier, self.max_tokens)
         started = self._started = time.perf_counter()
         full = None  # the chunks added together: the token counts are at the end of it
         first = None  # seconds until the first visible piece

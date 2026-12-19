@@ -21,7 +21,6 @@ from app.schemas.project import ProgressOut
 
 # How much of the project is sent to the model as context (FR-13). Only the name and the
 # description for now; a long description is cut so it cannot use up a small free plan.
-CONTEXT_DESCRIPTION_MAX_CHARS = 1000
 
 
 class ProjectError(Exception):
@@ -203,12 +202,12 @@ def create_note(db: Session, project: Project, kind: str, title: str, content: s
 
 
 def list_notes(db: Session, project: Project) -> list[ProjectNote]:
-    """Newest first."""
+    """The saved plan first (pinned), then newest first."""
     return list(
         db.scalars(
             select(ProjectNote)
             .where(ProjectNote.project_id == project.project_id)
-            .order_by(ProjectNote.created_at.desc(), ProjectNote.note_id.desc())
+            .order_by(ProjectNote.pinned.desc(), ProjectNote.created_at.desc(), ProjectNote.note_id.desc())
         )
     )
 
@@ -253,18 +252,3 @@ def list_project_chats(db: Session, user_id: int, project: Project) -> list[Chat
             .order_by(Chat.updated_at.desc(), Chat.chat_id.desc())
         )
     )
-
-
-def project_context_text(project: Project) -> str:
-    """What the model is told about the project in a project chat (FR-13)."""
-    text = f'This conversation belongs to the user\'s project "{project.title}".'
-    description = (project.description or "").strip()
-    if description:
-        text += f" Project description: {description[:CONTEXT_DESCRIPTION_MAX_CHARS]}"
-    text += " Keep your answers relevant to this project when it makes sense."
-    # Decisions A76: never guess what was built or decided.
-    text += (
-        " If the user asks what has been built or decided in this project and the answer is not in the "
-        "project state, in what you are told about the project, or in this chat, say so and ask: do not guess."
-    )
-    return text

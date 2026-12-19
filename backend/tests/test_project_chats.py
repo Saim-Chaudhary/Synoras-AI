@@ -138,7 +138,7 @@ def test_a_project_without_a_description_still_names_the_project(client, alice, 
 
     send(client, alice, chat["chat_id"], LOW)
     system = system_prompt(fake)
-    assert "Just a name" in system and "description" not in system.lower()
+    assert "Just a name" in system and "Description:" not in system
 
 
 def test_a_long_description_is_cut(client, alice, models):

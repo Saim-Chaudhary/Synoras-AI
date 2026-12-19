@@ -125,4 +125,6 @@ class NoteOut(BaseModel):
     kind: NoteKind
     title: str
     content: str
+    pinned: bool = False  # the saved plan note, listed first
+    source_chat_id: int | None = None  # the chat it was made from
     created_at: datetime

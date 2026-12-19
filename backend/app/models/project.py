@@ -23,6 +23,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -82,4 +83,7 @@ class ProjectNote(Base):
     kind: Mapped[str] = mapped_column(String(20))
     title: Mapped[str] = mapped_column(String(150))
     content: Mapped[str] = mapped_column(Text, server_default="")
+    pinned: Mapped[bool] = mapped_column(Boolean, server_default=false())  # the saved plan: listed first
+    # the chat the note was made from (the plan's chat); emptied when that chat is deleted
+    source_chat_id: Mapped[int | None] = mapped_column(ForeignKey("chats.chat_id", ondelete="SET NULL"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

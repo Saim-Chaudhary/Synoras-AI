@@ -204,6 +204,25 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [x] Account menu, Account page, Projects (list, new, overview, Tasks, Notes, Progress), Memory and Knowledge Base use the same frame, header, flat rows and underline tabs; checked in a real browser in light and dark with a throwaway demo user (deleted afterwards); `tsc`, lint and build pass; no colour token changed
 - [ ] Not changed on purpose: the chat screen. Not checked at 390 px for the pages of this pass (only the Account page was); the Graph tab and the document rows inside Knowledge Base were restyled only at their outer frame
 
+## Project chats know their project (A102 to A104, 2026-12-20)
+- [x] Numbered task board, plan note, notes, facts and summaries of other chats in every project chat (cap about 900 tokens)
+- [x] Plan saved as a pinned note with a link to its chat; "Move this chat into the project"; migration 0018
+- [ ] On each laptop: `uv run alembic upgrade head` in `backend/`, then restart the API and worker
+- [ ] A short question in a project chat is rated Low and goes to the local model, which can get it wrong on the test laptop
+- [ ] Projects made before this have no plan note: add a note titled "Project plan" to include it
+
+## Task mode fixes and web search (A92 to A100, 2026-12-19)
+- [x] A build request with no document gets a project plan (the failing case: 5 steps, about 8 s, project created from it)
+- [x] Faster Task mode, new layout, Steps panel, "Create project with N tasks"
+- [x] Web search (Tavily) in normal chat and Task mode, privacy filter, daily limit, migration 0017
+- [x] 840 backend tests (fake models and a fake Tavily, none skipped); ruff clean on the new code; frontend lint, `tsc`, build, contrast pass
+- [x] Real check with a throwaway user in a separate database; comparison rerun in `docs/evaluation/agents.md`
+- [ ] On the second laptop: pull, `uv sync`, `uv run alembic upgrade head`, add `TAVILY_API_KEY`, restart the API and worker, `npm install`, `npm run dev`
+- [ ] Source labels name a source but do not prove it says the claim; web results are sometimes poor pages
+- [ ] Not tried for real: OpenRouter, local-only mode, a failed Tavily call, Stop in a browser, memories or a project chat inside a task
+- [x] With Web on, a chat answer is written by at least the small cloud model (`WEB_ANSWER_MIN_TIER`, A101)
+- [ ] Not built: the routing and cost log view (FR-23)
+
 ## Task mode, multi-agent (A84 to A91, 2026-12-19)
 - [x] FR-18 to FR-22: planner, researcher, reviewer, responder (LangGraph), tiers, retries and partial results, limits, Stop, step log (migration 0016), events, Steps panel, toggle and suggestion chip
 - [x] 797 backend tests (40 new in `tests/test_agents.py`, fake models, none skipped); ruff clean on the new code; frontend lint, `tsc`, build, contrast pass

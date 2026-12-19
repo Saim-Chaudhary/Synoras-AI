@@ -12,8 +12,12 @@ Server-Sent Event. In order, a normal answer sends:
 If the user has memories that fit the message (decisions A51), `memories_used` comes right after
 `start`: the ids and texts that were added to the system prompt. It is only sent when there are some.
 
-In a chat that belongs to a project with accepted project notes (decisions A76), `project_state_used`
-comes next: the project state was added to the system prompt (nothing is sent when there is none).
+With "Web" on (decisions A95) there are also `web_searching` and `web` (the query and the links)
+before the first token, and the reply is written by at least WEB_ANSWER_MIN_TIER (decisions A101).
+
+In a chat of a project whose context holds facts, notes, a plan or summaries (decisions A102),
+`project_state_used` comes next (the browser shows "Using project notes"). The project block
+itself is put in the system prompt before the stream starts (chat_service.prepare_turn).
 
 With the knowledge base on (decisions A38), after `start` there are also the retrieval steps
 (SDD Table 4.2.1): retrieval_started, entities_found, graph_expanded, chunks_collected; and
@@ -39,27 +43,37 @@ from fastapi.sse import ServerSentEvent
 
 from app.agents.suggest import suggest_task
 from app.core.config import Settings
+from app.memory.safety import secret_in
 from app.memory import service as memory_service
 from app.models.chat import Chat, Message, Subtask
-from app.models.project import Project
 from app.models.retrieval import MessageRetrieval
+from app.models.web import MessageExtra
 from app.rag import retrieval
 from app.tracking import scheduler as tracking_scheduler
-from app.tracking import state as tracking_state
 from app.rag.embeddings import EmbeddingError
 from app.routing.classifier import Rating, rate
 from app.routing.model_client import ModelResult, StreamedReply, model_name_for
-from app.routing.router import next_tier
-from app.routing.types import TIER_FOR_COMPLEXITY, ModelCallError, Tier
+from app.routing.router import FALLBACK_KINDS, TIER_ORDER, next_tier
+from app.routing.types import TIER_FOR_COMPLEXITY, Complexity, ModelCallError, Tier
 from app.services import title_service
 from app.services.chat_service import Turn, now
 from app.services.chat_stream_types import SessionFactory
 from app.services.graph_service import Scope
 from app.services.routing_note import routing_note
+from app.websearch import chat as web_chat
+from app.websearch import service as web_service
 
 logger = logging.getLogger(__name__)
 
 SUBTASK_DESCRIPTION_LENGTH = 500
+
+
+def web_floor(turn: Turn, settings: Settings) -> Tier:
+    """The weakest tier that may write this reply. Without the web (and for a message holding a
+    secret, which must not travel further than it would anyway) that is the local tier."""
+    if not turn.use_web or not web_service.available(settings) or secret_in(turn.user_text):
+        return Tier.LOCAL
+    return TIER_FOR_COMPLEXITY[Complexity(settings.web_answer_min_tier.title())]
 
 
 def _event(name: str, **data) -> ServerSentEvent:
@@ -80,6 +94,7 @@ class StreamState:
     failures: list[str] = field(default_factory=list)
     memory_ids: list[int] = field(default_factory=list)  # memories given to the model (message_memories)
     used: dict | None = None  # what retrieval found: {"sources", "entity_ids", "relation_ids"}
+    web: web_chat.WebUse | None = None  # what the web search added (only with "Web" on)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def claim(self) -> bool:
@@ -111,9 +126,21 @@ def source_list(used: dict, answer: str) -> list[dict]:
     ]
 
 
-def clean_answer(used: dict, answer: str) -> str:
+def clean_answer(used: dict, answer: str, web_numbers: set[int] | None = None) -> str:
     """Remove source numbers that point to nothing."""
-    return retrieval.clean_citations(answer, {s.number for s in used["sources"]})
+    return retrieval.clean_citations(answer, {s.number for s in used["sources"]} | (web_numbers or set()))
+
+
+def _finished_text(text: str, used: dict | None, web: web_chat.WebUse | None) -> str:
+    """The reply as it is saved: stray numbers removed, and the note about a failed web search."""
+    web_numbers = {r["number"] for r in web.results} if web else set()
+    if used is not None:
+        text = clean_answer(used, text, web_numbers)
+    elif web_numbers:  # also turns the model's "【2】" into "[2]", which the screen can open
+        text = retrieval.clean_citations(text, web_numbers)
+    if web is not None and web.note:
+        text += f"\n\n*{web.note}*"
+    return text
 
 
 def retrieval_mode(used: dict) -> str:
@@ -132,9 +159,10 @@ def _save_reply(
     extra_note: str | None = None,
     used: dict | None = None,
     memory_ids: list[int] | None = None,
+    web: web_chat.WebUse | None = None,
 ) -> int:
     """Save the reply as an assistant message and its routing row. Returns the message id."""
-    text = result.text if used is None else clean_answer(used, result.text)
+    text = _finished_text(result.text, used, web)
     with session_factory() as db:
         message = Message(chat_id=turn.chat_id, sender="assistant", text=text, model_used=result.model)
         db.add(message)
@@ -165,6 +193,15 @@ def _save_reply(
             )
         if memory_ids:
             memory_service.link_to_reply(db, message.message_id, memory_ids)
+        if web is not None:
+            db.add(MessageExtra(message_id=message.message_id, web=web.shown()))
+            web_service.link_to_reply(db, web.search_ids, message.message_id)
+            if web.rewrite is not None:  # FR-22: the call that wrote the search query is logged too
+                db.add(Subtask(
+                    message_id=message.message_id, kind="search_query", description="Write the web search query",
+                    complexity="Low", tier=web.rewrite.tier.value, model_used=web.rewrite.model,
+                    response_time=web.rewrite.seconds, cost=web.rewrite.estimated_cost_usd,
+                ))
         chat = db.get(Chat, turn.chat_id)
         if chat is not None:
             chat.updated_at = now()
@@ -199,6 +236,7 @@ def save_unfinished(turn: Turn, session_factory: SessionFactory, state: StreamSt
             "Stopped before the reply was finished.",
             state.used,
             state.memory_ids,
+            state.web,
         )
     except Exception:
         logger.exception("Could not save the partial reply of chat %s", turn.chat_id)
@@ -208,7 +246,8 @@ def stream_reply(
     turn: Turn, settings: Settings, session_factory: SessionFactory, state: StreamState | None = None
 ) -> Iterator[ServerSentEvent]:
     rating = rate(turn.user_text)
-    planned = TIER_FOR_COMPLEXITY[rating.level]
+    # the rating stays as it is; with the web on, only the tier may be raised (decisions A101)
+    planned = max(TIER_FOR_COMPLEXITY[rating.level], web_floor(turn, settings), key=TIER_ORDER.index)
     state = state or StreamState()
     state.rating, state.planned = rating, planned
     try:
@@ -221,12 +260,12 @@ def stream_reply(
             reason=rating.reason,
             planned_tier=planned.value,
             suggest_task=suggest_task(rating, turn.user_text),
+            suggest_web=not turn.use_web and web_service.available(settings) and web_chat.suggest_web(turn.user_text),
         )
         turn, used_memories = _recall(turn, settings, session_factory, state)
         if used_memories:
             yield _event("memories_used", memories=used_memories)
-        turn, used_project = _project_state(turn, settings, session_factory)
-        if used_project:
+        if turn.uses_project_notes:  # the block itself is already in the system prompt (A102)
             yield _event("project_state_used", project_id=turn.project_id)
         if turn.use_knowledge:
             try:
@@ -235,6 +274,8 @@ def stream_reply(
                 state.claim()  # nothing to save
                 yield _event("error", kind="retrieval", message=str(error), partial_saved=False)
                 return
+        if turn.use_web and web_service.available(settings):
+            turn = yield from _search_web(turn, settings, session_factory, state)
         yield from _answer(turn, settings, session_factory, rating, planned, state)
     except Exception:
         # A bug must never crash the stream: the user gets a message and can retry.
@@ -258,24 +299,6 @@ def _recall(turn: Turn, settings: Settings, session_factory: SessionFactory, sta
     state.memory_ids = [item["memory_id"] for item in used]
     system, *history = turn.prompt
     return replace(turn, prompt=[{**system, "content": system["content"] + "\n\n" + block}, *history]), used
-
-
-def _project_state(turn: Turn, settings: Settings, session_factory: SessionFactory):
-    """Add the project state to the system prompt of a chat that belongs to a project (decisions A76).
-    Only that project's own chats get it. Never fails and never calls a model."""
-    if turn.project_id is None:
-        return turn, False
-    try:
-        with session_factory() as db:
-            project = db.get(Project, turn.project_id)
-            block = tracking_state.prompt_block(db, project, settings) if project is not None else ""
-    except Exception:
-        logger.warning("Could not read the project state of project %s; answering without it", turn.project_id, exc_info=True)
-        return turn, False
-    if not block:
-        return turn, False
-    system, *history = turn.prompt
-    return replace(turn, prompt=[{**system, "content": system["content"] + "\n\n" + block}, *history]), True
 
 
 def _retrieve(turn: Turn, settings: Settings, session_factory: SessionFactory, state: StreamState):
@@ -310,6 +333,18 @@ def _retrieve(turn: Turn, settings: Settings, session_factory: SessionFactory, s
     return replace(turn, prompt=[{**system, "content": system["content"] + "\n\n" + knowledge}, *history])
 
 
+def _search_web(turn: Turn, settings: Settings, session_factory: SessionFactory, state: StreamState):
+    """One web search (decisions A95). Returns the turn with the results in the system prompt."""
+    yield _event("web_searching")
+    first = len(state.used["sources"]) + 1 if state.used else 1
+    state.web = web = web_chat.search_for_chat(turn, settings, session_factory, first)
+    yield _event("web", **web.shown())
+    if not web.results:
+        return turn
+    system, *history = turn.prompt
+    return replace(turn, prompt=[{**system, "content": system["content"] + "\n\n" + web_chat.prompt_block(web)}, *history])
+
+
 def _answer(
     turn: Turn,
     settings: Settings,
@@ -337,6 +372,7 @@ def _answer(
                     f"Interrupted: {error.message}",
                     state.used,
                     state.memory_ids,
+                    state.web,
                 )
                 yield _event(
                     "error",
@@ -349,6 +385,10 @@ def _answer(
             state.failures.append(f"{tier.value}: {error.message}")
             state.reply = None
             following = next_tier(tier, error.kind, tried)
+            # With the web on, the local model is the last resort when no cloud model can answer.
+            if (following is None and error.kind in FALLBACK_KINDS and Tier.LOCAL not in tried
+                    and web_floor(turn, settings) is not Tier.LOCAL):
+                following = Tier.LOCAL
             if following is not None:
                 yield _event("fallback", from_tier=tier.value, to_tier=following.value, reason=error.message)
                 tier = following
@@ -364,14 +404,21 @@ def _answer(
         if not state.claim():
             return  # the clean-up already saved the partial reply
         message_id = _save_reply(
-            session_factory, turn, rating, planned, result, state.failures, used=state.used, memory_ids=state.memory_ids
+            session_factory, turn, rating, planned, result, state.failures, used=state.used, memory_ids=state.memory_ids,
+            web=state.web,
         )
+        if state.used is None and state.web is not None and state.web.results:
+            finished = _finished_text(result.text, None, state.web)
+            if finished != result.text:
+                yield _event("replace", text=finished)  # the citations were rewritten
+        if state.web is not None and state.web.note:
+            yield _event("token", text=f"\n\n*{state.web.note}*")
         # Started before "done" is sent, so it still happens if the browser leaves right away.
         after_reply(turn, settings, session_factory, message_id)
         if state.used is not None:
             yield _event(
                 "sources",
-                text=clean_answer(state.used, result.text),  # replaces what was streamed
+                text=_finished_text(result.text, state.used, state.web),  # replaces what was streamed
                 mode=retrieval_mode(state.used),
                 sources=source_list(state.used, result.text),
                 entity_count=len(state.used["entity_ids"]),
