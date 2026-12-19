@@ -81,20 +81,22 @@ def make_title(session_factory: SessionFactory, turn: Turn, settings: Settings, 
         )
         title = _clean_title(result.text)
         with session_factory() as db:
-            db.add(
-                Subtask(
-                    message_id=reply_id,
-                    kind="title",
-                    description="Generate a chat title",
-                    complexity="Low",
-                    tier=result.tier.value,
-                    model_used=result.model,
-                    response_time=result.seconds,
-                    cost=result.estimated_cost_usd,
-                    note=routing_note(Tier.LOCAL, result.tier, failures),
+            # The reply may be gone already: regenerated, or run again as a task, while the title was written.
+            if db.get(Message, reply_id) is not None:
+                db.add(
+                    Subtask(
+                        message_id=reply_id,
+                        kind="title",
+                        description="Generate a chat title",
+                        complexity="Low",
+                        tier=result.tier.value,
+                        model_used=result.model,
+                        response_time=result.seconds,
+                        cost=result.estimated_cost_usd,
+                        note=routing_note(Tier.LOCAL, result.tier, failures),
+                    )
                 )
-            )
-            db.commit()
+                db.commit()
     except ModelCallError as error:
         logger.info("Chat title: no model could write it (%s)", error.message)
 
