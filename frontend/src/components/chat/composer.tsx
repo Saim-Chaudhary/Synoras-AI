@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
-import { ArrowUpIcon, PaperclipIcon, StopIcon } from "@/components/icons";
+import { ArrowUpIcon, CloseIcon, PaperclipIcon, RouteIcon, StopIcon } from "@/components/icons";
+import { getAgentSettings, type AgentSettings } from "@/lib/agents";
 
 import AttachmentChips from "./attachment-chips";
 import { useChat } from "./chat-provider";
@@ -29,10 +30,23 @@ function scopeLabel(scope: Scope): string {
 }
 
 export default function Composer({ value, onChange, attachments }: Props) {
-  const { phase, send, stop, activeChatId } = useChat();
+  const { phase, send, stop, activeChatId, taskMode, setTaskMode, suggestTask, runAsTask, dismissSuggestion } = useChat();
+  const [agents, setAgents] = useState<AgentSettings | null>(null); // asked when Task mode is switched on
   const [scope, setScope] = useScope(activeChatId);
   const picker = useRef<HTMLInputElement>(null);
   const streaming = phase === "streaming";
+
+  // Asked again after each task, so "tasks left today" stays right.
+  useEffect(() => {
+    if (!taskMode || streaming) return;
+    let gone = false;
+    getAgentSettings()
+      .then((found) => !gone && setAgents(found))
+      .catch(() => {}); // the hint is extra: sending still works, and says why if it cannot
+    return () => {
+      gone = true;
+    };
+  }, [taskMode, streaming]);
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -51,6 +65,17 @@ export default function Composer({ value, onChange, attachments }: Props) {
 
   return (
     <div>
+      {suggestTask && !taskMode && phase === "idle" && (
+        <div className="task-suggest" role="status">
+          <button type="button" onClick={() => void runAsTask()} className="task-suggest-run">
+            <RouteIcon className="size-4 shrink-0" />
+            This looks complex. Run it as a multi-step task?
+          </button>
+          <button type="button" aria-label="Dismiss" title="Dismiss" onClick={dismissSuggestion} className="task-suggest-close">
+            <CloseIcon className="size-4" />
+          </button>
+        </div>
+      )}
       <AttachmentChips attachments={attachments} />
       <form
         onSubmit={submit}
@@ -94,6 +119,17 @@ export default function Composer({ value, onChange, attachments }: Props) {
             <PaperclipIcon />
           </button>
           <ScopeMenu scope={scope} onScope={setScope} refreshKey={attachments.uploaded} />
+          <button
+            type="button"
+            aria-pressed={taskMode}
+            title="Task mode: a planner, researcher, reviewer and responder work on your message"
+            onClick={() => setTaskMode(!taskMode)}
+            className="task-mode"
+          >
+            <RouteIcon className="size-4" />
+            {/* Icon only on phones: the document menu beside it needs the room. */}
+            <span className="max-sm:sr-only">Task mode</span>
+          </button>
           {streaming ? (
             <button
               type="button"
@@ -116,6 +152,13 @@ export default function Composer({ value, onChange, attachments }: Props) {
           )}
         </div>
       </form>
+      {taskMode && (
+        <p className="mt-1.5 text-center text-xs text-ink-muted" data-testid="task-hint">
+          Task mode: several agents, slower than a normal reply.
+          {agents?.local_only && " All steps stay on this computer."}
+          {agents && ` ${Math.max(agents.max_tasks_per_day - agents.used_today, 0)} of ${agents.max_tasks_per_day} tasks left today.`}
+        </p>
+      )}
       <p className="mt-1.5 text-center text-xs text-ink-muted" data-testid="scope-label">
         {scopeLabel(scope)}
       </p>

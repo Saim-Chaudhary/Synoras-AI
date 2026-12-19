@@ -1,6 +1,7 @@
 // The chat API: one function per backend endpoint (see backend/app/api/chats.py).
 // Every call needs a login, so they all go through authFetch.
 
+import type { TaskSummary } from "@/lib/agents";
 import { authFetch } from "@/lib/auth";
 import type { UsedMemory } from "@/lib/memories";
 
@@ -49,6 +50,7 @@ export type ServerMessage = {
   routing: Routing | null;
   retrieval: Retrieval | null;
   memories_used?: UsedMemory[]; // the memories the model was given for this reply
+  task?: TaskSummary | null; // only for answers made in Task mode
 };
 
 // The project a chat belongs to (shown in the chat's header).

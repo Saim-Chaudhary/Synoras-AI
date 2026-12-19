@@ -826,4 +826,69 @@ button:hover > .pebble-figure[data-state="idle"] .pebble-arm-right,
   .tracking-link {
     @apply inline-flex min-h-10 items-center rounded-control px-2 text-ink-muted underline underline-offset-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50;
   }
+
+  /* Task mode (decisions A90): the toggle and the suggestion in the composer, the Steps panel
+     above an answer and the totals line under it. Tokens only, so both themes follow. */
+  .task-mode {
+    @apply inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm text-ink-muted hover:bg-surface-hover hover:text-ink;
+  }
+  .task-mode[aria-pressed="true"] {
+    @apply bg-accent-soft font-semibold text-accent;
+  }
+  .task-suggest {
+    @apply mb-2 flex items-center gap-1 rounded-card border border-line bg-raised pl-1 pr-1 shadow-soft;
+  }
+  .task-suggest-run {
+    @apply flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-control px-2 py-1 text-left text-sm text-accent hover:bg-surface-hover;
+  }
+  .task-suggest-close {
+    @apply inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink;
+  }
+  .task-panel {
+    @apply rounded-card border border-line text-sm;
+  }
+  .task-toggle {
+    @apply flex min-h-10 w-full items-center gap-2 rounded-card px-3 text-left font-semibold text-ink hover:bg-surface-hover;
+  }
+  .task-body {
+    @apply space-y-2 border-t border-line px-3 py-2;
+  }
+  .task-list {
+    @apply divide-y divide-line border-t border-line;
+  }
+  .task-step {
+    @apply flex items-start gap-2 py-2;
+  }
+  .task-icon {
+    @apply flex size-5 shrink-0 items-center justify-center text-ink-muted;
+  }
+  .task-icon-success,
+  .task-icon-retried {
+    @apply text-success;
+  }
+  .task-icon-failed {
+    @apply text-danger;
+  }
+  .task-meta {
+    @apply flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-faint;
+  }
+  .task-chip {
+    @apply inline-flex items-center rounded-full bg-surface-hover px-2 py-0.5 text-xs font-normal text-ink-muted;
+  }
+  .task-cost {
+    @apply shrink-0 font-mono text-xs tabular-nums text-ink-faint;
+  }
+  .task-line {
+    @apply flex min-h-10 items-center rounded-control text-left font-mono text-xs tabular-nums leading-5 text-ink-faint underline-offset-2 hover:underline;
+  }
+}
+
+/* 10. Phones: every field has at least 16 px text, or iOS zooms the whole page when it gets the
+   focus (decisions A26). Not in a layer on purpose, so it wins over the text-size utilities. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
 }

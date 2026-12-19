@@ -17,6 +17,7 @@ import { useChat, type UiMessage } from "./chat-provider";
 import CopyButton from "./copy-button";
 import Markdown from "./markdown";
 import ReplySources, { retrievalSummary } from "./reply-sources";
+import TaskSteps from "./task-steps";
 
 const TIER_RANK: Record<string, number> = { local: 0, small_cloud: 1, strong_cloud: 2 };
 
@@ -49,6 +50,28 @@ function RoutingNote({ message }: { message: UiMessage }) {
   );
 }
 
+const TASK_STATUS: Record<string, string> = { partial: "partial result", cancelled: "stopped", failed: "failed" };
+
+// The line under a Task mode answer: the totals of all its steps. Pressing it opens the steps.
+function TaskLine({ message, onOpen }: { message: UiMessage; onOpen: () => void }) {
+  const task = message.task?.summary;
+  if (!task) return null;
+  const parts = [
+    "Task",
+    `${task.steps} ${task.steps === 1 ? "step" : "steps"}`,
+    task.tiers.map(tierLabel).join(" + "),
+    task.seconds === null ? "" : formatSeconds(task.seconds),
+    `est. ${formatCost(task.estimated_cost_usd)}`,
+    TASK_STATUS[task.status] ?? "",
+    message.retrieval ? retrievalSummary(message.retrieval) : "",
+  ];
+  return (
+    <button type="button" onClick={onOpen} className="task-line" data-testid="routing-note">
+      {parts.filter(Boolean).join(" · ")}
+    </button>
+  );
+}
+
 type Props = {
   message: UiMessage;
   isLastUser: boolean; // can be edited
@@ -64,7 +87,8 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, li
   const [draft, setDraft] = useState("");
   const [showMascot] = useShowMascot(); // then a mascot stands beside every reply
   const [source, setSource] = useState<number | null>(null); // the cited passage being read
-  const { showAnswerGraph, mascot } = useChat();
+  const { showAnswerGraph, mascot, activeChatId, stopping } = useChat();
+  const [stepsOpen, setStepsOpen] = useState<boolean | null>(null); // null = open while it runs
   const { panelOpen, togglePanel } = useShell();
 
   if (message.sender === "user") {
@@ -153,6 +177,17 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, li
         </div>
       )}
       <div className="min-w-0 flex-1 space-y-2">
+      {message.task && (
+        <TaskSteps
+          chatId={activeChatId}
+          messageId={message.id}
+          plan={message.task.plan}
+          steps={message.task.steps}
+          localOnly={message.task.localOnly}
+          open={stepsOpen ?? message.pending}
+          onToggle={() => setStepsOpen(!(stepsOpen ?? message.pending))}
+        />
+      )}
       {message.text && (
         <div className="font-reply text-[16.5px] leading-7">
           <Markdown
@@ -187,7 +222,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, li
           ) : (
             !showMascot && <AnimatedMark size={22} mode="thinking" label="" />
           )}
-          {message.notice ?? (message.text ? "Writing..." : "Thinking...")}
+          {stopping && message.task ? "Stopping after this step..." : (message.notice ?? (message.text ? "Writing..." : "Thinking..."))}
         </p>
       )}
       {message.error && (
@@ -198,6 +233,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, li
       {!message.pending && (
         <div>
           <RoutingNote message={message} />
+          <TaskLine message={message} onOpen={() => setStepsOpen(true)} />
           <div className="-ml-2 mt-1 flex">
             {message.text && <CopyButton text={message.text} label="Copy reply" />}
             {isLastReply && !busy && (

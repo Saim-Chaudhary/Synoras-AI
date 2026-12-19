@@ -22,6 +22,7 @@ import { moveScope, readScope, scopeBody } from "@/components/chat/use-scope";
 import { watchMemoryActivity } from "@/components/memory/memory-activity";
 import { useMemoryState } from "@/components/memory/memory-provider";
 import type { MascotTier } from "@/components/mascot/mascot";
+import { cancelTask, type AgentStep, type PlanItem, type TaskSummary } from "@/lib/agents";
 import { ApiError } from "@/lib/api";
 import {
   createChat,
@@ -45,6 +46,16 @@ import { streamMessage, type SendAction, type ServerEvent } from "@/lib/stream";
 
 const NEW_CHAT_TITLE = "New chat";
 
+// What a Task mode reply did. After a reload only `summary` is known: the Steps panel fetches
+// the rest when it is opened.
+export type UiTask = {
+  runId: number;
+  localOnly: boolean;
+  plan: PlanItem[];
+  steps: AgentStep[];
+  summary: TaskSummary | null; // the totals, once the answer is saved
+};
+
 // A message as the screen shows it. A reply that is still arriving has pending = true.
 export type UiMessage = {
   key: string; // a stable key for React ("m12" for saved messages, "t3" for ones not saved yet)
@@ -60,6 +71,7 @@ export type UiMessage = {
   failed: boolean; // the user's message could not be sent
   notice: string | null; // for example "Local is unavailable, using Small cloud..."
   error: string | null; // the reply was cut short
+  task: UiTask | null; // set for a Task mode reply
 };
 
 type Phase = "idle" | "loading" | "streaming";
@@ -93,6 +105,9 @@ type State = {
   memoryNotice: MemoryNotice | null;
   graphTrace: GraphTrace | null; // what the latest knowledge base answer used (for the graph panel)
   graphMessageId: number | null; // an older answer picked with "Show in graph"
+  taskMode: boolean; // the toggle in the composer (off by default)
+  suggestTask: boolean; // the last message looked complex: offer Task mode
+  stopping: boolean; // Stop was pressed on a task: it ends after the current step
 };
 
 const INITIAL: State = {
@@ -111,11 +126,17 @@ const INITIAL: State = {
   memoryNotice: null,
   graphTrace: null,
   graphMessageId: null,
+  taskMode: false,
+  suggestTask: false,
+  stopping: false,
 };
 
 type Chat = State & {
   send: (text: string) => Promise<void>;
   stop: () => void;
+  setTaskMode: (on: boolean) => void;
+  runAsTask: () => Promise<void>; // answer the last message again, as a multi-step task
+  dismissSuggestion: () => void;
   regenerate: () => Promise<void>;
   editLast: (text: string) => Promise<void>;
   newChat: () => void; // a new personal chat (clears the project)
@@ -154,6 +175,9 @@ function fromServer(message: ServerMessage): UiMessage {
     failed: false,
     notice: null,
     error: null,
+    task: message.task
+      ? { runId: message.task.run_id, localOnly: message.task.local_only, plan: [], steps: [], summary: message.task }
+      : null,
   };
 }
 
@@ -172,6 +196,7 @@ function blank(sender: "user" | "assistant", text: string, pending: boolean): Ui
     failed: false,
     notice: null,
     error: null,
+    task: null,
   };
 }
 
@@ -195,6 +220,21 @@ function updateLast(messages: UiMessage[], change: (message: UiMessage) => UiMes
   const changed = change(last);
   return changed === null ? messages.slice(0, -1) : [...messages.slice(0, -1), changed];
 }
+
+function updateTask(messages: UiMessage[], change: (task: UiTask) => UiTask): UiMessage[] {
+  return updateLast(messages, (m) => (m.task ? { ...m, task: change(m.task) } : m));
+}
+
+function updateStep(task: UiTask, position: number, change: Partial<AgentStep>): UiTask {
+  return { ...task, steps: task.steps.map((step) => (step.position === position ? { ...step, ...change } : step)) };
+}
+
+const WORKING: Record<AgentStep["agent"], string> = {
+  planner: "Planning...",
+  researcher: "Researching",
+  reviewer: "Checking",
+  responder: "Writing the answer...",
+};
 
 function errorText(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
@@ -229,6 +269,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SIGNING_OUT_EVENT, stopStreaming);
   }, []);
   const busyRef = useRef(false); // blocks a second send while one is running
+  const taskRunRef = useRef<number | null>(null); // the task that is running now
   const listRequestRef = useRef(0); // to ignore the answer of an older chat-list request
 
   const goToLogin = useCallback(() => router.replace("/login"), [router]);
@@ -309,6 +350,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           memoryNotice: null,
           graphTrace: null,
           graphMessageId: null,
+          taskMode: false,
+          suggestTask: false,
         }));
         return;
       }
@@ -325,6 +368,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         memoryNotice: null,
         graphTrace: null,
         graphMessageId: null,
+        taskMode: false,
+        suggestTask: false,
       }));
       try {
         const chat = await getChat(chatId);
@@ -400,7 +445,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const runStream = useCallback(
-    async (chatId: number, action: SendAction, text?: string) => {
+    async (chatId: number, action: SendAction, text?: string, asTask = stateRef.current.taskMode) => {
       const controller = new AbortController();
       abortRef.current = controller;
       const isActive = () => stateRef.current.activeChatId === chatId;
@@ -413,6 +458,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         mascot: { state: "thinking" },
         graphTrace: null,
         graphMessageId: null,
+        suggestTask: false,
+        stopping: false,
         messages: prepareMessages(s.messages, action, text),
       }));
 
@@ -420,6 +467,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       let finished = false; // a "done" or "error" event arrived
 
       let plannedTier: MascotTier = "local";
+      let suggest = false;
+      let isTask = false;
       let userMessageId: number | null = null;
       // While the knowledge base is searched, the reply says what is happening.
       const searching = (notice: string) =>
@@ -456,7 +505,41 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           });
           const tier = event.data.planned_tier as MascotTier;
           plannedTier = tier;
-          setState((s) => ({ ...s, mascot: { state: "routing", tier } }));
+          suggest = event.data.suggest_task === true;
+          if (event.data.task) {
+            // a task: the mascot keeps thinking while the agents work
+            isTask = true;
+            const runId = event.data.run_id!;
+            taskRunRef.current = runId;
+            const task: UiTask = { runId, localOnly: event.data.local_only === true, plan: [], steps: [], summary: null };
+            setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, task, notice: "Planning..." })) }));
+          } else {
+            setState((s) => ({ ...s, mascot: { state: "routing", tier } }));
+          }
+        } else if (event.event === "plan") {
+          const plan = event.data.subtasks;
+          setState((s) => ({ ...s, messages: updateTask(s.messages, (t) => ({ ...t, plan })) }));
+        } else if (event.event === "step_start") {
+          const step: AgentStep = { ...event.data, model: null, seconds: null, cost: null, retries: 0, status: "running", note: null, error: null };
+          const doing = WORKING[step.agent] + (step.agent === "researcher" || step.agent === "reviewer" ? `: ${step.subtask}` : "");
+          setState((s) => ({
+            ...s,
+            messages: updateLast(updateTask(s.messages, (t) => ({ ...t, steps: [...t.steps, step] })), (m) => ({ ...m, notice: doing })),
+          }));
+        } else if (event.event === "retry") {
+          const { position, attempt, reason } = event.data;
+          setState((s) => ({
+            ...s,
+            messages: updateTask(s.messages, (t) => updateStep(t, position, { retries: attempt, note: `Retrying: ${reason}` })),
+          }));
+        } else if (event.event === "step_done") {
+          const done = event.data;
+          setState((s) => ({ ...s, messages: updateTask(s.messages, (t) => updateStep(t, done.position, done)) }));
+        } else if (event.event === "partial") {
+          const partialText = event.data.text;
+          if (partialText !== null) {
+            setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, text: partialText, notice: null })) }));
+          }
         } else if (event.event === "memories_used") {
           const used = event.data.memories;
           setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, memoriesUsed: used })) }));
@@ -523,17 +606,21 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             );
           }
           const d = event.data;
-          const routing: Routing = {
-            complexity: d.complexity,
-            tier: d.tier,
-            model: d.model,
-            seconds: d.seconds,
-            estimated_cost_usd: d.estimated_cost_usd,
-            note: d.fallback_used ? fallbackNote(d.planned_tier, d.tier, d.fallback_reason) : null,
-          };
+          // A task has its own totals line instead of the routing note.
+          const routing: Routing | null = d.task
+            ? null
+            : {
+                complexity: d.complexity,
+                tier: d.tier,
+                model: d.model,
+                seconds: d.seconds,
+                estimated_cost_usd: d.estimated_cost_usd,
+                note: d.fallback_used ? fallbackNote(d.planned_tier, d.tier, d.fallback_reason) : null,
+              };
           setState((s) => ({
             ...s,
             mascot: { state: "idle" },
+            suggestTask: suggest,
             // the chat moves to the top of the list
             chats: [
               ...s.chats.filter((c) => c.chat_id === chatId).map((c) => ({ ...c, updated_at: new Date().toISOString() })),
@@ -546,6 +633,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
               pending: false,
               notice: null,
               routing,
+              task: m.task && d.task ? { ...m.task, summary: d.task } : m.task,
             })),
           }));
         } else if (event.event === "error") {
@@ -563,7 +651,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       };
 
       try {
-        const body = { action, text, scope: scopeBody(readScope(chatId)) };
+        const body = { action, text, scope: scopeBody(readScope(chatId)), task_mode: asTask };
         await streamMessage(chatId, body, handle, controller.signal);
         if (isActive() && !finished) interrupted("The connection closed before the reply was finished.");
       } catch (error) {
@@ -594,6 +682,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         }
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
+        if (isTask) taskRunRef.current = null;
         if (isActive()) setState((s) => (s.phase === "streaming" ? { ...s, phase: "idle" } : s));
       }
     },
@@ -662,7 +751,31 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [runStream],
   );
 
-  const stop = useCallback(() => abortRef.current?.abort(), []);
+  // Stop: a task is asked to end after its current step, so what is finished is kept and shown.
+  // A normal reply (or a second press) just stops listening.
+  const stop = useCallback(() => {
+    const runId = taskRunRef.current;
+    if (runId === null || stateRef.current.stopping) {
+      abortRef.current?.abort();
+      return;
+    }
+    setState((s) => ({ ...s, stopping: true }));
+    cancelTask(runId).catch(() => abortRef.current?.abort());
+  }, []);
+
+  const setTaskMode = useCallback((taskMode: boolean) => setState((s) => ({ ...s, taskMode, suggestTask: false })), []);
+  const dismissSuggestion = useCallback(() => setState((s) => ({ ...s, suggestTask: false })), []);
+
+  const runAsTask = useCallback(async () => {
+    const chatId = stateRef.current.activeChatId;
+    if (chatId === null || busyRef.current || stateRef.current.phase !== "idle") return;
+    busyRef.current = true;
+    try {
+      await runStream(chatId, "regenerate", undefined, true);
+    } finally {
+      busyRef.current = false;
+    }
+  }, [runStream]);
 
   // ---------- starting a new chat ----------
 
@@ -733,6 +846,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       ...state,
       send,
       stop,
+      setTaskMode,
+      runAsTask,
+      dismissSuggestion,
       regenerate,
       editLast,
       newChat,
@@ -747,7 +863,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       deleteChat,
       pinChat,
     }),
-    [state, send, stop, regenerate, editLast, newChat, startProjectChat, retryOpen, retryChats, showAnswerGraph, dismissMemoryNotice, undoSavedMemory, setSearch, renameChat, deleteChat, pinChat],
+    [state, send, stop, setTaskMode, runAsTask, dismissSuggestion, regenerate, editLast, newChat, startProjectChat, retryOpen, retryChats, showAnswerGraph, dismissMemoryNotice, undoSavedMemory, setSearch, renameChat, deleteChat, pinChat],
   );
 
   return <ChatContext value={value}>{children}</ChatContext>;

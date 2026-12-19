@@ -8,6 +8,7 @@
 //     data: {"text": "Hello"}
 //     <empty line>
 
+import type { AgentStep, PlanItem, TaskSummary } from "@/lib/agents";
 import { API_BASE_URL, ApiError, readError } from "@/lib/api";
 import { getToken, sessionEnded } from "@/lib/auth";
 import type { Retrieval } from "@/lib/chats";
@@ -24,8 +25,18 @@ export type ServerEvent =
         uncertain: boolean;
         reason: string;
         planned_tier: string;
+        suggest_task?: boolean; // normal chat only: offer to run it as a multi-step task
+        task?: boolean; // this reply is made in Task mode
+        run_id?: number;
+        local_only?: boolean;
       };
     }
+  // Task mode only (see backend/app/agents/stream.py):
+  | { event: "plan"; data: { subtasks: PlanItem[]; fallback: boolean } }
+  | { event: "step_start"; data: Pick<AgentStep, "position" | "agent" | "subtask_no" | "subtask" | "complexity" | "tier"> }
+  | { event: "retry"; data: { position: number; attempt: number; reason: string } }
+  | { event: "step_done"; data: Pick<AgentStep, "position" | "agent" | "status" | "tier" | "model" | "seconds" | "cost" | "retries" | "note" | "error"> }
+  | { event: "partial"; data: { reason: string; failed_step: string | null; text: string | null } }
   // Only when memories were added to the prompt (decisions A51):
   | { event: "memories_used"; data: { memories: UsedMemory[] } }
   // Only in a chat of a project that has accepted project notes (decisions A76):
@@ -63,6 +74,7 @@ export type ServerEvent =
         estimated_cost_usd: number | null;
         actual_cost_usd: number | null;
         usage_estimated: boolean;
+        task?: TaskSummary; // Task mode: the totals
       };
     }
   | {
@@ -92,7 +104,12 @@ function parseFrame(frame: string): ServerEvent | null {
 // (wrong chat, empty message, server down). Pass an AbortSignal to stop listening (the Stop button).
 export async function streamMessage(
   chatId: number,
-  body: { action: SendAction; text?: string; scope?: { mode: string; collection_id?: number; document_ids?: number[] } },
+  body: {
+    action: SendAction;
+    text?: string;
+    scope?: { mode: string; collection_id?: number; document_ids?: number[] };
+    task_mode?: boolean;
+  },
   onEvent: (event: ServerEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
