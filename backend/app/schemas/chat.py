@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.schemas.agent import TaskOut
+
 # Same limit as the column. Spaces around the title are removed.
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
 
@@ -89,6 +91,7 @@ class MessageOut(BaseModel):
     routing: RoutingOut | None = None  # only for replies
     retrieval: RetrievalOut | None = None  # only for knowledge base replies
     memories_used: list[UsedMemoryOut] = []  # the memories the model was given for this reply
+    task: TaskOut | None = None  # only for answers made in Task mode
 
 
 class ChatDetail(ChatOut):
@@ -125,3 +128,4 @@ class SendMessage(BaseModel):
     text: str | None = Field(default=None, max_length=MAX_MESSAGE_LENGTH)
     use_knowledge: bool = False  # answer from the knowledge base (all documents)
     scope: KnowledgeScope | None = None  # or only from these; it switches the knowledge base on
+    task_mode: bool = False  # answer with the multi-agent task (planner, researcher, reviewer, responder)

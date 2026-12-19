@@ -37,6 +37,7 @@ from dataclasses import dataclass, field, replace
 
 from fastapi.sse import ServerSentEvent
 
+from app.agents.suggest import suggest_task
 from app.core.config import Settings
 from app.memory import service as memory_service
 from app.models.chat import Chat, Message, Subtask
@@ -95,7 +96,7 @@ def _failure_message(failures: list[str]) -> str:
     return "No model could answer. " + " | ".join(failures)
 
 
-def _source_list(used: dict, answer: str) -> list[dict]:
+def source_list(used: dict, answer: str) -> list[dict]:
     cited = retrieval.cited_numbers(answer)
     return [
         {
@@ -110,12 +111,12 @@ def _source_list(used: dict, answer: str) -> list[dict]:
     ]
 
 
-def _clean(used: dict, answer: str) -> str:
+def clean_answer(used: dict, answer: str) -> str:
     """Remove source numbers that point to nothing."""
     return retrieval.clean_citations(answer, {s.number for s in used["sources"]})
 
 
-def _mode(used: dict) -> str:
+def retrieval_mode(used: dict) -> str:
     if not used["sources"]:
         return "none"
     return "graph" if used["entity_ids"] else "similarity"
@@ -133,7 +134,7 @@ def _save_reply(
     memory_ids: list[int] | None = None,
 ) -> int:
     """Save the reply as an assistant message and its routing row. Returns the message id."""
-    text = result.text if used is None else _clean(used, result.text)
+    text = result.text if used is None else clean_answer(used, result.text)
     with session_factory() as db:
         message = Message(chat_id=turn.chat_id, sender="assistant", text=text, model_used=result.model)
         db.add(message)
@@ -155,8 +156,8 @@ def _save_reply(
             db.add(
                 MessageRetrieval(
                     message_id=message.message_id,
-                    mode=_mode(used),
-                    sources=_source_list(used, result.text),
+                    mode=retrieval_mode(used),
+                    sources=source_list(used, result.text),
                     entity_ids=used["entity_ids"],
                     relation_ids=used["relation_ids"],
                     seed_ids=used["seed_ids"],
@@ -169,6 +170,14 @@ def _save_reply(
             chat.updated_at = now()
         db.commit()
         return message.message_id
+
+
+def after_reply(turn: Turn, settings: Settings, session_factory: SessionFactory, message_id: int) -> None:
+    """The background jobs that follow a saved reply (the same after a task, decisions A89)."""
+    title_service.start_title_job(session_factory, turn, settings, message_id)
+    memory_service.start_extraction(session_factory, settings, turn.user_id, turn.chat_id, turn.user_message_id)
+    if turn.project_id is not None:
+        tracking_scheduler.start(session_factory, settings, turn.user_id, turn.chat_id)
 
 
 def save_unfinished(turn: Turn, session_factory: SessionFactory, state: StreamState) -> None:
@@ -211,6 +220,7 @@ def stream_reply(
             uncertain=rating.uncertain,
             reason=rating.reason,
             planned_tier=planned.value,
+            suggest_task=suggest_task(rating, turn.user_text),
         )
         turn, used_memories = _recall(turn, settings, session_factory, state)
         if used_memories:
@@ -357,16 +367,13 @@ def _answer(
             session_factory, turn, rating, planned, result, state.failures, used=state.used, memory_ids=state.memory_ids
         )
         # Started before "done" is sent, so it still happens if the browser leaves right away.
-        title_service.start_title_job(session_factory, turn, settings, message_id)
-        memory_service.start_extraction(session_factory, settings, turn.user_id, turn.chat_id, turn.user_message_id)
-        if turn.project_id is not None:
-            tracking_scheduler.start(session_factory, settings, turn.user_id, turn.chat_id)
+        after_reply(turn, settings, session_factory, message_id)
         if state.used is not None:
             yield _event(
                 "sources",
-                text=_clean(state.used, result.text),  # replaces what was streamed
-                mode=_mode(state.used),
-                sources=_source_list(state.used, result.text),
+                text=clean_answer(state.used, result.text),  # replaces what was streamed
+                mode=retrieval_mode(state.used),
+                sources=source_list(state.used, result.text),
                 entity_count=len(state.used["entity_ids"]),
                 relation_count=len(state.used["relation_ids"]),
             )

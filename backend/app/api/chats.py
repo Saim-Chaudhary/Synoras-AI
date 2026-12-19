@@ -11,6 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from sqlalchemy.orm import Session
 
+from app.agents import service as agent_service
+from app.agents.stream import stream_task
 from app.api.deps import get_current_user
 from app.core.config import Settings, get_settings
 from app.db.session import get_db, get_session_factory
@@ -102,14 +104,21 @@ def get_turn(
     body: SendMessage,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> Turn:
     """Runs BEFORE the stream starts, so a wrong chat id or an empty message is a normal
     404 or 422 and not a broken stream. It also saves the user's message."""
     try:
         chat = chat_service.own_chat(db, user.user_id, chat_id)
+        if body.task_mode and agent_service.used_today(db, user.user_id) >= settings.agent_max_tasks_per_day:
+            raise HTTPException(
+                status_code=429,
+                detail=f"You have used all {settings.agent_max_tasks_per_day} tasks of today. Send it as a normal message.",
+            )
         turn = chat_service.prepare_turn(
             db, user.user_id, chat, body.action, body.text, body.use_knowledge or body.scope is not None
         )
+        turn = replace(turn, task_mode=body.task_mode)
         scope = body.scope
         if scope is None or scope.mode == "all":
             return turn
@@ -128,9 +137,11 @@ async def send_message(
 ) -> AsyncIterator[ServerSentEvent]:
     """Send a message and receive the reply as a stream of Server-Sent Events:
     start, fallback, token (many), done, or error; with use_knowledge also the retrieval events
-    and sources. See services/chat_stream.py.
+    and sources. See services/chat_stream.py. With task_mode the multi-agent events (plan, step_start,
+    step_done, retry, partial) are sent too, see agents/stream.py.
 
     The stream is a blocking generator. `pump` runs it in a thread and saves a half written reply
     when the browser disconnects (Stop generating), see services/event_pump.py."""
-    async for event in pump(stream_reply(turn, settings, session_factory)):
+    answer = stream_task if turn.task_mode else stream_reply
+    async for event in pump(answer(turn, settings, session_factory)):
         yield event

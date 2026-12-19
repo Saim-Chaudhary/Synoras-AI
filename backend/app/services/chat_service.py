@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from sqlalchemy import and_, delete, exists, or_, select
 from sqlalchemy.orm import Session
 
+from app.agents.service import summaries_for_messages
 from app.models.chat import DEFAULT_TITLE, Chat, Message, Subtask
 from app.models.memory import Memory, MessageMemory
 from app.models.project import Project
@@ -139,6 +140,7 @@ def chat_messages(db: Session, chat_id: int) -> list[MessageOut]:
         .order_by(MessageMemory.message_id, Memory.memory_id)
     ):
         memories.setdefault(message_id, []).append(UsedMemoryOut(memory_id=memory_id, text=memory_text))
+    tasks = summaries_for_messages(db, [m.message_id for m, _ in rows])
     result = []
     for message, subtask in rows:
         routing = None
@@ -165,6 +167,7 @@ def chat_messages(db: Session, chat_id: int) -> list[MessageOut]:
                 routing=routing,
                 retrieval=retrieval_out(used.get(message.message_id)),
                 memories_used=memories.get(message.message_id, []),
+                task=tasks.get(message.message_id),
             )
         )
     return result
@@ -195,6 +198,7 @@ class Turn:
     collection_id: int | None = None  # scope: only this collection
     document_ids: tuple[int, ...] = ()  # scope: only these documents
     project_id: int | None = None  # set in a chat that belongs to a project (project tracking, decisions A76)
+    task_mode: bool = False  # answer with the multi-agent task (decisions A84)
 
 
 def build_prompt(history: list[tuple[str, str]], project_text: str | None = None) -> list[dict]:
