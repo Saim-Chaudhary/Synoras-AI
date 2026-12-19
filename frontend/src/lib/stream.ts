@@ -13,6 +13,7 @@ import { API_BASE_URL, ApiError, readError } from "@/lib/api";
 import { getToken, sessionEnded } from "@/lib/auth";
 import type { Retrieval } from "@/lib/chats";
 import type { UsedMemory } from "@/lib/memories";
+import type { PlanInfo, WebInfo } from "@/lib/web";
 
 // The events the backend sends, in this order (see backend/app/services/chat_stream.py).
 export type ServerEvent =
@@ -26,11 +27,17 @@ export type ServerEvent =
         reason: string;
         planned_tier: string;
         suggest_task?: boolean; // normal chat only: offer to run it as a multi-step task
+        suggest_web?: boolean; // "Web" is off and the message sounds time-sensitive
+        web?: boolean; // Task mode: the web may be searched
         task?: boolean; // this reply is made in Task mode
         run_id?: number;
         local_only?: boolean;
       };
     }
+  // Normal chat with "Web" on:
+  | { event: "web_searching"; data: Record<string, never> }
+  | { event: "web"; data: WebInfo }
+  | { event: "replace"; data: { text: string } } // Task mode: the finished answer, with its Sources
   // Task mode only (see backend/app/agents/stream.py):
   | { event: "plan"; data: { subtasks: PlanItem[]; fallback: boolean } }
   | { event: "step_start"; data: Pick<AgentStep, "position" | "agent" | "subtask_no" | "subtask" | "complexity" | "tier"> }
@@ -75,6 +82,8 @@ export type ServerEvent =
         actual_cost_usd: number | null;
         usage_estimated: boolean;
         task?: TaskSummary; // Task mode: the totals
+        web?: WebInfo | null; // Task mode: what was searched
+        plan?: PlanInfo | null; // Task mode: the tasks of a plan answer
       };
     }
   | {
@@ -109,6 +118,7 @@ export async function streamMessage(
     text?: string;
     scope?: { mode: string; collection_id?: number; document_ids?: number[] };
     task_mode?: boolean;
+    web?: boolean;
   },
   onEvent: (event: ServerEvent) => void,
   signal: AbortSignal,

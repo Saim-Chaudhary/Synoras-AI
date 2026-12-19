@@ -6,7 +6,7 @@ export type PlanItem = { number: number; title: string; question: string };
 
 export type AgentStep = {
   position: number;
-  agent: "planner" | "researcher" | "reviewer" | "responder";
+  agent: "planner" | "web_search" | "researcher" | "reviewer" | "responder";
   subtask_no: number | null;
   subtask: string;
   complexity: string;
@@ -27,6 +27,7 @@ export type TaskSummary = {
   reason: string | null;
   steps: number;
   tiers: string[];
+  web_searches: number;
   seconds: number | null;
   estimated_cost_usd: number | null;
   model_calls: number;

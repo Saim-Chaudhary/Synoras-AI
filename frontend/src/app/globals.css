@@ -854,7 +854,7 @@ button:hover > .pebble-figure[data-state="idle"] .pebble-arm-right,
     @apply space-y-2 border-t border-line px-3 py-2;
   }
   .task-list {
-    @apply divide-y divide-line border-t border-line;
+    @apply divide-y divide-line;
   }
   .task-step {
     @apply flex items-start gap-2 py-2;
@@ -869,14 +869,51 @@ button:hover > .pebble-figure[data-state="idle"] .pebble-arm-right,
   .task-icon-failed {
     @apply text-danger;
   }
-  .task-meta {
-    @apply flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-faint;
+  .task-row {
+    @apply flex flex-wrap items-center gap-x-2 gap-y-1;
   }
   .task-chip {
     @apply inline-flex items-center rounded-full bg-surface-hover px-2 py-0.5 text-xs font-normal text-ink-muted;
   }
   .task-cost {
     @apply shrink-0 font-mono text-xs tabular-nums text-ink-faint;
+  }
+  /* Web sources under a reply, and the dialog that turns a plan into a project (A95, A98). */
+  .web-chips {
+    @apply flex flex-wrap gap-2;
+  }
+  .web-chip {
+    @apply flex min-h-10 max-w-full items-center gap-2 rounded-full border border-line-strong bg-raised px-3 text-sm text-ink hover:bg-surface-hover;
+  }
+  .web-query {
+    @apply text-xs text-ink-muted;
+  }
+  .web-query summary {
+    @apply min-h-10 cursor-pointer content-center break-words rounded-control;
+  }
+  .web-query ul {
+    @apply list-disc pl-5;
+  }
+  .plan-dialog {
+    @apply m-auto max-h-[85vh] w-[min(34rem,calc(100vw-2rem))] rounded-card border border-line bg-canvas p-0 text-ink shadow-soft backdrop:bg-canvas/75;
+  }
+  .plan-input {
+    @apply h-10 w-full min-w-0 rounded-control border border-line-strong bg-raised px-3 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40;
+  }
+  .plan-check {
+    @apply flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-control hover:bg-surface-hover;
+  }
+  .plan-close {
+    @apply inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-hover hover:text-ink;
+  }
+  .plan-move {
+    @apply flex min-h-10 cursor-pointer items-center gap-3 rounded-control px-3 text-sm text-ink hover:bg-surface-hover;
+  }
+  .plan-pinned {
+    @apply rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent;
+  }
+  .plan-link {
+    @apply inline-flex min-h-10 items-center rounded-control px-1 text-accent underline underline-offset-2;
   }
   .task-line {
     @apply flex min-h-10 items-center rounded-control text-left font-mono text-xs tabular-nums leading-5 text-ink-faint underline-offset-2 hover:underline;

@@ -139,11 +139,12 @@ export default function ScopeMenu({ scope, onScope, refreshKey }: Props) {
           event.preventDefault();
           openMenu();
         }}
-        className={`inline-flex min-h-10 min-w-0 max-w-[14rem] items-center gap-2 rounded-full border px-3 text-sm font-medium text-ink ${
+        className={`inline-flex min-h-10 min-w-0 max-w-[14rem] items-center gap-1.5 rounded-full border px-2.5 text-sm font-medium text-ink sm:gap-2 sm:px-3 ${
           scope.mode === "off" ? "border-line bg-raised hover:bg-surface-hover" : "border-transparent bg-accent-soft"
         }`}
       >
-        <FileIcon className="size-4 shrink-0 text-ink-muted" />
+        {/* no room on a phone beside the Task and Web buttons */}
+        <FileIcon className="size-4 shrink-0 text-ink-muted max-sm:hidden" />
         <span className="truncate">{label}</span>
         <ChevronDownIcon className="size-4 shrink-0 text-ink-muted" />
       </button>

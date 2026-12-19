@@ -3,6 +3,7 @@
 // The Notes tab: short summaries and decisions that the user writes for the project (FR-11).
 // A button that writes a summary with the AI comes later.
 
+import Link from "next/link";
 import { useCallback, useState } from "react";
 
 import { EmptyState } from "@/components/page/page-frame";
@@ -162,6 +163,12 @@ export default function NotesPage() {
                             {NOTE_KIND_LABELS[note.kind]}
                           </span>
                           {formatDate(note.created_at)}
+                          {note.pinned && <span className="plan-pinned">Pinned</span>}
+                          {note.source_chat_id !== null && (
+                            <Link href={`/chat/${note.source_chat_id}`} className="plan-link">
+                              Open source chat
+                            </Link>
+                          )}
                         </p>
                         <h3 className="mt-2 break-words font-semibold text-ink">{note.title}</h3>
                       </div>

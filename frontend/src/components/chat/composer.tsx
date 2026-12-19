@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
-import { ArrowUpIcon, CloseIcon, PaperclipIcon, RouteIcon, StopIcon } from "@/components/icons";
+import { ArrowUpIcon, CloseIcon, GlobeIcon, PaperclipIcon, RouteIcon, StopIcon } from "@/components/icons";
 import { getAgentSettings, type AgentSettings } from "@/lib/agents";
+import { getWebSettings, type WebSettings } from "@/lib/web";
 
 import AttachmentChips from "./attachment-chips";
 import { useChat } from "./chat-provider";
@@ -31,6 +32,8 @@ function scopeLabel(scope: Scope): string {
 
 export default function Composer({ value, onChange, attachments }: Props) {
   const { phase, send, stop, activeChatId, taskMode, setTaskMode, suggestTask, runAsTask, dismissSuggestion } = useChat();
+  const { webMode, setWebMode, suggestWeb, runWithWeb, dismissWebSuggestion } = useChat();
+  const [web, setWeb] = useState<WebSettings | null>(null); // the Web chip only shows when it works
   const [agents, setAgents] = useState<AgentSettings | null>(null); // asked when Task mode is switched on
   const [scope, setScope] = useScope(activeChatId);
   const picker = useRef<HTMLInputElement>(null);
@@ -47,6 +50,19 @@ export default function Composer({ value, onChange, attachments }: Props) {
       gone = true;
     };
   }, [taskMode, streaming]);
+
+  // Asked when the composer opens and after each reply, so "searches left today" stays right.
+  useEffect(() => {
+    if (streaming) return;
+    let gone = false;
+    getWebSettings()
+      .then((found) => !gone && setWeb(found))
+      .catch(() => {}); // without an answer the chip stays hidden
+    return () => {
+      gone = true;
+    };
+  }, [streaming]);
+  const webReady = web?.available === true;
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -76,6 +92,17 @@ export default function Composer({ value, onChange, attachments }: Props) {
           </button>
         </div>
       )}
+      {webReady && suggestWeb && !webMode && phase === "idle" && (
+        <div className="task-suggest" role="status">
+          <button type="button" onClick={() => void runWithWeb()} className="task-suggest-run">
+            <GlobeIcon className="size-4 shrink-0" />
+            This may need current information. Search the web?
+          </button>
+          <button type="button" aria-label="Dismiss web suggestion" title="Dismiss" onClick={dismissWebSuggestion} className="task-suggest-close">
+            <CloseIcon className="size-4" />
+          </button>
+        </div>
+      )}
       <AttachmentChips attachments={attachments} />
       <form
         onSubmit={submit}
@@ -94,7 +121,7 @@ export default function Composer({ value, onChange, attachments }: Props) {
           placeholder="Message Synoras AI"
           className="block max-h-52 min-h-10 w-full resize-none overflow-y-auto bg-transparent px-2 py-1 text-[15px] leading-6 text-ink [field-sizing:content] focus:outline-none"
         />
-        <div className="mt-1 flex items-center gap-1.5">
+        <div className="mt-1 flex items-center gap-0.5 sm:gap-1.5">
           <input
             ref={picker}
             type="file"
@@ -130,6 +157,18 @@ export default function Composer({ value, onChange, attachments }: Props) {
             {/* Icon only on phones: the document menu beside it needs the room. */}
             <span className="max-sm:sr-only">Task mode</span>
           </button>
+          {webReady && (
+            <button
+              type="button"
+              aria-pressed={webMode}
+              title="Web: search the internet for this chat's next messages"
+              onClick={() => setWebMode(!webMode)}
+              className="task-mode"
+            >
+              <GlobeIcon className="size-4" />
+              <span className="max-sm:sr-only">Web</span>
+            </button>
+          )}
           {streaming ? (
             <button
               type="button"
@@ -157,6 +196,12 @@ export default function Composer({ value, onChange, attachments }: Props) {
           Task mode: several agents, slower than a normal reply.
           {agents?.local_only && " All steps stay on this computer."}
           {agents && ` ${Math.max(agents.max_tasks_per_day - agents.used_today, 0)} of ${agents.max_tasks_per_day} tasks left today.`}
+        </p>
+      )}
+      {webReady && webMode && (
+        <p className="mt-1.5 text-center text-xs text-ink-muted" data-testid="web-hint">
+          Web is on: a short search query is sent to Tavily. {Math.max(web.max_per_day - web.used_today, 0)} of {web.max_per_day} searches
+          left today.
         </p>
       )}
       <p className="mt-1.5 text-center text-xs text-ink-muted" data-testid="scope-label">

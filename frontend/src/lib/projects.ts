@@ -41,6 +41,8 @@ export type Note = {
   kind: NoteKind;
   title: string;
   content: string;
+  pinned: boolean; // the saved plan note, listed first
+  source_chat_id: number | null; // the chat it was made from
   created_at: string;
 };
 

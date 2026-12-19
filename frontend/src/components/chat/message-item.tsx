@@ -18,6 +18,8 @@ import CopyButton from "./copy-button";
 import Markdown from "./markdown";
 import ReplySources, { retrievalSummary } from "./reply-sources";
 import TaskSteps from "./task-steps";
+import WebSources from "./web-sources";
+import PlanProject from "./plan-project";
 
 const TIER_RANK: Record<string, number> = { local: 0, small_cloud: 1, strong_cloud: 2 };
 
@@ -42,6 +44,8 @@ function RoutingNote({ message }: { message: UiMessage }) {
     );
   }
   if (message.stopped) parts.push("stopped");
+  const searches = message.web?.searches ?? 0;
+  if (searches > 0) parts.push(`Web · ${searches} ${searches === 1 ? "search" : "searches"}`);
   if (message.retrieval) parts.push(retrievalSummary(message.retrieval));
   return (
     <p className="font-mono text-xs tabular-nums leading-5 text-ink-faint" data-testid="routing-note">
@@ -59,7 +63,7 @@ function TaskLine({ message, onOpen }: { message: UiMessage; onOpen: () => void 
   const parts = [
     "Task",
     `${task.steps} ${task.steps === 1 ? "step" : "steps"}`,
-    task.tiers.map(tierLabel).join(" + "),
+    [...task.tiers.map(tierLabel), ...(task.web_searches > 0 ? ["Web"] : [])].join(" + "),
     task.seconds === null ? "" : formatSeconds(task.seconds),
     `est. ${formatCost(task.estimated_cost_usd)}`,
     TASK_STATUS[task.status] ?? "",
@@ -87,7 +91,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, li
   const [draft, setDraft] = useState("");
   const [showMascot] = useShowMascot(); // then a mascot stands beside every reply
   const [source, setSource] = useState<number | null>(null); // the cited passage being read
-  const { showAnswerGraph, mascot, activeChatId, stopping } = useChat();
+  const { showAnswerGraph, mascot, activeChatId, stopping, planCreated } = useChat();
   const [stepsOpen, setStepsOpen] = useState<boolean | null>(null); // null = open while it runs
   const { panelOpen, togglePanel } = useShell();
 
@@ -183,6 +187,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, li
           messageId={message.id}
           plan={message.task.plan}
           steps={message.task.steps}
+          summary={message.task.summary}
           localOnly={message.task.localOnly}
           open={stepsOpen ?? message.pending}
           onToggle={() => setStepsOpen(!(stepsOpen ?? message.pending))}
@@ -192,8 +197,13 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, li
         <div className="font-reply text-[16.5px] leading-7">
           <Markdown
             text={message.text}
-            citations={message.retrieval?.sources.map((s) => s.number)}
-            onCite={setSource}
+            citations={[...(message.retrieval?.sources ?? []), ...(message.web?.results ?? [])].map((s) => s.number)}
+            onCite={(number) => {
+              // a web number opens its page; a document number opens the passage
+              const page = message.web?.results.find((r) => r.number === number);
+              if (page) window.open(page.url, "_blank", "noopener,noreferrer");
+              else setSource(number);
+            }}
           />
         </div>
       )}
@@ -210,6 +220,15 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, li
                   if (!panelOpen) togglePanel();
                 }
           }
+        />
+      )}
+      {!message.pending && message.web && <WebSources web={message.web} chips={!message.task} />}
+      {!message.pending && message.plan && message.id !== null && activeChatId !== null && (
+        <PlanProject
+          chatId={activeChatId}
+          messageId={message.id}
+          plan={message.plan}
+          onCreated={(plan, movedAs) => planCreated(message.id!, plan, movedAs)}
         />
       )}
       {!message.pending && message.memoriesUsed.length > 0 && <UsedMemories memories={message.memoriesUsed} />}

@@ -4,6 +4,7 @@
 import type { TaskSummary } from "@/lib/agents";
 import { authFetch } from "@/lib/auth";
 import type { UsedMemory } from "@/lib/memories";
+import type { PlanInfo, WebInfo } from "@/lib/web";
 
 export type ChatSummary = {
   chat_id: number;
@@ -51,6 +52,8 @@ export type ServerMessage = {
   retrieval: Retrieval | null;
   memories_used?: UsedMemory[]; // the memories the model was given for this reply
   task?: TaskSummary | null; // only for answers made in Task mode
+  web?: WebInfo | null; // only for answers that searched the web
+  plan?: PlanInfo | null; // only for plan answers
 };
 
 // The project a chat belongs to (shown in the chat's header).

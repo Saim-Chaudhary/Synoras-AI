@@ -41,6 +41,7 @@ import { tierLabel } from "@/lib/format";
 import { deleteMemory, type UsedMemory } from "@/lib/memories";
 import type { GraphTrace } from "@/lib/graph";
 import { createProjectChat } from "@/lib/projects";
+import type { PlanInfo, WebInfo } from "@/lib/web";
 import { SIGNING_OUT_EVENT } from "@/lib/session";
 import { streamMessage, type SendAction, type ServerEvent } from "@/lib/stream";
 
@@ -72,6 +73,8 @@ export type UiMessage = {
   notice: string | null; // for example "Local is unavailable, using Small cloud..."
   error: string | null; // the reply was cut short
   task: UiTask | null; // set for a Task mode reply
+  web: WebInfo | null; // the web search of this reply
+  plan: PlanInfo | null; // the project offered under a plan answer
 };
 
 type Phase = "idle" | "loading" | "streaming";
@@ -107,6 +110,9 @@ type State = {
   graphMessageId: number | null; // an older answer picked with "Show in graph"
   taskMode: boolean; // the toggle in the composer (off by default)
   suggestTask: boolean; // the last message looked complex: offer Task mode
+  webMode: boolean; // the "Web" chip in the composer (off for each new chat)
+  webBeforeTask: boolean; // what it was before Task mode switched it on
+  suggestWeb: boolean; // the last message sounded time-sensitive: offer the web
   stopping: boolean; // Stop was pressed on a task: it ends after the current step
 };
 
@@ -129,6 +135,9 @@ const INITIAL: State = {
   taskMode: false,
   suggestTask: false,
   stopping: false,
+  webMode: false,
+  webBeforeTask: false,
+  suggestWeb: false,
 };
 
 type Chat = State & {
@@ -137,6 +146,10 @@ type Chat = State & {
   setTaskMode: (on: boolean) => void;
   runAsTask: () => Promise<void>; // answer the last message again, as a multi-step task
   dismissSuggestion: () => void;
+  setWebMode: (on: boolean) => void;
+  runWithWeb: () => Promise<void>; // answer the last message again, searching the web
+  dismissWebSuggestion: () => void;
+  planCreated: (messageId: number, plan: PlanInfo, movedAs: string | null) => void;
   regenerate: () => Promise<void>;
   editLast: (text: string) => Promise<void>;
   newChat: () => void; // a new personal chat (clears the project)
@@ -178,6 +191,8 @@ function fromServer(message: ServerMessage): UiMessage {
     task: message.task
       ? { runId: message.task.run_id, localOnly: message.task.local_only, plan: [], steps: [], summary: message.task }
       : null,
+    web: message.web ?? null,
+    plan: message.plan ?? null,
   };
 }
 
@@ -197,6 +212,8 @@ function blank(sender: "user" | "assistant", text: string, pending: boolean): Ui
     notice: null,
     error: null,
     task: null,
+    web: null,
+    plan: null,
   };
 }
 
@@ -231,6 +248,7 @@ function updateStep(task: UiTask, position: number, change: Partial<AgentStep>):
 
 const WORKING: Record<AgentStep["agent"], string> = {
   planner: "Planning...",
+  web_search: "Searching the web",
   researcher: "Researching",
   reviewer: "Checking",
   responder: "Writing the answer...",
@@ -352,6 +370,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           graphMessageId: null,
           taskMode: false,
           suggestTask: false,
+          webMode: false,
+          webBeforeTask: false,
+          suggestWeb: false,
         }));
         return;
       }
@@ -370,6 +391,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         graphMessageId: null,
         taskMode: false,
         suggestTask: false,
+        webMode: false,
+        webBeforeTask: false,
+        suggestWeb: false,
       }));
       try {
         const chat = await getChat(chatId);
@@ -445,7 +469,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const runStream = useCallback(
-    async (chatId: number, action: SendAction, text?: string, asTask = stateRef.current.taskMode) => {
+    async (
+      chatId: number,
+      action: SendAction,
+      text?: string,
+      asTask = stateRef.current.taskMode,
+      asWeb = stateRef.current.webMode,
+    ) => {
       const controller = new AbortController();
       abortRef.current = controller;
       const isActive = () => stateRef.current.activeChatId === chatId;
@@ -459,6 +489,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         graphTrace: null,
         graphMessageId: null,
         suggestTask: false,
+        suggestWeb: false,
         stopping: false,
         messages: prepareMessages(s.messages, action, text),
       }));
@@ -468,6 +499,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
       let plannedTier: MascotTier = "local";
       let suggest = false;
+      let offerWeb = false;
       let isTask = false;
       let userMessageId: number | null = null;
       // While the knowledge base is searched, the reply says what is happening.
@@ -506,6 +538,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           const tier = event.data.planned_tier as MascotTier;
           plannedTier = tier;
           suggest = event.data.suggest_task === true;
+          offerWeb = event.data.suggest_web === true;
           if (event.data.task) {
             // a task: the mascot keeps thinking while the agents work
             isTask = true;
@@ -516,6 +549,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           } else {
             setState((s) => ({ ...s, mascot: { state: "routing", tier } }));
           }
+        } else if (event.event === "web_searching") {
+          searching("Searching the web...");
+        } else if (event.event === "web") {
+          const web = event.data;
+          setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, web, notice: null })) }));
+        } else if (event.event === "replace") {
+          const finalText = event.data.text;
+          setState((s) => ({ ...s, messages: updateLast(s.messages, (m) => ({ ...m, text: finalText, notice: null })) }));
         } else if (event.event === "plan") {
           const plan = event.data.subtasks;
           setState((s) => ({ ...s, messages: updateTask(s.messages, (t) => ({ ...t, plan })) }));
@@ -621,6 +662,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             ...s,
             mascot: { state: "idle" },
             suggestTask: suggest,
+            suggestWeb: offerWeb,
             // the chat moves to the top of the list
             chats: [
               ...s.chats.filter((c) => c.chat_id === chatId).map((c) => ({ ...c, updated_at: new Date().toISOString() })),
@@ -634,6 +676,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
               notice: null,
               routing,
               task: m.task && d.task ? { ...m.task, summary: d.task } : m.task,
+              web: d.web ?? m.web,
+              plan: d.plan ?? m.plan,
             })),
           }));
         } else if (event.event === "error") {
@@ -651,7 +695,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       };
 
       try {
-        const body = { action, text, scope: scopeBody(readScope(chatId)), task_mode: asTask };
+        const body = { action, text, scope: scopeBody(readScope(chatId)), task_mode: asTask, web: asWeb };
         await streamMessage(chatId, body, handle, controller.signal);
         if (isActive() && !finished) interrupted("The connection closed before the reply was finished.");
       } catch (error) {
@@ -763,7 +807,42 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     cancelTask(runId).catch(() => abortRef.current?.abort());
   }, []);
 
-  const setTaskMode = useCallback((taskMode: boolean) => setState((s) => ({ ...s, taskMode, suggestTask: false })), []);
+  // Task mode switches the web on (it can be switched off again); leaving it restores the choice.
+  const setTaskMode = useCallback(
+    (taskMode: boolean) =>
+      setState((s) => ({
+        ...s,
+        taskMode,
+        suggestTask: false,
+        webBeforeTask: taskMode ? s.webMode : s.webBeforeTask,
+        webMode: taskMode ? true : s.webBeforeTask,
+      })),
+    [],
+  );
+  const setWebMode = useCallback((webMode: boolean) => setState((s) => ({ ...s, webMode, suggestWeb: false })), []);
+  const dismissWebSuggestion = useCallback(() => setState((s) => ({ ...s, suggestWeb: false })), []);
+  // A chat that moved into the new project leaves the sidebar list and shows the project's name.
+  const planCreated = useCallback(
+    (messageId: number, plan: PlanInfo, movedAs: string | null) =>
+      setState((s) => ({
+        ...s,
+        messages: s.messages.map((m) => (m.id === messageId ? { ...m, plan } : m)),
+        project: movedAs !== null && plan.project_id !== null ? { project_id: plan.project_id, title: movedAs } : s.project,
+        chats: movedAs !== null ? s.chats.filter((c) => c.chat_id !== s.activeChatId) : s.chats,
+      })),
+    [],
+  );
+  const runWithWeb = useCallback(async () => {
+    const chatId = stateRef.current.activeChatId;
+    if (chatId === null || busyRef.current || stateRef.current.phase !== "idle") return;
+    busyRef.current = true;
+    setState((s) => ({ ...s, webMode: true }));
+    try {
+      await runStream(chatId, "regenerate", undefined, false, true);
+    } finally {
+      busyRef.current = false;
+    }
+  }, [runStream]);
   const dismissSuggestion = useCallback(() => setState((s) => ({ ...s, suggestTask: false })), []);
 
   const runAsTask = useCallback(async () => {
@@ -849,6 +928,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setTaskMode,
       runAsTask,
       dismissSuggestion,
+      setWebMode,
+      runWithWeb,
+      dismissWebSuggestion,
+      planCreated,
       regenerate,
       editLast,
       newChat,
@@ -863,7 +946,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       deleteChat,
       pinChat,
     }),
-    [state, send, stop, setTaskMode, runAsTask, dismissSuggestion, regenerate, editLast, newChat, startProjectChat, retryOpen, retryChats, showAnswerGraph, dismissMemoryNotice, undoSavedMemory, setSearch, renameChat, deleteChat, pinChat],
+    [state, send, stop, setTaskMode, runAsTask, dismissSuggestion, setWebMode, runWithWeb, dismissWebSuggestion, planCreated, regenerate, editLast, newChat, startProjectChat, retryOpen, retryChats, showAnswerGraph, dismissMemoryNotice, undoSavedMemory, setSearch, renameChat, deleteChat, pinChat],
   );
 
   return <ChatContext value={value}>{children}</ChatContext>;
