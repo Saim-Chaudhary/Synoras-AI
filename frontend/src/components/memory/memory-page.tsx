@@ -336,7 +336,7 @@ export default function MemoryPage() {
       )}
 
       <div className="mt-8 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-b border-line">
-        <div role="tablist" aria-label="Memory views" className="-mb-px flex flex-wrap gap-1">
+        <div role="tablist" aria-label="Memory views" className="-mb-px flex flex-wrap sm:gap-1">
           {TABS.map((name) => (
             <button
               key={name}
@@ -348,7 +348,7 @@ export default function MemoryPage() {
               tabIndex={tab === name ? 0 : -1}
               onKeyDown={tabKeys}
               onClick={() => switchTab(name)}
-              className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-3.5 text-sm ${
+              className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-2.5 text-sm sm:px-3.5 ${
                 tab === name ? "border-accent font-semibold text-accent" : "border-transparent text-ink-muted hover:text-ink"
               }`}
             >

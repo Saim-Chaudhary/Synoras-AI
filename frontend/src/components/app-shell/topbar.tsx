@@ -27,6 +27,7 @@ export default function Topbar() {
   const pathname = usePathname();
   const inChat = pathname.startsWith("/chat");
   const title = inChat ? chatTitle : pageTitle(pathname);
+  const Heading = inChat && messages.length > 0 ? "h1" : "p";
   const project = inChat ? chatProject : null;
   const bare = inChat && messages.length === 0; // the greeting screen has no line under the bar
 
@@ -54,7 +55,8 @@ export default function Topbar() {
             </span>
           </>
         )}
-        <p className="truncate px-2 text-sm font-semibold text-ink md:px-1">{title}</p>
+        {/* In a chat with messages the title is the page's heading (the other pages have their own). */}
+        <Heading className="truncate px-2 font-sans text-sm font-semibold tracking-normal text-ink md:px-1">{title}</Heading>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />

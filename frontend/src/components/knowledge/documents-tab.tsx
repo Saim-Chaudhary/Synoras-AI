@@ -203,6 +203,7 @@ export default function DocumentsTab({
             </p>
           )}
 
+          <h2 className="sr-only">Your documents</h2>
           <ul className="mt-2 divide-y divide-line border-y border-line empty:hidden">
             {shown.map((document) => (
               <DocumentRow

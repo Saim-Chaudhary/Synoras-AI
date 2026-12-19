@@ -39,7 +39,8 @@ function CodeBlock({ node }: { node?: TreeNode }) {
         <span className="text-xs text-ink-muted">{language || "code"}</span>
         <CopyButton text={text} label="Copy code" />
       </div>
-      <pre className="overflow-x-auto p-3 font-mono text-[13px] leading-5 text-ink">
+      {/* a wide line scrolls sideways, so the keyboard must be able to reach it */}
+      <pre tabIndex={0} aria-label="Code" className="overflow-x-auto p-3 font-mono text-[13px] leading-5 text-ink">
         <code>{text}</code>
       </pre>
     </div>
@@ -101,7 +102,7 @@ const COMPONENTS: Components = {
     </a>
   ),
   table: ({ children }) => (
-    <div className="overflow-x-auto">
+    <div tabIndex={0} role="region" aria-label="Table" className="overflow-x-auto rounded-control">
       <table className="w-full border-collapse font-sans text-sm">{children}</table>
     </div>
   ),

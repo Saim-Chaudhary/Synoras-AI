@@ -88,7 +88,7 @@ export default function UserMenu({ name, email, onLogout, onNavigate, compact = 
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Account menu for ${name}`}
+        aria-label={`${name} ${email}, account menu`}
         title={`${name} (${email})`}
         onClick={(event) => {
           event.currentTarget.focus(); // Safari does not focus buttons on click
