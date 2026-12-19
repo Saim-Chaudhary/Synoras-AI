@@ -5,7 +5,7 @@ from pathlib import Path
 
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/core/config.py -> parents[2] is the backend/ folder.
@@ -120,6 +120,16 @@ class Settings(BaseSettings):
     graph_view_default_nodes: int = 120
     graph_view_max_nodes: int = 500
     graph_focus_max_nodes: int = 40
+
+    # Task mode, the multi-agent module (FR-18 to FR-22; decisions A84 to A90).
+    agent_max_subtasks: int = Field(default=4, ge=1, le=4)  # the planner makes 2 to this many
+    agent_max_review_loops: int = Field(default=2, ge=0, le=2)  # BR-5: never more than 2
+    agent_max_model_calls_per_task: int = Field(default=12, ge=1)
+    agent_step_timeout_seconds: float = Field(default=120, gt=0)  # one attempt of one step
+    agent_task_timeout_seconds: float = Field(default=420, gt=0)  # the whole task
+    agent_retry_delay_seconds: float = Field(default=2.0, ge=0)  # wait before a step is tried again
+    agent_max_tasks_per_day: int = Field(default=20, ge=0)  # per user, counted from 00:00 UTC
+    agent_local_only: bool = False  # true: every step stays on Ollama, no cloud model at all
 
     # Local defaults for the services Docker will run later.
     # Docker maps the container's 5432 to port 5433 on your PC (a Windows PostgreSQL uses 5432).
