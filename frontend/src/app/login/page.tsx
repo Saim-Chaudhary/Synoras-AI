@@ -8,6 +8,7 @@ import AuthCard from "@/components/auth-card";
 import { buttonClass } from "@/components/button";
 import { AlertIcon, LockIcon, MailIcon } from "@/components/icons";
 import TextField from "@/components/text-field";
+import { emitMascotEvent } from "@/lib/mascot-life";
 import { ApiError } from "@/lib/api";
 import { getToken, login } from "@/lib/auth";
 import { takeSessionMessage } from "@/lib/session";
@@ -80,6 +81,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await login(email.trim(), password);
+      emitMascotEvent("signed_in");
       router.replace("/chat");
     } catch (error) {
       setFormError(loginMessage(error));

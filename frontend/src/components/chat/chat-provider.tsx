@@ -38,6 +38,7 @@ import {
   type ServerMessage,
 } from "@/lib/chats";
 import { tierLabel } from "@/lib/format";
+import { emitMascotEvent } from "@/lib/mascot-life";
 import { deleteMemory, type UsedMemory } from "@/lib/memories";
 import type { GraphTrace } from "@/lib/graph";
 import { createProjectChat } from "@/lib/projects";
@@ -510,7 +511,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           messages: updateLast(s.messages, (m) => ({ ...m, notice })),
         }));
 
-      const interrupted = (message: string) =>
+      const interrupted = (message: string) => {
+        emitMascotEvent("send_failed");
         setState((s) => ({
           ...s,
           banner: message,
@@ -519,6 +521,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             m.pending ? (m.text ? { ...m, pending: false, error: message } : null) : m,
           ),
         }));
+      };
 
       const handle = (event: ServerEvent) => {
         if (!isActive()) return;
@@ -568,6 +571,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             messages: updateLast(updateTask(s.messages, (t) => ({ ...t, steps: [...t.steps, step] })), (m) => ({ ...m, notice: doing })),
           }));
         } else if (event.event === "retry") {
+          emitMascotEvent("step_retry");
           const { position, attempt, reason } = event.data;
           setState((s) => ({
             ...s,
@@ -629,6 +633,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           }));
         } else if (event.event === "done") {
           finished = true;
+          const taskStatus = event.data.task?.status;
+          if (taskStatus === "partial" || taskStatus === "failed") emitMascotEvent("task_failed");
+          else if (taskStatus !== "cancelled") emitMascotEvent("answer_done");
           if (stateRef.current.title === NEW_CHAT_TITLE) void watchTitle(chatId);
           // Memory is written by a background job after the reply: look at most three times.
           if (memoryOnRef.current && userMessageId !== null) {
@@ -682,6 +689,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           }));
         } else if (event.event === "error") {
           finished = true;
+          emitMascotEvent("send_failed");
           const e = event.data;
           setState((s) => ({
             ...s,
@@ -715,6 +723,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           interrupted(errorText(error));
         } else {
           // The server never accepted the message: show it as "not sent", with a retry.
+          emitMascotEvent("send_failed");
           setState((s) => ({
             ...s,
             banner: errorText(error),

@@ -4,7 +4,7 @@
 // A task is moved with buttons (they work with a keyboard and on a phone). The screen changes
 // at once and goes back, with a message, if the server says no. On a phone the columns stack.
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 
 import { buttonClass } from "@/components/button";
 import ConfirmBox from "@/components/confirm-box";
@@ -13,6 +13,7 @@ import { AlertIcon, ArrowLeftIcon, ArrowRightIcon, CalendarIcon, PencilIcon, Plu
 import { useProject } from "@/components/projects/project-context";
 import TaskForm from "@/components/projects/task-form";
 import { ApiError } from "@/lib/api";
+import { emitMascotEvent } from "@/lib/mascot-life";
 import { useLoad } from "@/lib/use-load";
 import {
   STATUS_LABELS,
@@ -61,6 +62,15 @@ export default function TasksPage() {
 
   // The page starts in "loading" and is created again for every project (see project-shell.tsx).
   useLoad(load);
+
+  // Celebrate when the LAST open task is finished here, not when a finished project is opened.
+  const allDone = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (status !== "ready") return;
+    const done = tasks.length > 0 && tasks.every((t) => t.status === "done");
+    if (done && allDone.current === false) emitMascotEvent("all_tasks_done");
+    allDone.current = done;
+  }, [tasks, status]);
 
   async function move(task: Task, to: TaskStatus) {
     setBanner(null);

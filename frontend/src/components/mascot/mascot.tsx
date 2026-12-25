@@ -4,11 +4,13 @@
 // With `interactive` it also looks after the pointer, shows its state on hover, and hops and
 // gives a tip when clicked (or Enter / Space). The tips are a fixed list: no network calls.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { tierLabel } from "@/lib/format";
+import { pokeMascot, readLife, RESTING, subscribeLife, type Life, type Poke } from "@/lib/mascot-life";
 
-import MascotArt, { type MascotState, type MascotTier } from "./mascot-art";
+import MascotArt, { type MascotFace, type MascotState, type MascotTier } from "./mascot-art";
+import { useMascotAnimations } from "./use-show-mascot";
 
 export type { MascotState, MascotTier };
 
@@ -75,7 +77,22 @@ type Props = {
   announce?: boolean; // read the state aloud to screen readers when it changes
   className?: string;
   tipAlign?: "center" | "left"; // "left" when the mascot sits at the left edge of a column
+  primary?: boolean; // has a life of its own: blinks, sleeps, waves and reacts (A106)
+  avatar?: boolean; // the small one beside a message: only thinking and one happy blink
+  cheer?: boolean; // the avatar's happy blink when its answer is finished
+  bubbleAt?: "left" | "right" | "top";
 };
+
+const BUBBLE = { error: "?", celebrate: "\u2726", happy: "\u2665", wave: "!" } as const;
+const POKE_BUBBLE: Record<Poke, string | null> = { love: "\u2665", giggle: "\u2726", wink: null, surprised: "!", spin: "\u2726", dizzy: "?" };
+const FACE = { error: "confused", celebrate: "celebrate", happy: "happy", wave: "wave" } as const;
+const never = () => () => {};
+const resting = () => RESTING;
+
+// The shared life of the primary mascots. Not subscribed (and so no timers) when switched off.
+function useLife(on: boolean): Life {
+  return useSyncExternalStore(on ? subscribeLife : never, on ? readLife : resting, resting);
+}
 
 export default function Mascot({
   state = "idle",
@@ -85,8 +102,24 @@ export default function Mascot({
   announce = true,
   className = "",
   tipAlign = "center",
+  primary = false,
+  avatar = false,
+  cheer = false,
+  bubbleAt = "right",
 }: Props) {
-  const eyes = useEyesFollowPointer(interactive && state === "idle");
+  const [animations] = useMascotAnimations();
+  const life = useLife(primary && animations);
+  // Thinking, saved and the other states come first: life only shows while idle. An error
+  // reaction may also show on top of the error state.
+  const idle = state === "idle";
+  const emote = life.emote && (idle || life.emote === "error") ? life.emote : null;
+  const sleeping = idle && !emote && life.sleep !== "awake" ? life.sleep : null;
+  // ("confused" also tilts the head of the error state.)
+  let face: MascotFace | undefined = emote ? (emote === "poke" ? life.poke : FACE[emote]) : (sleeping ?? undefined);
+  if (avatar && cheer && animations) face = "happy";
+  const bubble = emote ? (emote === "poke" ? POKE_BUBBLE[life.poke] : BUBBLE[emote]) : sleeping === "asleep" ? "z" : null;
+  const clickable = primary && animations;
+  const eyes = useEyesFollowPointer(animations && interactive && idle && !sleeping);
   const [tip, setTip] = useState<string | null>(null);
   const [hop, setHop] = useState(false);
   const nextTip = useRef(0);
@@ -105,12 +138,32 @@ export default function Mascot({
   }, [hop]);
 
   function poke() {
-    setHop(true);
+    if (clickable) pokeMascot();
+    setHop(!clickable); // a primary mascot has its own reactions instead of the plain hop
     setTip(TIPS[nextTip.current % TIPS.length]);
     nextTip.current += 1;
   }
 
-  const art = <MascotArt state={state} tier={tier} hop={hop} lookRef={eyes} />;
+  const art = (
+    <MascotArt
+      state={state}
+      tier={tier}
+      hop={hop}
+      lookRef={eyes}
+      face={face}
+      kind={primary ? "primary" : avatar ? "avatar" : undefined}
+      blink={idle && !face && life.blink}
+      look={idle && !face ? life.look : 0}
+      wiggle={idle && !face && life.wiggle}
+      calm={!animations}
+    />
+  );
+  // decoration only: a screen reader never hears it
+  const emoteBubble = bubble && (
+    <span aria-hidden="true" className={`mascot-bubble mascot-bubble-${bubbleAt}`} data-testid="mascot-bubble">
+      {bubble}
+    </span>
+  );
   const status = announce && (
     <span className="sr-only" role="status">
       {label}
@@ -118,9 +171,16 @@ export default function Mascot({
   );
 
   if (!interactive) {
+    // A mouse or finger can play with it. It is decoration: not a button, and it takes no focus.
     return (
-      <span className={`inline-block shrink-0 ${className}`} style={{ width: size, height: size }} data-mascot={state}>
+      <span
+        className={`relative inline-block shrink-0 ${clickable ? "cursor-pointer select-none" : ""} ${className}`}
+        style={{ width: size, height: size }}
+        data-mascot={state}
+        onClick={clickable ? pokeMascot : undefined}
+      >
         {art}
+        {emoteBubble}
         {status}
       </span>
     );
@@ -151,6 +211,7 @@ export default function Mascot({
       >
         {art}
       </button>
+      {emoteBubble}
       <span
         aria-hidden="true"
         className={`pointer-events-none absolute top-full z-20 whitespace-nowrap rounded-full border border-line bg-raised px-2 py-0.5 text-xs text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 ${

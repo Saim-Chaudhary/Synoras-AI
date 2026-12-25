@@ -32,8 +32,8 @@ export default function EmptyChat() {
     <div className="flex flex-col items-center px-2 pb-6 text-center">
       {/* one after another, from the top: mascot, greeting, question, then the ideas below */}
       {showMascot ? (
-        <div className="pop-in" data-gesture="wave">
-          <Mascot size={96} interactive />
+        <div className="pop-in">
+          <Mascot size={96} interactive primary />
         </div>
       ) : (
         <EmptyChatArt className="pop-in h-24 w-auto" />

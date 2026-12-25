@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AnimatedLogo } from "@/components/animated-mark";
 import ThemeToggle from "@/components/app-shell/theme-toggle";
 import { EyeIcon, MemoryIcon, RouteIcon } from "@/components/icons";
+import Companion from "@/components/mascot/companion";
 import MemoryScene from "@/components/illustrations/memory-scene";
 import RoutingScene from "@/components/illustrations/routing-scene";
 import { Entrance } from "@/components/motion/safe-motion";
@@ -89,6 +90,11 @@ export default function AuthCard({ title, subtitle, switchPrompt, switchLabel, s
         </div>
 
         <Entrance className="w-full max-w-[24rem]">
+          {/* a fixed box: nothing moves when the mascot is switched off */}
+          <div className="mb-3 h-16">
+            <Companion size={64} />
+          </div>
+
           <div>
             <h1 className="text-[32px] font-bold leading-[38px] text-ink">{title}</h1>
             <p className="mt-2 text-base text-ink-muted">{subtitle}</p>

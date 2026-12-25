@@ -7,7 +7,7 @@ export const TOKEN_KEY = "synoras_token";
 
 // Things that belong to the DEVICE, not to the person, so they stay after logout (decisions A79):
 // the theme, whether the mascot is shown, the sidebar and project-list folding.
-const KEEP_KEYS = new Set(["synoras_theme", "synoras_show_mascot", "synoras_sidebar_collapsed", "synoras_projects_open"]);
+const KEEP_KEYS = new Set(["synoras_theme", "synoras_show_mascot", "synoras_mascot_animations", "synoras_sidebar_collapsed", "synoras_projects_open"]);
 
 const MESSAGE_KEY = "synoras_signed_out_message";
 const PUBLIC_PATHS = ["/login", "/register", "/forgot-password"];

@@ -7,6 +7,7 @@ import AuthCard from "@/components/auth-card";
 import { buttonClass } from "@/components/button";
 import { AlertIcon, LockIcon, MailIcon, UserIcon } from "@/components/icons";
 import TextField from "@/components/text-field";
+import { emitMascotEvent } from "@/lib/mascot-life";
 import { ApiError } from "@/lib/api";
 import { getToken, register } from "@/lib/auth";
 import {
@@ -95,6 +96,7 @@ export default function RegisterPage() {
     setSubmitting(true);
     try {
       await register(name.trim(), email.trim(), password); // also logs you in
+      emitMascotEvent("signed_in");
       router.replace("/chat");
     } catch (error) {
       setServerErrors({});

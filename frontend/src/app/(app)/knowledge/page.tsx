@@ -17,6 +17,7 @@ import SearchTab from "@/components/knowledge/search-tab";
 import Mascot, { type MascotState } from "@/components/mascot/mascot";
 import { PageFrame } from "@/components/page/page-frame";
 import { useShowMascot } from "@/components/mascot/use-show-mascot";
+import { emitMascotEvent } from "@/lib/mascot-life";
 import { ApiError } from "@/lib/api";
 import {
   createCollection,
@@ -87,6 +88,7 @@ export default function KnowledgePage() {
         // something just finished: the mascot reacts once
         if (before.current.get(document.document_id) && !working(document)) {
           setFlash(chipStatus(document) === "Failed" ? "error" : "saved");
+          if (chipStatus(document) !== "Failed") emitMascotEvent("document_indexed");
         }
         before.current.set(document.document_id, working(document));
       }

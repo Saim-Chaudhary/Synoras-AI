@@ -12,6 +12,8 @@ import type { ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import remarkCells from "@/lib/remark-cells";
+
 import CopyButton from "./copy-button";
 
 // The parts of the parsed tree that we read (react-markdown gives it to us as `node`).
@@ -19,7 +21,7 @@ type TreeNode = {
   type?: string;
   value?: string;
   tagName?: string;
-  properties?: { className?: string[] };
+  properties?: { className?: string[]; dataBlock?: string };
   children?: TreeNode[];
 };
 
@@ -81,9 +83,19 @@ function linkCitations(text: string, numbers: number[]): string {
 // Prose (paragraphs, lists, quotes) is set in the reply font; tables, code and headings are not.
 const COMPONENTS: Components = {
   pre: ({ node }) => <CodeBlock node={node as TreeNode | undefined} />,
-  code: ({ children }) => (
-    <code className="rounded-md bg-sidebar px-1.5 py-0.5 font-mono text-[0.8em]">{children}</code>
-  ),
+  code: ({ node, children }) => {
+    // a code block that was written inside a table cell (lib/remark-cells.ts)
+    const block = (node as TreeNode | undefined)?.properties?.dataBlock;
+    if (block) {
+      return (
+        <span className="md-cell-code">
+          {block !== "code" && <span className="md-cell-lang">{block}</span>}
+          <code>{children}</code>
+        </span>
+      );
+    }
+    return <code className="md-code">{children}</code>;
+  },
   h1: heading("h1"),
   h2: heading("h2"),
   h3: heading("h3"),
@@ -101,16 +113,17 @@ const COMPONENTS: Components = {
       {children}
     </a>
   ),
+  // cells wrap, so only a truly wide table scrolls (and the keyboard can reach it)
   table: ({ children }) => (
     <div tabIndex={0} role="region" aria-label="Table" className="overflow-x-auto rounded-control">
-      <table className="w-full border-collapse font-sans text-sm">{children}</table>
+      <table className="md-table">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="border border-line bg-sidebar px-3 py-1.5 text-left font-medium">{children}</th>,
-  td: ({ children }) => <td className="border border-line px-3 py-1.5">{children}</td>,
+  th: ({ children }) => <th className="md-th">{children}</th>,
+  td: ({ children }) => <td className="md-td">{children}</td>,
 };
 
-const PLUGINS = [remarkGfm];
+const PLUGINS = [remarkGfm, remarkCells];
 
 type Props = {
   text: string;

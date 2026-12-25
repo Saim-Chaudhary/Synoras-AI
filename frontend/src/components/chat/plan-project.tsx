@@ -10,6 +10,7 @@ import { buttonClass } from "@/components/button";
 import { CloseIcon, FolderIcon } from "@/components/icons";
 import { useProjects } from "@/components/projects/projects-provider";
 import { ApiError } from "@/lib/api";
+import { emitMascotEvent } from "@/lib/mascot-life";
 import { createProjectFromPlan, type PlanInfo } from "@/lib/web";
 
 type Props = {
@@ -52,6 +53,7 @@ function Dialog({ chatId, messageId, plan, onCreated, onClose }: Props & { onClo
         moveChat,
       );
       void refresh(); // the sidebar list
+      emitMascotEvent("project_created");
       onCreated(created, moveChat ? name.trim() : null);
     } catch (problem) {
       setError(problem instanceof ApiError ? problem.message : "Something went wrong. Please try again.");

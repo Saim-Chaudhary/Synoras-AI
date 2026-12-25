@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import Avatar from "@/components/avatar";
+import Companion from "@/components/mascot/companion";
 import { buttonClass } from "@/components/button";
 import { useChat } from "@/components/chat/chat-provider";
 import IconButton, { ICON_BUTTON_CLASS } from "@/components/icon-button";
@@ -24,6 +25,12 @@ import Nav, { Tooltip } from "./nav";
 import ProjectsSection from "./projects-section";
 import { useShell } from "./shell-context";
 import UserMenu from "./user-menu";
+
+// Pebble beside the account: it shows what the open chat is doing (thinking, saved, ...).
+function SidebarCompanion(props: { className?: string; bubbleAt: "top" }) {
+  const { mascot } = useChat();
+  return <Companion size={36} state={mascot?.state} tier={mascot?.tier} {...props} />;
+}
 
 // The full sidebar. It is used twice: docked on the left (from 768 px wide) and in the phone drawer.
 function SidebarContent({ topRight, onNavigate }: { topRight: ReactNode; onNavigate?: () => void }) {
@@ -88,10 +95,14 @@ function SidebarContent({ topRight, onNavigate }: { topRight: ReactNode; onNavig
         <ProjectsSection onNavigate={onNavigate} />
       </div>
 
-      <div className="shrink-0 border-t border-line p-2">
-        <UserMenu name={user.name} email={user.email} onLogout={logout} onNavigate={onNavigate}>
-          <Avatar name={user.name} />
-        </UserMenu>
+      <div className="flex shrink-0 items-center gap-1 border-t border-line p-2">
+        <div className="min-w-0 flex-1">
+          <UserMenu name={user.name} email={user.email} onLogout={logout} onNavigate={onNavigate}>
+            <Avatar name={user.name} />
+          </UserMenu>
+        </div>
+        {/* on a phone the top bar has it, so the drawer does not show a second one */}
+        <SidebarCompanion className="max-md:hidden" bubbleAt="top" />
       </div>
     </>
   );
@@ -195,7 +206,8 @@ export default function Sidebar() {
             <div className="mt-1 border-t border-line pt-2">
               <Nav compact />
             </div>
-            <div className="mt-auto w-full">
+            <div className="mt-auto flex w-full flex-col items-center gap-2">
+              <SidebarCompanion bubbleAt="top" />
               <UserMenu name={user.name} email={user.email} onLogout={logout} compact>
                 <Avatar name={user.name} />
               </UserMenu>

@@ -8,6 +8,7 @@ import IconButton from "@/components/icon-button";
 import { MenuIcon, PanelRightIcon } from "@/components/icons";
 
 import { useShell } from "./shell-context";
+import Companion from "@/components/mascot/companion";
 import ThemeToggle from "./theme-toggle";
 
 // What the bar says outside the chat screens (the chat shows its own title).
@@ -23,7 +24,7 @@ function pageTitle(pathname: string): string {
 // theme and side panel buttons on the right.
 export default function Topbar() {
   const { panelOpen, togglePanel, drawerOpen, openDrawer } = useShell();
-  const { title: chatTitle, project: chatProject, messages } = useChat();
+  const { title: chatTitle, project: chatProject, messages, mascot } = useChat();
   const pathname = usePathname();
   const inChat = pathname.startsWith("/chat");
   const title = inChat ? chatTitle : pageTitle(pathname);
@@ -59,6 +60,7 @@ export default function Topbar() {
         <Heading className="truncate px-2 font-sans text-sm font-semibold tracking-normal text-ink md:px-1">{title}</Heading>
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        <Companion size={32} state={mascot?.state} tier={mascot?.tier} bubbleAt="left" className="md:hidden" />
         <ThemeToggle />
         <IconButton
           label={panelOpen ? "Close side panel" : "Open side panel"}

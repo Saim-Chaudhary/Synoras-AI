@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AnimatedMark } from "@/components/animated-mark";
 import { useShell } from "@/components/app-shell/shell-context";
@@ -76,6 +76,24 @@ function TaskLine({ message, onOpen }: { message: UiMessage; onOpen: () => void 
   );
 }
 
+// True for a moment when a reply stops being written: the avatar's one happy blink.
+function useCheer(pending: boolean): boolean {
+  const [cheer, setCheer] = useState(false);
+  const was = useRef(pending);
+  useEffect(() => {
+    const finished = was.current && !pending;
+    was.current = pending;
+    if (!finished) return;
+    const on = setTimeout(() => setCheer(true), 0);
+    const off = setTimeout(() => setCheer(false), 800);
+    return () => {
+      clearTimeout(on);
+      clearTimeout(off);
+    };
+  }, [pending]);
+  return cheer;
+}
+
 type Props = {
   message: UiMessage;
   isLastUser: boolean; // can be edited
@@ -91,6 +109,7 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, li
   const [draft, setDraft] = useState("");
   const [showMascot] = useShowMascot(); // then a mascot stands beside every reply
   const [source, setSource] = useState<number | null>(null); // the cited passage being read
+  const cheer = useCheer(message.pending);
   const { showAnswerGraph, mascot, activeChatId, stopping, planCreated } = useChat();
   const [stepsOpen, setStepsOpen] = useState<boolean | null>(null); // null = open while it runs
   const { panelOpen, togglePanel } = useShell();
@@ -171,6 +190,8 @@ export default function MessageItem({ message, isLastUser, isLastReply, busy, li
           data-gesture={current?.state === "routing" && message.pending ? "glance" : undefined}
         >
           <Mascot
+            avatar
+            cheer={cheer && !message.error}
             state={current?.state ?? "idle"}
             tier={current?.tier}
             size={36}
