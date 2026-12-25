@@ -54,6 +54,8 @@ Commands:
 - **Python uses uv.** Run from `backend/`: `uv add <package>`, `uv run <command>`. Never use plain `pip`. Libraries are already installed (see `backend/pyproject.toml`). Cloud models are Groq (`langchain-groq`) and OpenRouter (through `langchain-openai`); the local model is Ollama (`langchain-ollama`).
 - **Use Context7** to check the current docs of any library before writing code with it, and use the latest stable versions (not the versions in the Scope document). If Context7 is not connected or not authenticated, tell the user instead of guessing from memory.
 
+Mascot and tables (decisions A105 to A107): features tell Pebble what happened only through `emitMascotEvent` (`lib/mascot-life.ts`); primary mascots (`primary` prop or `components/mascot/companion.tsx`) have the idle life and emotes, message avatars do not; "Mascot animations" is `synoras_mascot_animations`. Code inside table cells is repaired by `lib/remark-cells.ts` (never raw HTML); check it with `node --no-warnings scripts/check-markdown.mjs` in `frontend/`.
+
 **Design (decisions A61 to A64):** the look follows `docs/design/synoras-ui-redesign.html`. Tokens and fonts are in `frontend/src/app/globals.css`; check contrast (from `frontend/`) with `node scripts/contrast.mjs`. Dev pages: `/dev/design`, `/dev/mascot`.
 
 ## What the system is

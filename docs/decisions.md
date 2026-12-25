@@ -864,3 +864,21 @@ These replace the parts of A85 to A87 that say otherwise.
 
 ### A104. Moving the chat
 - The dialog has "Move this chat into the project" (on by default); it sets the chat's `project_id` after the same owner check. The chat then leaves the sidebar list and is found in the project.
+
+## Code in tables, and Pebble's own life (A105 to A107, 2026-12-20)
+
+### A105. Code inside table cells
+- A Markdown cell cannot hold a code block, so models wrote `bash<br>mkdir ...`. Raw HTML is still never run. `lib/remark-cells.ts` changes the parsed tree: a literal `<br>` becomes a line break; a cell or inline code that starts with a language name (bash, sh, shell, powershell, cmd, python, js, ts, text) on its own line becomes a small wrapped code block with that name as a tag. Fenced blocks outside tables are unchanged.
+- The system prompt (normal and project chats, and the Task mode responder, which includes it) now says: no commands or code in tables; steps as a numbered list with one code block each.
+- No frontend test setup exists, so `frontend/scripts/check-markdown.mjs` draws the broken answer and checks the HTML.
+
+### A106. The mascot acts by itself
+- One store (`lib/mascot-life.ts`) holds the emote and the idle life, so there is one emote at a time and one set of timers. Features only call `emitMascotEvent(...)`. Priority: error, celebrate, happy, (click,) wave, idle.
+- Timers run only while a primary mascot is shown and the tab is visible. Idle: blink every 3 to 6 s, a look to the side and an antenna wiggle now and then; drowsy after 60 s without activity, asleep after 3 min.
+- **Where:** there was no floating mascot, the sidebar "mark" is the still logo and the login pages had no Pebble, so a small one was added to the sidebar footer (the top bar on phones) and above the login and register forms; the empty-chat hero is primary too. Message avatars only think, and blink happily once.
+- Primary and message mascots no longer breathe and sway endlessly, so an idle page costs no CPU.
+- New ones are decoration: hidden from screen readers, never focused. The empty-chat hero keeps its existing click-for-a-tip button.
+- "Mascot animations" on the Account page (`synoras_mascot_animations`, kept at logout). Off: still, except thinking. Reduced motion: still expressions and bubbles only.
+
+### A107. Clicking the mascot
+- Asked for during the work: a click plays hearts, giggle, wink, surprise or spin in turn; five quick clicks make it dizzy. Mouse and touch only (decoration takes no focus). It never interrupts an error or a celebration, and does nothing with animations off.

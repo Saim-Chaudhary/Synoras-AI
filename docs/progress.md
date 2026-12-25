@@ -204,6 +204,12 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [x] Account menu, Account page, Projects (list, new, overview, Tasks, Notes, Progress), Memory and Knowledge Base use the same frame, header, flat rows and underline tabs; checked in a real browser in light and dark with a throwaway demo user (deleted afterwards); `tsc`, lint and build pass; no colour token changed
 - [ ] Not changed on purpose: the chat screen. Not checked at 390 px for the pages of this pass (only the Account page was); the Graph tab and the document rows inside Knowledge Base were restyled only at their outer frame
 
+## Code in tables and mascot emotes (A105 to A107, 2026-12-20)
+- [x] `<br>` and code inside table cells are drawn properly; prompts ask for no code in tables
+- [x] Mascot: idle life, sleep, wave, happy, celebrate, confused, click reactions, Account switch, gallery
+- [ ] Not tried on a real phone or with a screen reader
+- [ ] The click reactions are mouse and touch only
+
 ## Project chats know their project (A102 to A104, 2026-12-20)
 - [x] Numbered task board, plan note, notes, facts and summaries of other chats in every project chat (cap about 900 tokens)
 - [x] Plan saved as a pinned note with a link to its chat; "Move this chat into the project"; migration 0018

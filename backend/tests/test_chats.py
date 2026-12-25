@@ -200,3 +200,10 @@ def test_search_never_returns_another_users_chats(client, alice, bob, db_session
     assert search(client, alice, "quantum") == []
     assert search(client, alice, "launch code") == []
     assert search(client, bob, "launch code") == ["Quantum secrets"]
+
+
+def test_the_system_prompt_forbids_code_in_tables():
+    from app.services.chat_service import SYSTEM_PROMPT
+
+    assert "Never put commands or code in a table" in SYSTEM_PROMPT
+    assert "numbered list" in SYSTEM_PROMPT and "own fenced code block" in SYSTEM_PROMPT

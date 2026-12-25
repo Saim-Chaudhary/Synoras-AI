@@ -274,6 +274,11 @@ Conflicts are part of it (below). Screens come in the next stage.
 
 ## Multi-agent with routing
 
+**Mascot events** (decisions A106)
+1. A feature calls `emitMascotEvent(...)` from `lib/mascot-life.ts` (chat provider, plan dialog, Knowledge Base, Tasks, login, register).
+2. The store keeps one emote by priority; `components/mascot/mascot.tsx` (primary ones) reads it and `mascot-art.tsx` draws the face.
+3. CSS in `globals.css` moves it; `components/mascot/companion.tsx` is the small one in the sidebar, top bar and login pages.
+
 **Task mode** (FR-18 to FR-22, decisions A84 to A100)
 1. The composer sends `task_mode: true` (and `web: true`). `api/chats.get_turn` checks the daily limit and saves the message.
 2. `agents/stream.py` creates the `agent_runs` row and sends `start`.
