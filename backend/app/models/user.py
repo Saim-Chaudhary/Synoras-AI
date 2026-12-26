@@ -30,6 +30,7 @@ class User(Base):
     # Sessions (decisions A79): every token carries the version it was made with. Adding 1 here
     # ends ALL sessions of the user at once ("log out of all devices", a password change).
     token_version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # for the admin list
     # "Member since" on the Account page.
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

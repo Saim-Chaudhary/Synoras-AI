@@ -100,7 +100,7 @@ def status_of(client, headers, document_id: int) -> dict:
 
 
 def search(client, headers, query: str):
-    return client.post("/dev/search", json={"query": query}, headers=headers)
+    return client.post("/documents/search", json={"query": query}, headers=headers)
 
 
 def chunks_of(db_session, document_id: int) -> list[DocumentChunk]:
@@ -235,7 +235,7 @@ def test_every_document_endpoint_needs_a_login(client):
     assert client.delete("/documents/1").status_code == 401
     assert client.post("/documents/1/reindex").status_code == 401
     assert upload(client, {}, "a.txt", b"x").status_code == 401
-    assert client.post("/dev/search", json={"query": "x"}).status_code == 401
+    assert client.post("/documents/search", json={"query": "x"}).status_code == 401
 
 
 def test_chunks_overlap_and_keep_their_page():

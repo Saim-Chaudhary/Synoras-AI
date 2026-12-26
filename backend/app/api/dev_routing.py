@@ -1,18 +1,16 @@
-"""TEMPORARY test endpoints for the model layer. Remove or protect them in the Login step.
-
-They have no login and POST /dev/route spends your free quota, so they are only for local
-testing on 127.0.0.1 (the default of `fastapi dev`).
-"""
+"""Test endpoints for the model layer. Off by default (404); with DEV_ENDPOINTS_ENABLED=true they
+need an administrator (POST /dev/route spends the free quota)."""
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.api.deps import require_dev
 from app.core.config import Settings, get_settings
 from app.routing.classifier import rate
 from app.routing.router import RoutingError, route
 from app.routing.types import TIER_FOR_COMPLEXITY
 from app.schemas.routing import ClassifyRequest, ClassifyResponse, RouteRequest, RouteResponse
 
-router = APIRouter(prefix="/dev", tags=["dev (temporary)"])
+router = APIRouter(prefix="/dev", tags=["dev (temporary)"], dependencies=[Depends(require_dev)])
 
 # Which HTTP status each kind of model failure gets. 502/503 mean "the model side has a problem".
 STATUS_FOR_KIND = {

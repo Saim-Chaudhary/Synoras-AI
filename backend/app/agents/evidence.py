@@ -82,7 +82,9 @@ def user_messages(run: Run) -> str:
 def _documents(run: Run, found: Found, query: str) -> list[retrieval.Source]:
     turn = run.turn
     values: dict = {}
-    scope = Scope(collection_id=turn.collection_id, document_ids=turn.document_ids)
+    scope = Scope(
+        collection_id=turn.collection_id, document_ids=turn.document_ids, project_id=turn.documents_of_project
+    )
     for _, step_values in retrieval.retrieve(turn.user_id, query, run.session_factory, run.settings, scope):
         values.update(step_values)
     for entity in values.get("entities", []):

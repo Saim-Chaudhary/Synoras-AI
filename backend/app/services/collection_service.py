@@ -104,6 +104,8 @@ def move_document(db: Session, user_id: int, document_id: int, collection_id: in
     """Put a document in a collection, or in none (Unsorted)."""
     lock_knowledge_base(db, user_id)
     document = document_service.own_document(db, user_id, document_id)
+    if document.project_id is not None:
+        raise document_service.DocumentError("wrong_type", "A project document stays in its project.")
     if collection_id is not None and collection_id != document.collection_id:
         own_collection(db, user_id, collection_id)
         document_service.check_room_in_collection(db, user_id, collection_id, settings)

@@ -1,0 +1,13 @@
+{
+  "name": "synoras-reports",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads a report as JSON on stdin and writes a PDF to stdout. Called by the backend.",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pdfkit": "^0.21.0"
+  }
+}

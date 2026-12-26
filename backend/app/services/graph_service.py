@@ -42,6 +42,7 @@ class Scope:
     collection_id: int | None = None
     unsorted: bool = False
     document_ids: tuple[int, ...] = ()
+    project_id: int | None = None  # a project's own documents (only retrieval uses this)
 
 
 def scoped_documents(db: Session, user_id: int, scope: Scope):

@@ -148,7 +148,9 @@ def test_a_long_description_is_cut(client, alice, models):
     chat = project_chat(client, alice, project["project_id"])
 
     send(client, alice, chat["chat_id"], LOW)
-    assert system_prompt(fake).count("x") == 1000
+    system = system_prompt(fake)
+    # the run of x's, not every "x": the fixed wording of the prompt has its own
+    assert "x" * 1000 in system and "x" * 1001 not in system
 
 
 def test_the_context_follows_a_rename_and_every_reply_has_it(client, alice, models):

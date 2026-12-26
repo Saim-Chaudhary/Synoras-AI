@@ -190,6 +190,12 @@ class Run:
             with self.lock:
                 self.calls -= 1
 
+    def give_back_local_call(self) -> None:
+        """A local attempt that was given up, with another model taking over, costs nothing. Without
+        this a slow computer used up the limit and no call was left to write the answer."""
+        with self.lock:
+            self.calls -= 1
+
     # ---------- steps and their log ----------
 
     def open_step(self, agent: str, subtask: str, complexity: Complexity, tier: Tier | None,
@@ -306,6 +312,8 @@ def _ask(run: Run, step: Step, base: Tier, messages: list[dict]) -> ModelResult:
             following = fallback_tier(tier, error.kind, tried, run.settings)
             if following is None:
                 raise
+            if tier is Tier.LOCAL and error.kind != "not_configured":  # that one is already given back
+                run.give_back_local_call()
             step.notes.append(fallback_note(tier, following, error))
             tier = following
 

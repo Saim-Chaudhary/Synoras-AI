@@ -75,6 +75,11 @@ class PasswordChange(BaseModel):
     new_password: str = Field(max_length=MAX_PASSWORD_LENGTH)  # "too short" is checked in the service
 
 
+class PasswordReset(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(max_length=MAX_PASSWORD_LENGTH)  # "too short" is checked in the service
+
+
 class AccountDeletion(BaseModel):
     password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
     confirm: Literal["DELETE"]  # the person has to type the word

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.security import hash_password, spend_time_like_a_real_check, verify_password
+from app.models.admin import PasswordResetToken
 from app.models.user import LoginThrottle, RevokedToken, User
 
 MIN_PASSWORD_LENGTH = 8  # BR-10
@@ -24,7 +25,8 @@ THROTTLE_KEEP = timedelta(days=1)  # a login_throttle row older than this is for
 
 
 class AuthError(Exception):
-    """kind is one of: email_taken, weak_password, invalid_login, locked, wrong_password."""
+    """kind is one of: email_taken, weak_password, invalid_login, locked, wrong_password,
+    bad_reset_link, last_admin."""
 
     def __init__(self, kind: str, message: str):
         super().__init__(message)
@@ -45,7 +47,7 @@ def register_user(db: Session, name: str, email: str, password: str) -> User:
     if db.scalar(select(User).where(User.email == email)) is not None:
         raise AuthError("email_taken", "Email already used")
 
-    user = User(name=name.strip(), email=email, password_hash=hash_password(password))
+    user = User(name=name.strip(), email=email, password_hash=hash_password(password), last_login_at=clock.now())
     db.add(user)
     try:
         db.commit()
@@ -121,6 +123,7 @@ def authenticate(
 
     user.failed_attempts = 0
     user.locked_until = None
+    user.last_login_at = now
     db.commit()
     return user
 
@@ -175,6 +178,43 @@ def change_password(db: Session, user: User, current: str, new: str, *, now: dat
         db.rollback()
         raise AuthError("weak_password", "The new password must be different from the current one")
     user.password_hash = hash_password(new)
+    end_all_sessions(db, user)
+    db.commit()
+
+
+# ---------- password reset links (made by an administrator, decisions on admin) ----------
+
+BAD_LINK = "This reset link is not valid any more. Ask your administrator for a new one."
+
+
+def reset_token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def reset_password(db: Session, token: str, new: str) -> None:
+    """Set a new password with a reset link: once only, within an hour. Ends every session and
+    clears the lock."""
+    if len(new) < MIN_PASSWORD_LENGTH:  # checked first, so a short password does not use up the link
+        raise AuthError("weak_password", f"Use at least {MIN_PASSWORD_LENGTH} characters")
+    now = clock.now()
+    # one UPDATE claims the link, so two requests at the same moment cannot both use it
+    user_id = db.scalar(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.token_hash == reset_token_hash(token),
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.expires_at > now,
+        )
+        .values(used_at=now)
+        .returning(PasswordResetToken.user_id)
+    )
+    user = db.get(User, user_id) if user_id is not None else None
+    if user is None or user.status != "Active":
+        db.rollback()
+        raise AuthError("bad_reset_link", BAD_LINK)
+    user.password_hash = hash_password(new)
+    user.failed_attempts = 0
+    user.locked_until = None
     end_all_sessions(db, user)
     db.commit()
 

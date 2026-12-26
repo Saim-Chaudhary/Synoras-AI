@@ -430,6 +430,8 @@ class TaskStream:
         if self.run is None or self.pipeline is None or not self.state.claim():
             return
         try:
+            # nobody is listening any more, and the pipeline's writer only works inside the graph
+            self.run.emit = lambda name, data: None
             for step in list(self.run.open_steps):  # so that the log shows where it was
                 self.run.close_step(step, "cancelled", "The task was stopped before it finished.")
             reply = self.state.reply

@@ -93,6 +93,8 @@ def make_title(session_factory: SessionFactory, turn: Turn, settings: Settings, 
                         model_used=result.model,
                         response_time=result.seconds,
                         cost=result.estimated_cost_usd,
+                        tokens_in=result.tokens_in,
+                        tokens_out=result.tokens_out,
                         note=routing_note(Tier.LOCAL, result.tier, failures),
                     )
                 )

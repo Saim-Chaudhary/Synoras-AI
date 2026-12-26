@@ -12,7 +12,9 @@ from sqlalchemy.dialects.postgresql import JSONB
 import app.models  # noqa: F401  (loads every model)
 from app.db.base import Base
 
-NOT_USER_TABLES = {"users", "login_throttle"}  # the user itself, and a table that holds no user
+# the user itself, a table that holds no user, and the system's own logs (numbers only, decisions on
+# admin): these stay when an account is deleted
+NOT_USER_TABLES = {"users", "login_throttle", "admin_actions", "job_runs", "error_events"}
 
 
 def _allowed_values(table) -> dict[str, str]:
@@ -68,7 +70,7 @@ def populate_user(db, user_id: int) -> set[str]:
             else:
                 values[column.name] = _value_for(column)
         # real unique names where it matters (hashes, file names)
-        for name in ("file_hash", "content_hash", "normalized_name", "name", "email_hash", "jti"):
+        for name in ("file_hash", "content_hash", "normalized_name", "name", "email_hash", "jti", "token_hash"):
             if name in values and isinstance(values[name], str):
                 values[name] = f"{table.name}-{user_id}"
         row = db.execute(insert(table).values(**values).returning(*table.columns)).one()

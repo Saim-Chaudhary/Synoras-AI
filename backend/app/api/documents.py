@@ -11,7 +11,9 @@ from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.models.document import Document
 from app.models.user import User
-from app.schemas.document import DocumentGraph, DocumentMove, DocumentOut, Passage
+from app.rag.embeddings import EmbeddingError
+from app.rag.search import search_chunks
+from app.schemas.document import DocumentGraph, DocumentMove, DocumentOut, Passage, SearchHit, SearchRequest
 from app.services import collection_service, document_service
 from app.services.document_service import DocumentError
 
@@ -50,6 +52,20 @@ def upload_document(
 @router.get("", response_model=list[DocumentOut])
 def list_documents(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return with_counts(db, document_service.list_documents(db, user.user_id))
+
+
+@router.post("/search", response_model=list[SearchHit])
+def search_documents(
+    body: SearchRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """The pieces of your own documents closest to the words (no model writes an answer)."""
+    try:
+        return search_chunks(db, user.user_id, body.query, body.top_k, settings)
+    except EmbeddingError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from None
 
 
 @router.get("/chunks/{chunk_id}", response_model=Passage)

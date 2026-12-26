@@ -882,3 +882,51 @@ These replace the parts of A85 to A87 that say otherwise.
 
 ### A107. Clicking the mascot
 - Asked for during the work: a click plays hearts, giggle, wink, surprise or spin in turn; five quick clicks make it dizzy. Mouse and touch only (decoration takes no focus). It never interrupts an error or a celebration, and does nothing with animations off.
+
+## Routing log, administration, PDF reports, project documents and memory (A108 to A119, 2026-12-26)
+
+### A108. Routing log (FR-23)
+- One read-only query joins normal replies (`subtasks`), task steps (`agent_steps`) and web searches (`web_searches`); nothing is copied into a new table. `subtasks` got token counts and an "estimated" flag (migration 0019), and titles and report summaries are logged there too.
+- Saving = what the same tokens would have cost on the strongest configured model, minus what was paid. Missing tokens are estimated from text length and marked "estimated". Local is free. A web search costs 0 unless `WEB_SEARCH_PRICE_PER_CREDIT` is set.
+- CSV cells starting with `=`, `+`, `-` or `@` are escaped, so a spreadsheet does not run them.
+
+### A109. Administration (FR-25, BR-25)
+- The role is read from the database on every request. No admin endpoint returns anything a user wrote: only counts.
+- The first administrator is made with `python -m app.cli` (create-admin, promote-admin, demote-admin). There is no web way.
+- An admin cannot deactivate themselves; the last active admin cannot be deactivated, demoted or deleted.
+- Reset links are single use, stored hashed, valid 1 hour, shown once. SMTP is optional. The token is in the URL fragment, so it is not sent to the web server or written in its logs. **Consequence:** an admin who holds a link could set the password and sign in as that user; every link is in the audit log and using it ends all sessions.
+
+### A110. Monitoring (FR-26)
+- Celery signals write `job_runs`; an ASGI wrapper writes unhandled API errors to `error_events` (error type and route only, never messages or bodies, at most 1000 rows). Writing it happens in a thread.
+- A Windows solo worker cannot answer a ping while it runs a job, so "Not answering" can mean "busy".
+
+### A111. `/dev` endpoints
+- Off (404) unless `DEV_ENDPOINTS_ENABLED=true`, and then for administrators only. The knowledge base Search tab used `/dev/search`, so it now uses the new `POST /documents/search`.
+
+### A112. PDF reports (FR-24)
+- `reports/` holds a small Node script with `pdfkit` (no headless browser): JSON in, PDF out. The backend decides what is in it, hides secrets, caps sizes and replaces characters the built-in fonts cannot show (the report says so).
+- One short small-cloud summary call (local if the cloud is unreachable, left out if both fail).
+- The limit of 10 reports per user per hour is kept in memory, so it starts again when the API restarts.
+
+### A113. Project documents (FR-14): `documents.project_id`, not an automatic collection
+- An automatic collection was suggested. The column `documents.project_id` already existed, and a collection could be renamed, deleted or have documents moved out, so the column is simpler and safer.
+- Each knowledge base (personal, or one project) has its own graph entities, so nothing is linked across them. The per collection limit also applies per project.
+
+### A114. Project chats and documents
+- A project chat starts with the scope "Project documents". With no indexed document it behaves like a chat without documents.
+- The rule for project documents is softer than for the personal knowledge base: the model may add general knowledge and must say so (a project chat is also used for planning).
+
+### A115. Project memory (FR-6, FR-11)
+- A project's memory is its accepted facts, notes, plan and task board; personal memories stay personal. Up to 20 facts are all listed; above that the 10 closest to the question (embeddings, migration 0021), inside the same token limit. If Ollama cannot embed, the newest facts are used.
+
+### A116. A task whose listener left is closed properly
+- Closing the unfinished steps from the server's thread tried to send progress events through LangGraph and failed, so the run stayed "running". Events are now ignored there.
+
+### A117. A given-up local attempt does not use up the call limit
+- In Task mode a local attempt is given 8 seconds. On a slow PC these attempts used the 8 model calls and no answer was written. When another model takes over, the local attempt is not counted. In local-only mode it still counts.
+
+### A118. Database container
+- `init: true` for PostgreSQL: a health check left over on a busy PC made the server restart itself.
+
+### A119. Admin tests do not depend on existing data
+- `uv run pytest` uses the database in `.env`. Inside the rolled back transaction the admin tests first hide existing administrators and monitoring rows.

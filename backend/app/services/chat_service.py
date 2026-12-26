@@ -211,6 +211,7 @@ class Turn:
     use_knowledge: bool = False
     collection_id: int | None = None  # scope: only this collection
     document_ids: tuple[int, ...] = ()  # scope: only these documents
+    documents_of_project: int | None = None  # scope: the documents of this project
     project_id: int | None = None  # set in a chat that belongs to a project (project tracking, decisions A76)
     task_mode: bool = False  # answer with the multi-agent task (decisions A84)
     use_web: bool = False  # search the web for this message (decisions A93)
@@ -286,7 +287,7 @@ def prepare_turn(
     history = [(sender, body) for sender, body in reversed(newest_first)]
     project = db.get(Project, chat.project_id) if chat.project_id is not None else None
     # read only for a chat of a project, and only that project (the chat is the user's: own_chat)
-    context = project_context.build(db, project, chat.chat_id, settings or get_settings()) if project else None
+    context = project_context.build(db, project, chat.chat_id, settings or get_settings(), user_message.text) if project else None
     turn = Turn(
         chat_id=chat.chat_id,
         user_id=user_id,

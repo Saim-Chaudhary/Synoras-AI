@@ -41,6 +41,7 @@ from dataclasses import dataclass, field, replace
 
 from fastapi.sse import ServerSentEvent
 
+from app.admin import monitoring
 from app.agents.suggest import suggest_task
 from app.core.config import Settings
 from app.memory.safety import secret_in
@@ -177,6 +178,9 @@ def _save_reply(
                 model_used=result.model,
                 response_time=result.seconds,
                 cost=result.estimated_cost_usd,
+                tokens_in=result.tokens_in,
+                tokens_out=result.tokens_out,
+                tokens_estimated=result.usage_estimated,
                 note=routing_note(planned, result.tier, failures, extra_note, result.usage_estimated),
             )
         )
@@ -201,6 +205,7 @@ def _save_reply(
                     message_id=message.message_id, kind="search_query", description="Write the web search query",
                     complexity="Low", tier=web.rewrite.tier.value, model_used=web.rewrite.model,
                     response_time=web.rewrite.seconds, cost=web.rewrite.estimated_cost_usd,
+                    tokens_in=web.rewrite.tokens_in, tokens_out=web.rewrite.tokens_out,
                 ))
         chat = db.get(Chat, turn.chat_id)
         if chat is not None:
@@ -277,9 +282,10 @@ def stream_reply(
         if turn.use_web and web_service.available(settings):
             turn = yield from _search_web(turn, settings, session_factory, state)
         yield from _answer(turn, settings, session_factory, rating, planned, state)
-    except Exception:
+    except Exception as error:
         # A bug must never crash the stream: the user gets a message and can retry.
         logger.exception("Unexpected error while answering chat %s", turn.chat_id)
+        monitoring.record_error(session_factory, "api", "POST /chats/{chat_id}/messages", error)
         yield _event(
             "error",
             kind="internal",
@@ -305,11 +311,13 @@ def _retrieve(turn: Turn, settings: Settings, session_factory: SessionFactory, s
     """Run the retrieval graph, tell the browser after each step, and return the turn with the
     sources added to the system prompt."""
     found: dict = {}
-    scope = Scope(collection_id=turn.collection_id, document_ids=turn.document_ids)
+    scope = Scope(
+        collection_id=turn.collection_id, document_ids=turn.document_ids, project_id=turn.documents_of_project
+    )
     for step, values in retrieval.retrieve(turn.user_id, turn.user_text, session_factory, settings, scope):
         found.update(values)
         if step == "embed":
-            yield _event("retrieval_started", knowledge_base="personal", graph_ready=values["graph_ready"])
+            yield _event("retrieval_started", knowledge_base="project" if turn.documents_of_project else "personal", graph_ready=values["graph_ready"])
         elif step == "entities":
             yield _event("entities_found", entities=values["seeds"])
         elif step == "expand":
@@ -329,7 +337,9 @@ def _retrieve(turn: Turn, settings: Settings, session_factory: SessionFactory, s
         "seed_ids": [e["entity_id"] for e in found["seeds"]],
     }
     system, *history = turn.prompt
-    knowledge = retrieval.knowledge_prompt(found["sources"], found["relations"])
+    knowledge = retrieval.knowledge_prompt(
+        found["sources"], found["relations"], project=turn.documents_of_project is not None
+    )
     return replace(turn, prompt=[{**system, "content": system["content"] + "\n\n" + knowledge}, *history])
 
 

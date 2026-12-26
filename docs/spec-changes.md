@@ -110,6 +110,16 @@ The spec files were not edited; this records where the program differs.
 - **Reason:** web results need to be combined into one answer; the small local model was too slow (51 s) and muddled them in a real check.
 - **Unchanged:** the complexity rating and its log, routing without the web, Task mode, and the query rewrite.
 
+## Additions for the remaining features (decisions A108 to A119, 2026-12-26)
+
+The spec files were not edited; this records how the program meets them and where it differs.
+
+- **FR-6 and FR-11 (project memory):** a project's memory is its accepted facts, pinned notes, plan and task board, sent only to chats of that project. Above 20 facts the most relevant are chosen by embedding similarity. Personal memories are a separate store; project facts never appear in other projects or normal chats. There is no `memories.project_id`.
+- **FR-14 (project documents):** stored with `documents.project_id`, with their own graph per project.
+- **FR-24 (reports):** built by a small Node script run by the backend, not by a separate running service.
+- **FR-25, FR-26:** as in A109 and A110 (new tables `password_reset_tokens`, `admin_actions`, `job_runs`, `error_events`; `users.last_login_at`).
+- **Password reset:** done by an administrator's one-time link; there is still no "forgot password" email from the user's side.
+
 ## Not changed on purpose
 - SRS Gantt and SDD introduction: the admin features (FR-25, FR-26) stay in the specs. Only the build order moved them to the last step (see `progress.md`).
 - Library versions in the Scope technology table: you said they are paperwork.

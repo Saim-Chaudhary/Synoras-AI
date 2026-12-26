@@ -253,7 +253,7 @@ def test_a_long_rate_limit_pauses_and_the_document_stays_searchable(client, alic
     document = status(client, alice, document_id)
     assert document["status"] == "Indexed"
     assert document["graph_status"] == "Failed" and "Rate limit" in document["graph_error"]
-    assert client.post("/dev/search", json={"query": "Solar Lab"}, headers=alice).json()
+    assert client.post("/documents/search", json={"query": "Solar Lab"}, headers=alice).json()
 
     again = client.post(f"/documents/{document_id}/graph", headers=alice).json()
     assert again["graph_status"] == "Ready" and again["entity_count"] == 1

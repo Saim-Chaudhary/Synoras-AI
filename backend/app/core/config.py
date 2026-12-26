@@ -105,6 +105,10 @@ class Settings(BaseSettings):
 
     # What a chat of a project is told about it: board, plan, notes, state, summaries (decisions A102).
     project_context_tokens: int = Field(default=900, ge=300, le=3000)
+    # More accepted facts than PROJECT_FACTS_ALL: each chat gets only the PROJECT_FACTS_TOP_K closest
+    # to the message (by embedding), still within PROJECT_CONTEXT_TOKENS.
+    project_facts_all: int = Field(default=20, ge=1, le=200)
+    project_facts_top_k: int = Field(default=10, ge=1, le=50)
 
     # Two entities of the same type this similar are merged (0 to 1). 0 = merge equal names only.
     entity_merge_similarity: float = 0.93
@@ -144,6 +148,9 @@ class Settings(BaseSettings):
     # cloud, high = strong cloud). A deliberate change to FR-21 (decisions A101).
     web_answer_min_tier: Literal["low", "medium", "high"] = "medium"
 
+    # Routing and cost log (FR-23): US dollars for one Tavily credit. 0 = searches are counted as free.
+    web_search_price_per_credit: float = Field(default=0.0, ge=0)
+
     # Local defaults for the services Docker will run later.
     # Docker maps the container's 5432 to port 5433 on your PC (a Windows PostgreSQL uses 5432).
     # 127.0.0.1, not "localhost": "localhost" tries IPv6 first, and Docker only listens on IPv4.
@@ -159,6 +166,24 @@ class Settings(BaseSettings):
     # with a clear message instead of issuing weak tokens.
     jwt_secret: SecretStr = SecretStr("")
     access_token_expire_minutes: int = 60
+
+    # The /dev test endpoints: off (404) unless switched on, and then for administrators only.
+    dev_endpoints_enabled: bool = False
+
+    # PDF reports (FR-24): the small Node program in reports/ draws them.
+    report_node_command: str = "node"
+    reports_dir: Path = ENV_FILE.parent.parent / "reports"
+    report_timeout_seconds: int = Field(default=30, ge=5, le=300)
+    reports_per_hour: int = Field(default=10, ge=1, le=1000)  # per user
+
+    # Password reset links made by an administrator. Email is optional and off: with no SMTP_HOST
+    # the link is only shown to the administrator.
+    reset_link_minutes: int = Field(default=60, ge=5, le=1440)
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
 
 
     @property

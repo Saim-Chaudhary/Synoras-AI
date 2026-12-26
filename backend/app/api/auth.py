@@ -12,6 +12,7 @@ from app.schemas.auth import (
     LoginRequest,
     NameChange,
     PasswordChange,
+    PasswordReset,
     RegisterRequest,
     RegisterResponse,
     TokenResponse,
@@ -25,6 +26,7 @@ from app.services.auth_service import (
     end_session,
     register_user,
     rename_user,
+    reset_password,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -36,6 +38,8 @@ STATUS_FOR_KIND = {
     "locked": 423,  # the account is temporarily locked
     # Not 401 on purpose: the browser treats 401 as "your session ended" and logs the person out.
     "wrong_password": 400,
+    "bad_reset_link": 400,
+    "last_admin": 409,
 }
 
 
@@ -75,6 +79,15 @@ def login(
     except AuthError as error:
         raise http_error(error) from None
     return TokenResponse(access_token=create_access_token(user.user_id, user.role, settings, version=user.token_version))
+
+
+@router.post("/reset-password", status_code=204)
+def reset_my_password(body: PasswordReset, db: Session = Depends(get_db)) -> None:
+    """Set a new password with the link an administrator made. No login needed."""
+    try:
+        reset_password(db, body.token, body.new_password)
+    except AuthError as error:
+        raise http_error(error) from None
 
 
 @router.get("/me", response_model=UserResponse)

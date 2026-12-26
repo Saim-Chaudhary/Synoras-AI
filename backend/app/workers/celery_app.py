@@ -19,7 +19,7 @@ from celery.schedules import crontab
 
 from app.core.config import get_settings
 
-celery_app = Celery("synoras", broker=get_settings().redis_url, include=["app.workers.tasks"])
+celery_app = Celery("synoras", broker=get_settings().redis_url, include=["app.workers.tasks", "app.workers.monitoring"])
 celery_app.conf.update(
     task_ignore_result=True,  # the result is written to the database, not kept by Celery
     broker_connection_retry_on_startup=True,

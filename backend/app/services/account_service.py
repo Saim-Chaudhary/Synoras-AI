@@ -9,6 +9,7 @@ import shutil
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.admin import service as admin_service
 from app.core.config import Settings
 from app.models.chat import Chat
 from app.models.document import Document
@@ -16,7 +17,7 @@ from app.models.memory import Memory
 from app.models.project import Project
 from app.models.user import User
 from app.schemas.auth import AccountOverview
-from app.services.auth_service import check_own_password
+from app.services.auth_service import AuthError, check_own_password
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,9 @@ def delete_account(db: Session, user: User, password: str, settings: Settings) -
     deleting this one row removes all of it, and nothing can be left half done: it is one
     transaction. Only the uploaded files are outside the database; they go afterwards."""
     check_own_password(db, user, password)
+    if admin_service.is_last_active_admin(db, user):
+        db.rollback()
+        raise AuthError("last_admin", "You are the only administrator. Make another one first.")
     user_id = user.user_id
     db.delete(user)
     db.commit()

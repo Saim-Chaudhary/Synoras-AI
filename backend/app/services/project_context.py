@@ -7,7 +7,8 @@ the same picture:
   2. the task board, numbered in board order ("Task 3 [To Do]: ..."), with code saying which
      task "the first task" and "the next task" are
   3. the saved plan (the pinned note "Project plan"), shortened
-  4. accepted facts from project tracking      (only with "Use project tracking" on)
+  4. accepted facts from project tracking      (only with "Use project tracking" on; when there are
+                                               many, only those closest to the message)
   5. the other notes, newest first
   6. summaries of the project's other chats    (only with "Use project tracking" on)
 
@@ -16,6 +17,7 @@ tasks, older notes). Only the project of THIS chat is read, and the chat was alr
 the user's own, so nothing reaches another project, another user or a normal chat.
 """
 
+import logging
 import re
 from dataclasses import dataclass
 
@@ -27,6 +29,9 @@ from app.core.config import Settings
 from app.models.chat import Chat
 from app.models.project import Project, ProjectNote, Task
 from app.models.tracking import ProjectChatDigest, ProjectFact
+from app.rag.embeddings import EmbeddingError, embed_chunks, embed_query
+
+logger = logging.getLogger(__name__)
 
 PLAN_TITLE = "Project plan"
 CHARS_PER_TOKEN = 4  # a rough count, the same as elsewhere
@@ -145,6 +150,32 @@ def plan_note(notes: list[ProjectNote]) -> ProjectNote | None:
     )
 
 
+# ---------- which facts ----------
+
+
+def relevant_facts(db: Session, project_id: int, question: str, settings: Settings) -> list[ProjectFact]:
+    """All accepted facts, newest first; with more than PROJECT_FACTS_ALL, only the closest to the
+    question (the newest if the local embedding model cannot be reached). This is the project's
+    memory (FR-6, FR-11): it is read for the chats of this project only."""
+    mine = ProjectFact.project_id == project_id
+    facts = list(db.scalars(select(ProjectFact).where(mine).order_by(ProjectFact.fact_id.desc())))
+    if len(facts) <= settings.project_facts_all:
+        return facts
+    if not question.strip():
+        return facts[: settings.project_facts_top_k]
+    try:
+        missing = list(db.scalars(select(ProjectFact).where(mine, ProjectFact.embedding.is_(None))))
+        if missing:
+            for fact, vector in zip(missing, embed_chunks([f.text for f in missing], settings), strict=True):
+                fact.embedding = vector
+            db.flush()
+        distance = ProjectFact.embedding.cosine_distance(embed_query(question[:2000], settings))
+        return list(db.scalars(select(ProjectFact).where(mine).order_by(distance).limit(settings.project_facts_top_k)))
+    except EmbeddingError:
+        logger.info("Project %s: no embeddings, using the newest facts", project_id)
+        return facts[: settings.project_facts_top_k]
+
+
 # ---------- the whole block ----------
 
 
@@ -159,7 +190,7 @@ def _take(lines: list[str], budget: int) -> tuple[list[str], int]:
     return kept, budget
 
 
-def build(db: Session, project: Project, chat_id: int, settings: Settings) -> ProjectContext:
+def build(db: Session, project: Project, chat_id: int, settings: Settings, question: str = "") -> ProjectContext:
     tasks = numbered(list(db.scalars(select(Task).where(Task.project_id == project.project_id))))
     notes = list(db.scalars(
         select(ProjectNote).where(ProjectNote.project_id == project.project_id)
@@ -172,9 +203,7 @@ def build(db: Session, project: Project, chat_id: int, settings: Settings) -> Pr
         names = {"decision": "Decision", "note": "Note", "tech": "Tech", "solution": "Solution"}
         facts = [
             f"- {names.get(f.kind, f.kind)}: {_short(f.text, NOTE_CHARS)}"
-            for f in db.scalars(
-                select(ProjectFact).where(ProjectFact.project_id == project.project_id).order_by(ProjectFact.fact_id.desc())
-            )
+            for f in relevant_facts(db, project.project_id, question, settings)
         ]
         digests = [
             f"- {_short(row.digest, NOTE_CHARS)}"

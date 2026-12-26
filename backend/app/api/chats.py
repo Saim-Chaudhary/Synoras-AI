@@ -19,7 +19,7 @@ from app.db.session import get_db, get_session_factory
 from app.models.project import Project
 from app.models.user import User
 from app.schemas.chat import ChatCreate, ChatDetail, ChatOut, ChatUpdate, ProjectRef, SendMessage
-from app.services import chat_service
+from app.services import document_service, chat_service
 from app.services.chat_service import ChatError, Turn
 from app.services.chat_stream import SessionFactory, stream_reply
 from app.services.event_pump import pump
@@ -121,7 +121,16 @@ def get_turn(
         )
         turn = replace(turn, task_mode=body.task_mode, use_web=body.web and web_service.available(settings))
         scope = body.scope
-        if scope is None or scope.mode == "all":
+        if scope is not None and scope.mode == "project":
+            if chat.project_id is None:
+                raise HTTPException(status_code=422, detail="This chat is not part of a project.")
+            # the browser's default for project chats: with nothing to read yet, just answer normally
+            if not document_service.has_indexed_documents(db, chat.project_id):
+                return replace(turn, use_knowledge=False)
+        # a project chat reads its project's documents unless something else was chosen
+        if turn.use_knowledge and chat.project_id is not None and (scope is None or scope.mode == "project"):
+            return replace(turn, documents_of_project=chat.project_id)
+        if scope is None or scope.mode in ("all", "project"):
             return turn
         if scope.mode == "collection":
             return replace(turn, collection_id=scope.collection_id)

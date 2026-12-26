@@ -4,14 +4,18 @@ Every endpoint needs a login (get_current_user) and only sees the user's own pro
 Tasks, notes and chats are reached through their project, so the same check protects them.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.documents import http_error as document_http_error
+from app.api.documents import with_counts
+from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.models.project import Project
 from app.models.user import User
 from app.schemas.chat import ChatOut
+from app.schemas.document import DocumentOut
 from app.schemas.project import (
     NoteCreate,
     NoteOut,
@@ -25,7 +29,8 @@ from app.schemas.project import (
     TaskStatus,
     TaskUpdate,
 )
-from app.services import project_service
+from app.services import document_service, project_service
+from app.services.document_service import DocumentError
 from app.services.project_service import ProjectError
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -111,10 +116,15 @@ def edit_project(
 
 
 @router.delete("/{project_id}", status_code=204)
-def delete_project(project_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Delete a project with its tasks, notes and chats (BR-13). The screen asks first."""
+def delete_project(
+    project_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Delete a project with its tasks, notes, chats and documents (BR-13). The screen asks first."""
     try:
-        project_service.delete_project(db, user.user_id, project_id)
+        project_service.delete_project(db, user.user_id, project_id, settings.upload_dir)
     except ProjectError as error:
         raise http_error(error) from None
     return Response(status_code=204)
@@ -226,3 +236,29 @@ def list_project_chats(
 ):
     """The project's chats, the most recently active first."""
     return project_service.list_project_chats(db, user.user_id, project)
+
+
+# ---------- documents of a project (FR-14) ----------
+# Status, re-index and delete use /documents/{id}: a project document is a document of this user.
+
+
+@router.get("/{project_id}/documents", response_model=list[DocumentOut])
+def list_project_documents(project: Project = Depends(get_project), db: Session = Depends(get_db)):
+    return with_counts(db, document_service.list_project_documents(db, project.user_id, project.project_id))
+
+
+@router.post("/{project_id}/documents", response_model=DocumentOut, status_code=201)
+def upload_project_document(
+    file: UploadFile,
+    project: Project = Depends(get_project),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Upload a PDF, TXT or Markdown file into this project. It is indexed in the background."""
+    try:
+        document = document_service.create_document(
+            db, project.user_id, file.filename or "", file.file, settings, project_id=project.project_id
+        )
+    except DocumentError as error:
+        raise document_http_error(error) from None
+    return with_counts(db, [document])[0]

@@ -27,12 +27,12 @@ Its **long-term memory** keeps facts you told it, fades them with time and asks 
 
 | Built | Still to come |
 |---|---|
-| Register and login | Project memory (it comes with project documents) |
-| Chat | PDF reports |
-| Project workspaces (tasks, notes, project chats) and project tracking (suggested updates you accept, every chat of a project is told its numbered task board, plan and notes) | Admin pages |
-| Knowledge Base with graph retrieval | Project documents (upload inside a project) |
-| Memory: collects facts, fades with time, conflicts, the Memory page, and memory inside the chat | The routing and cost log page |
-| Task mode: a team of AI agents for complex requests | |
+| Register, login, logout, account page | Final design polish |
+| Chat, and Task mode (a team of AI agents for complex requests) | A quality check that reruns weak normal replies |
+| Project workspaces: tasks, notes, chats, documents, memory and progress tracking | |
+| Knowledge Base with graph retrieval | |
+| Memory: collects facts, fades with time, conflicts, the Memory page, and memory inside the chat | |
+| Routing and cost log, PDF reports, admin and monitoring pages | |
 
 Details are in [`docs/progress.md`](docs/progress.md).
 
@@ -168,6 +168,8 @@ From the project folder (if you are still in `backend/`, run `cd ..` first):
 ```bash
 cd frontend
 npm install
+cd ../reports
+npm install        # the PDF report builder
 ```
 
 ## Running the app
@@ -231,9 +233,11 @@ uv sync
 uv run alembic upgrade head
 cd ../frontend
 npm install
+cd ../reports
+npm install
 ```
 
-Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend. The newest migration (0018) adds pinned project notes with a source chat. Migration 0017 adds web search (tables `web_searches` and `message_extras`); add `TAVILY_API_KEY` to `backend/.env` to use it. Migration 0016 adds the Task mode log (tables `agent_runs` and `agent_steps`); restart the API and the worker after it. Migration 0015 adds sessions for logout (`users.token_version`, `users.created_at`, tables `revoked_tokens` and `login_throttle`); migration 0014 added project tracking (the worker must be restarted: it runs the analysis of project chats).
+Check `backend/.env.example` for new settings, then restart the API, the worker and the frontend. Migrations 0019 to 0021 add token counts for the routing log, the admin and monitoring tables, and embeddings for project facts. Run `alembic upgrade head` **before** using the app, or login fails with a server error. Earlier: migration (0018) adds pinned project notes with a source chat. Migration 0017 adds web search (tables `web_searches` and `message_extras`); add `TAVILY_API_KEY` to `backend/.env` to use it. Migration 0016 adds the Task mode log (tables `agent_runs` and `agent_steps`); restart the API and the worker after it. Migration 0015 adds sessions for logout (`users.token_version`, `users.created_at`, tables `revoked_tokens` and `login_throttle`); migration 0014 added project tracking (the worker must be restarted: it runs the analysis of project chats).
 
 ## Where to open it
 
@@ -285,6 +289,12 @@ All are in `backend/.env`. Restart the API **and** the worker after changing the
 | `MAX_DOCUMENTS_PER_USER` | `200` | documents one user can keep |
 | `MAX_DOCUMENTS_PER_COLLECTION` | `50` | documents in one collection ("Unsorted" has no limit of its own) |
 | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | `nomic-embed-text`, `768` | keep the same on every computer |
+| `PROJECT_FACTS_ALL`, `PROJECT_FACTS_TOP_K` | `20`, `10` | up to the first number all project facts are sent; above it, the closest ones |
+| `WEB_SEARCH_PRICE_PER_CREDIT` | `0` | price used for web searches in the routing log |
+| `DEV_ENDPOINTS_ENABLED` | `false` | switches on `/dev/*` (administrators only) |
+| `RESET_LINK_MINUTES` | `60` | how long a password reset link works |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | empty, `587` | optional: also email the reset link |
+| `REPORT_NODE_COMMAND`, `REPORT_TIMEOUT_SECONDS`, `REPORTS_PER_HOUR` | `node`, `30`, `10` | PDF reports |
 
 **Without an OpenRouter key**, the app still works: High-rated messages are answered by the Groq model.
 
@@ -295,6 +305,21 @@ All are in `backend/.env`. Restart the API **and** the worker after changing the
 **Privacy (memory):** with `MEMORY_EXTRACTION_PROVIDER=groq`, your chat messages are sent to Groq to find facts worth remembering, and your saved memories are sent to it to write the summary. A message that contains a password, key or card number is never sent. Use `ollama` to keep it on your computer. You can switch memory off per user (`PATCH /settings/memory`).
 
 **Privacy:** with `EXTRACTION_PROVIDER=groq` or `openrouter`, the **text of your documents is sent to that service**. Cloud chat answers also send your messages, and the document pieces used for the answer. `ollama` keeps graph building on your computer (not yet tested with a real model).
+
+## Administrator
+
+There is no web way to make the first one. From `backend/`:
+
+```bash
+uv run python -m app.cli promote-admin --email you@example.com   # an account that exists
+uv run python -m app.cli create-admin                            # or a new one
+```
+
+It shows the database name and asks you to type it. The Admin item then appears in the sidebar (`/admin`): accounts (deactivate, reactivate, one-time password reset link) and the system page. An administrator cannot read anyone's chats, memories or documents.
+
+**Removing demo accounts:** users can delete their own account on the Account page (log in as the demo user, then `/account`, Delete account). The admin page can deactivate an account but not delete it.
+
+**`/dev` endpoints** are switched off. Set `DEV_ENDPOINTS_ENABLED=true` to use them; they then need an administrator's token.
 
 ## Tests and checks
 
@@ -318,6 +343,10 @@ npm run build         # production build
 
 | Problem | Likely cause and fix |
 |---|---|
+| Login fails with a server error after pulling | Migrations are not applied: `uv run alembic upgrade head` in `backend/`. |
+| "Node not available" when exporting a PDF | Install Node.js, or set `REPORT_NODE_COMMAND` to its full path, and restart the API. |
+| "Report generation failed" | Run `npm install` in `reports/`, then try again. |
+| The system page says the worker is "Not answering" | It may be busy with a long job (a Windows worker cannot answer then), or it is not running. |
 | Documents stay on **Indexing** | The worker is not running. Start it (terminal 2). |
 | A document shows **Failed** | Check that Ollama is running and `ollama list` shows `nomic-embed-text`. Then re-index the document. |
 | The graph fails or stays on **Building graph** | Check `GROQ_API_KEY` (or your `EXTRACTION_PROVIDER`) and read the worker's terminal. Free plans have limits, so the worker may be waiting. |
@@ -355,7 +384,7 @@ npm run build         # production build
 | `docker/` | PostgreSQL and Redis setup |
 | `docs/` | specs (`spec/`), decisions, flow and progress |
 | `mockups/` | screen designs |
-| `pdf-service/` | reserved for the PDF report service (not built) |
+| `reports/` | the small Node program that writes PDF reports (`pdf-service/` is unused) |
 
 ## Team notes
 

@@ -4,11 +4,14 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import account, agents, auth, chats, collections, dev_routing, dev_search, documents, graph, health, memories, projects, tracking, web
+from app.admin.errors import RecordUnhandledErrors
+from app.api import account, admin, agents, auth, chats, collections, dev_routing, dev_search, documents, graph, health, memories, projects, reports, routing_log, tracking, web
 from app.core.config import get_settings
 from app.core.security import AuthConfigError
 
 app = FastAPI(title="Synoras AI")
+
+app.add_middleware(RecordUnhandledErrors, api=app)  # writes unhandled errors to error_events (FR-26)
 
 # CORS: a browser only lets a web page call another address (the API on port 8000) if that
 # API says so. Only the frontend's own address is allowed, and only the headers it needs.
@@ -30,6 +33,7 @@ def auth_not_configured(request: Request, error: AuthConfigError) -> JSONRespons
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(account.router)
+app.include_router(admin.router)
 app.include_router(chats.router)
 app.include_router(agents.router)
 app.include_router(web.router)
@@ -40,5 +44,7 @@ app.include_router(collections.router)
 app.include_router(graph.router)
 app.include_router(memories.router)
 app.include_router(memories.settings_router)
+app.include_router(reports.router)
+app.include_router(routing_log.router)
 app.include_router(dev_search.router)  # needs a login: it returns document text
 app.include_router(dev_routing.router)  # temporary test endpoints, see dev_routing.py

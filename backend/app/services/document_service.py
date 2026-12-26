@@ -59,6 +59,22 @@ def list_documents(db: Session, user_id: int) -> list[Document]:
     )
 
 
+def list_project_documents(db: Session, user_id: int, project_id: int) -> list[Document]:
+    return list(
+        db.scalars(
+            select(Document)
+            .where(Document.user_id == user_id, Document.project_id == project_id)
+            .order_by(Document.document_id.desc())
+        )
+    )
+
+
+def has_indexed_documents(db: Session, project_id: int) -> bool:
+    """The caller has already checked that the project is the user's."""
+    found = select(Document.document_id).where(Document.project_id == project_id, Document.status == INDEXED)
+    return db.scalar(found.limit(1)) is not None
+
+
 def _read_upload(stream: BinaryIO, file_type: str, settings: Settings) -> bytes:
     limit = settings.max_upload_mb * 1024 * 1024
     data = stream.read(limit + 1)  # one byte more than allowed is enough to know it is too big
@@ -91,14 +107,19 @@ def check_room_in_collection(db: Session, user_id: int, collection_id: int, sett
 
 
 def _check_new_document(
-    db: Session, user_id: int, digest: str, collection_id: int | None, settings: Settings
+    db: Session, user_id: int, digest: str, collection_id: int | None, project_id: int | None, settings: Settings
 ) -> None:
     """Refuse a file the user already has, and anything over a limit. Call with the lock held."""
+    # the same file may be in the personal knowledge base and in a project: they are separate
+    same_base = Document.project_id.is_not_distinct_from(project_id)
     existing = db.scalar(
-        select(Document.file_name).where(Document.user_id == user_id, Document.file_hash == digest).limit(1)
+        select(Document.file_name)
+        .where(Document.user_id == user_id, same_base, Document.file_hash == digest)
+        .limit(1)
     )
     if existing is not None:
-        raise DocumentError("duplicate", f'You already uploaded this file, as "{existing}".')
+        where = "here" if project_id is not None else "already"
+        raise DocumentError("duplicate", f'You {where} uploaded this file, as "{existing}".')
     if count_documents(db, user_id) >= settings.max_documents_per_user:
         raise DocumentError(
             "limit",
@@ -113,6 +134,11 @@ def _check_new_document(
         if owned is None:
             raise DocumentError("not_found", "Collection not found")
         check_room_in_collection(db, user_id, collection_id, settings)
+    if project_id is not None:
+        held = db.scalar(select(func.count()).select_from(Document).where(Document.user_id == user_id, same_base))
+        limit = settings.max_documents_per_collection
+        if held >= limit:
+            raise DocumentError("limit", f"This project is full ({limit} documents). Remove one first.")
 
 
 def create_document(
@@ -122,8 +148,10 @@ def create_document(
     stream: BinaryIO,
     settings: Settings,
     collection_id: int | None = None,
+    project_id: int | None = None,
 ) -> Document:
-    """Check the file, save it under a random name, make the database row and queue indexing."""
+    """Check the file, save it under a random name, make the database row and queue indexing.
+    `project_id` must already be checked to be the user's project."""
     name = PureWindowsPath(file_name).name.replace("\x00", "").strip()  # drop any folder part
     suffix = Path(name).suffix.lower()
     file_type = FILE_TYPES.get(suffix)
@@ -132,7 +160,7 @@ def create_document(
     data = _read_upload(stream, file_type, settings)
     digest = hashlib.sha256(data).hexdigest()
     lock_knowledge_base(db, user_id)  # so two uploads at once cannot both pass the checks
-    _check_new_document(db, user_id, digest, collection_id, settings)
+    _check_new_document(db, user_id, digest, collection_id, project_id, settings)
 
     # The name on disk is ours, never the user's, so a file name cannot point somewhere else.
     relative = f"{user_id}/{uuid.uuid4().hex}{suffix}"
@@ -147,6 +175,7 @@ def create_document(
         file_type=file_type,
         file_hash=digest,
         collection_id=collection_id,
+        project_id=project_id,
     )
     try:
         db.add(document)

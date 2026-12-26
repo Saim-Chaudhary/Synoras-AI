@@ -41,15 +41,17 @@ def update_importance(db: Session, user_id: int) -> None:
     db.execute(_SCORE, {"user_id": user_id})
 
 
-def known_names(db: Session, user_id: int, collection_id: int | None, limit: int) -> list[str]:
-    """The most important names already used in the same collection (or in Unsorted)."""
+def known_names(
+    db: Session, user_id: int, collection_id: int | None, limit: int, project_id: int | None = None
+) -> list[str]:
+    """The most important names already used in the same collection (or in Unsorted, or the project)."""
     from app.models.document import Document
 
     same = Document.collection_id.is_(None) if collection_id is None else Document.collection_id == collection_id
     supported = (
         select(GraphEntityChunk.entity_id)
         .join(Document, Document.document_id == GraphEntityChunk.document_id)
-        .where(Document.user_id == user_id, same)
+        .where(Document.user_id == user_id, same, Document.project_id.is_not_distinct_from(project_id))
     )
     return list(
         db.scalars(
@@ -137,7 +139,7 @@ def find_pairs(db: Session, user_id: int, document_id: int, settings: Settings):
             select(GraphEntity, distance)
             .where(
                 GraphEntity.user_id == user_id,
-                GraphEntity.project_id.is_(None),
+                GraphEntity.project_id.is_not_distinct_from(entity.project_id),
                 GraphEntity.entity_type == entity.entity_type,
                 GraphEntity.entity_id != entity.entity_id,
                 GraphEntity.embedding.is_not(None),
@@ -282,6 +284,7 @@ class Quality:
                     continue
                 relation = GraphRelation(
                     user_id=self.user_id,
+                    project_id=db.get(GraphEntity, source).project_id,
                     source_entity_id=source,
                     target_entity_id=target,
                     relation_type=label,

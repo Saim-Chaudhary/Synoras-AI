@@ -13,6 +13,9 @@ services:
   db:
     image: pgvector/pgvector:0.8.7-pg18 # PostgreSQL 18 + pgvector 0.8.7
     restart: unless-stopped
+    # A small "init" process is number 1 instead of PostgreSQL, so that a health check left over on a busy
+    # PC is cleaned up by it. Without it PostgreSQL saw a strange child process exit and restarted itself.
+    init: true
     environment:
       POSTGRES_DB: synoras
       POSTGRES_USER: synoras

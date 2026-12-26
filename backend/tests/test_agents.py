@@ -13,7 +13,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk
 from sqlalchemy import select
 
 from app.agents import prompts
-from app.agents.stream import stream_task
+from app.agents.stream import TaskStream, stream_task
 from app.agents.suggest import suggest_task
 from app.models.agent import AgentRun, AgentStep
 from app.models.chat import Chat, Message
@@ -24,6 +24,7 @@ from app.routing import model_client
 from app.routing.classifier import rate
 from app.routing.types import ModelCallError, Tier
 from app.services import chat_service
+from app.services.chat_stream import StreamState
 from tests.chat_helpers import HIGH, chat_settings, names, read_events, register_user
 from tests.test_retrieval import QuestionEmbedder, add_document, person
 
@@ -398,6 +399,17 @@ def test_the_call_limit_ends_the_task_with_a_partial_result(client, chat, script
     assert done["task"]["status"] == "partial" and done["task"]["model_calls"] == 3
 
 
+def test_a_given_up_local_attempt_leaves_room_for_the_answer(client, chat, script, test_settings):
+    """Three subtasks tried on the local model first must not use up the limit before the answer."""
+    test_settings.agent_max_model_calls_per_task = 6  # planner, three researchers, reviewer, responder
+    script.answers["planner"] = plan(LOW_QUESTION, LOW_QUESTION + " again", LOW_QUESTION + " once more")
+    script.errors[(Tier.LOCAL, "researcher")] = ModelCallError("unavailable", "too slow", Tier.LOCAL)
+    events = ask(client, chat)
+    done = one(events, "done")
+    assert done["task"]["status"] == "done" and done["task"]["model_calls"] <= 6
+    assert len([c for c in script.of("researcher") if c[0] is Tier.LOCAL]) == 3
+
+
 def test_the_time_limit_of_the_task(client, chat, script, test_settings):
     test_settings.agent_task_timeout_seconds = 0.2
 
@@ -479,6 +491,41 @@ def test_a_browser_that_goes_away_leaves_a_saved_partial_result(client, chat, sc
     run = run_row(db_session)
     assert run.status == "cancelled"
     assert db_session.get(Message, run.message_id).text.startswith("# The final")
+
+
+def test_a_browser_that_goes_away_during_research_still_ends_the_run(client, chat, script, test_settings, db_session):
+    """The open steps are closed from outside the graph, where LangGraph's writer does not work:
+    that must not fail (the run used to stay "running" for ever)."""
+    import time
+    from contextlib import nullcontext
+    from contextvars import Context
+
+    def slow_finding(messages):
+        time.sleep(1)  # still working when the browser goes away
+        return FINDING
+
+    script.answers["researcher"] = slow_finding
+    test_settings.agent_local_only = True
+    test_settings.agent_task_timeout_seconds = 420
+    _, chat_id = chat
+    user_id = db_session.get(Chat, chat_id).user_id
+    turn = chat_service.prepare_turn(db_session, user_id, db_session.get(Chat, chat_id), "send", REQUEST)
+    task = TaskStream(turn, test_settings, lambda: nullcontext(db_session), StreamState())
+    events = task.events()
+    for event in events:
+        if event.event == "step_start" and task.run.open_steps and task.run.open_steps[0].agent == "researcher":
+            break
+    assert task.run.open_steps
+
+    def writer_outside_the_graph(name, data):
+        raise RuntimeError("Called get_config outside of a runnable context")
+
+    task.run.emit = writer_outside_the_graph  # what the server's thread finds
+    Context().run(task.save_unfinished)
+    events.close()
+    run = run_row(db_session)
+    assert run.status == "cancelled" and run.reason == "The task was stopped before it finished."
+    assert all(step.status != "running" for step in steps(db_session))
 
 
 # ---------- owner only ----------

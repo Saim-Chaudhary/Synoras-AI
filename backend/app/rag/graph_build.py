@@ -121,6 +121,7 @@ class _Run:
         self.rebuild = rebuild
         self.known: list[str] = []  # names the model is asked to reuse
         self.collection_id: int | None = None
+        self.project_id: int | None = None  # a project document has its own entities
         self.document_id = document_id
         self.session_factory = session_factory
         self.settings = settings
@@ -135,7 +136,7 @@ class _Run:
         todo = DocumentChunk.pending_extraction if self.rebuild else DocumentChunk.extracted_at
         with self.session_factory() as db:
             self.known = graph_quality.known_names(
-                db, self.user_id, self.collection_id, self.settings.known_names_limit
+                db, self.user_id, self.collection_id, self.settings.known_names_limit, self.project_id
             )
             chunks = db.scalars(
                 select(DocumentChunk)
@@ -238,7 +239,7 @@ class _Run:
             for chunk_id, extraction, vectors in ready:
                 graph_store.save_chunk(
                     db, self.user_id, self.document_id, chunk_id,
-                    extraction.entities, vectors, extraction.relations,
+                    extraction.entities, vectors, extraction.relations, self.project_id,
                 )
             graph_store.remove_unsupported(db, self.user_id)  # only what the new graph does not keep
             graph_store.refresh_descriptions(db, before)
@@ -300,7 +301,7 @@ class _Run:
                 if chunk is None:
                     return  # the document was deleted or re-indexed while we were working
                 skipped = graph_store.save_chunk(
-                    db, self.user_id, self.document_id, piece.chunk_id, entities, vectors, relations
+                    db, self.user_id, self.document_id, piece.chunk_id, entities, vectors, relations, self.project_id
                 )
                 if skipped:
                     logger.info("Chunk %s: %s relation(s) without two known ends", piece.chunk_id, skipped)
@@ -362,6 +363,7 @@ def build_graph(
             return STOPPED
         run.user_id = document.user_id
         run.collection_id = document.collection_id
+        run.project_id = document.project_id
 
     graph = StateGraph(State)
     graph.add_node("plan", run.plan)

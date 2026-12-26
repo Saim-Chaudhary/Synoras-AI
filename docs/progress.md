@@ -238,3 +238,52 @@ Rules now in force (see `decisions.md` A6 to A9):
 - [ ] Task mode did not answer better than one reply in the small test (it cited the document for things it does not say). Try a stronger reviewer model and a larger test
 - [ ] Not tried for real: OpenRouter (no key here), local only mode, memories and a project chat inside a task, Stop in a browser (all covered by tests with fake models except memories and project chat, which have no task test)
 - [ ] Not built: the routing and cost log view (FR-23), a quality check for normal chat replies
+
+## Remaining features, one run (started 2026-12-25)
+
+### Part 1: routing and cost log (FR-23): done
+- [x] Migration 0019 (token counts on `subtasks`, kind `report`), `GET /routing/log`, `/routing/summary`, `/routing/models`, `/routing/log.csv`
+- [x] Page `/routing` (scope, date, complexity, model, source, cards, charts with table view, sortable paged table, CSV), sidebar item, links from a chat's menu and the project page
+- [x] 897 backend tests passed on a separate database (`synoras_test`); ruff, frontend lint and `tsc` clean
+- [ ] Browser check (done at the end, with the other parts)
+
+### Part 2: admin, first admin, /dev switch, monitoring (FR-25, FR-26): done
+- [x] Migration 0020; `/admin` API and pages (users with counts only, search, deactivate, reactivate, reset link, admin log, System page); `/reset-password`; `python -m app.cli` (create, promote, demote); `/dev` off by default, then admins only; the Search tab now uses `POST /documents/search`
+- [x] 932 backend tests passed (test database); frontend lint and `tsc` clean
+- [ ] Your account is NOT an administrator yet: run `uv run python -m app.cli promote-admin --email ...` after `alembic upgrade head`
+
+### Part 3: PDF reports (FR-24): done
+- [x] `reports/` (Node, PDFKit, JSON in, PDF out); `POST /reports` (conversation, project, AI transparency) with ownership, limits, secret hiding, one retry, 10 per hour; "Export PDF" in the chat menu and on the project page
+- [x] 948 backend tests passed (16 new, one runs the real Node program); frontend lint and `tsc` clean
+- [ ] Browser check comes with the final checks
+
+### Part 4: project documents and project memory (FR-14, FR-11, FR-6, FR-13): done
+- [x] Project "Documents" tab (upload, status, re-index, delete); `documents.project_id` is used (no auto collection); separate graph entities per knowledge base; project chats read the project's documents by default; deleting a project removes files, chunks and graph
+- [x] Project memory = accepted facts, notes and plan; above 20 facts the closest 10 are picked by embedding (migration 0021)
+- [x] 963 backend tests passed; frontend lint and `tsc` clean
+
+
+### Checkpoint, Part 5: real checks (2026-12-26)
+
+Done, with demo users in the test database:
+
+- **Local only** (`AGENT_LOCAL_ONLY=true`, real `qwen3.5:0.8b`): every step ran on the local model and nothing went to the cloud. It works but is slow (about 3 to 4 minutes) and the small model's answers are weak.
+- **Stop button** (cancel endpoint): the run ends as "cancelled" and keeps what was done.
+- **Connection dropped during a task**: failed. The run stayed "running" for ever. Fixed in `agents/stream.py`, with a test. Checked again for real.
+- **Tavily failure** (HTTP 500 faked inside the check's own process): the task continued and said web search was not available.
+- **Memory and project chat in Task mode**: the memory and the project decision were both used.
+- **Model call limit**: local attempts that were given up used up the 8 calls, so no answer was written. Fixed in `agents/engine.py`, with a test (not re-run against the real cloud, to save calls).
+- **Database restarts**: under this load the PostgreSQL container restarted itself twice and recovered on its own. A health check left over on the busy PC was the cause; `init: true` was added to `docker/docker-compose.yml`. It takes effect the next time the containers are recreated.
+- Also: recording an API error no longer blocks other requests (`admin/errors.py`).
+
+Not done: the **Strong tier** check, because `OPENROUTER_API_KEY` is not configured.
+
+### Checkpoint: final checks and browser check (2026-12-26)
+
+- Backend: **965 tests passed, 0 skipped**; `alembic check` clean; ruff clean on the new code.
+- Frontend: lint, type check and build pass; contrast 0 failing pairs (no colors changed); markdown check 8 passed.
+- Browser (demo users in the test database, headless Chrome, light, dark, 390 px): routing log and CSV, 403 page, admin users and system page, reset link flow, the three report types, project document upload, a project chat answering from it. No sideways scrolling.
+- Fixed from the browser check: the project header cut off its Delete button at 390 px; the used reset token stayed in the address bar; clearer text when the worker does not answer.
+- Still under 40 px, from before this work: the mascot button and the `[1]` source link inside an answer.
+- Not done: Strong tier (no OpenRouter key); sending a reset link by real email (no SMTP server).
+- All demo data was deleted afterwards.

@@ -61,8 +61,21 @@ def get_current_user(session: tuple[User, TokenClaims] = Depends(get_current_ses
     return session[0]
 
 
+def require_dev(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> User:
+    """The /dev test endpoints: not there at all unless DEV_ENDPOINTS_ENABLED=true, and then only
+    for an administrator. The switch is checked first, so a closed server says nothing more."""
+    if not settings.dev_endpoints_enabled:
+        raise HTTPException(status_code=404, detail="Not Found")
+    return require_admin(get_current_session(credentials, db, settings)[0])
+
+
 def require_admin(user: User = Depends(get_current_user)) -> User:
-    """Only administrators pass (SRS BR-25 and FR-25 admin features come later)."""
+    """Only administrators pass. The role is read from the database on every request (the user row
+    is loaded by get_current_session), never only from the token (SRS FR-25)."""
     if user.role != "Administrator":
         raise HTTPException(status_code=403, detail="Administrator access required")
     return user

@@ -1,12 +1,21 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.deps import require_dev
 from app.main import app
 from app.routing import router
 from app.routing.model_client import ModelResult
 from app.routing.types import ModelCallError, Tier
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def dev_open():
+    """These tests are about the model layer; the switch and the admin check are in test_admin.py."""
+    app.dependency_overrides[require_dev] = lambda: None
+    yield
+    app.dependency_overrides.pop(require_dev, None)
 
 
 @pytest.fixture

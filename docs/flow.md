@@ -414,3 +414,17 @@ Not built yet.
 4. Any 401: `sessionEnded()` clears the same data and goes to `/login` with "You were signed out." (not when already on a login page).
 5. Login with a wrong password: user row counted, or for an email without an account a hashed row in `login_throttle`; the 5th wrong starts 15 minutes of 423 for both.
 6. Delete account: password (counted like a login) and the word DELETE, one `DELETE FROM users` (cascades), then the folder `uploads/<id>`, then the browser clears itself and loads `/login`.
+
+## Routing log, administration, reports and project documents (A108 to A119)
+
+**Routing log:** page `/routing` → `GET /routing/log` and `/routing/summary` → one query over `subtasks`, `agent_steps` and `web_searches`, always filtered by the user. "Download CSV" streams the same rows.
+
+**Admin:** `/admin` asks `/admin/users`; `require_admin` reads the role from the database. "Reset link" stores a hash in `password_reset_tokens` and shows the link once → the user opens `/reset-password#token=...` → `POST /auth/reset-password` sets the password, ends all sessions and clears the lock. Every admin action is a row in `admin_actions`.
+
+**Monitoring:** Celery signals → `job_runs`; unhandled errors → `error_events`; `/admin/system` reads them and pings the worker, Redis, the database and Ollama (refreshed every 15 s while visible).
+
+**PDF report:** "Export PDF" → `POST /reports` → ownership and rate limit → `app/reports/build.py` collects the data → `render.py` cleans it and runs `node reports/index.js` (retried once) → the browser downloads the file.
+
+**Project documents:** Documents tab → `POST /projects/{id}/documents` → the same Celery indexing and graph jobs, stored with `project_id` → a project chat searches only those documents.
+
+**Project facts:** `project_context.build` lists every fact up to 20; above that it embeds the question and takes the 10 closest.

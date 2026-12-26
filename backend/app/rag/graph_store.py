@@ -33,10 +33,13 @@ def entity_text(entity: Entity) -> str:
     return f"{entity.name}. {entity.description}".strip()
 
 
-def _by_name(db: Session, user_id: int, normalized: str, entity_type: str | None = None) -> GraphEntity | None:
+def _by_name(
+    db: Session, user_id: int, normalized: str, entity_type: str | None = None, project_id: int | None = None
+) -> GraphEntity | None:
+    """An entity of ONE knowledge base: the personal one (project_id None) or a project's."""
     statement = select(GraphEntity).where(
         GraphEntity.user_id == user_id,
-        GraphEntity.project_id.is_(None),
+        GraphEntity.project_id.is_not_distinct_from(project_id),
         GraphEntity.normalized_name == normalized,
     )
     if entity_type is not None:
@@ -58,6 +61,7 @@ def save_chunk(
     entities: list[Entity],
     vectors: list[list[float]],
     relations: list[Relation],
+    project_id: int | None = None,
 ) -> int:
     """Store what one chunk contains (no commit). Returns how many relations had to be left out
     because one of their ends is not a known entity."""
@@ -67,10 +71,11 @@ def save_chunk(
         kind = clean_type(entity.type)
         if not normalized or is_generic(entity.name, kind):
             continue
-        stored = _by_name(db, user_id, normalized, kind)
+        stored = _by_name(db, user_id, normalized, kind, project_id)
         if stored is None:
             stored = GraphEntity(
                 user_id=user_id,
+                project_id=project_id,
                 name=entity.name.strip()[:200],
                 normalized_name=normalized,
                 entity_type=kind,
@@ -92,7 +97,7 @@ def save_chunk(
         ends = []
         for name in (relation.source, relation.target):
             normalized = normalize_name(name)
-            ends.append(here.get(normalized) or _by_name(db, user_id, normalized))
+            ends.append(here.get(normalized) or _by_name(db, user_id, normalized, project_id=project_id))
         label = " ".join(relation.label.split())[:100].lower()
         source, target = ends
         if source is None or target is None or source is target or not label:
@@ -108,6 +113,7 @@ def save_chunk(
         if stored is None:
             stored = GraphRelation(
                 user_id=user_id,
+                project_id=project_id,
                 source_entity_id=source.entity_id,
                 target_entity_id=target.entity_id,
                 relation_type=label,

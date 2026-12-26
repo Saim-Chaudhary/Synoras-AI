@@ -12,8 +12,10 @@ from sqlalchemy import select
 from app.core import clock
 from app.models.chat import Chat, Message
 from app.models.project import Project, ProjectNote, Task
-from app.models.tracking import ProjectChatDigest
+from app.models.tracking import ProjectChatDigest, ProjectFact
+from app.models.user import User
 from app.models.web import MessageExtra
+from app.rag.embeddings import EmbeddingError
 from app.routing.types import Tier
 from app.services import project_context
 from tests.chat_helpers import LOW, FakeChat, chat_settings, models, register_user, send  # noqa: F401
@@ -321,3 +323,65 @@ def test_deleting_the_source_chat_keeps_the_note(client, alice, db_session):
     db_session.expire_all()
     notes = client.get(f"/projects/{project_id}/notes", headers=alice).json()
     assert len(notes) == 1 and notes[0]["source_chat_id"] is None
+
+
+# ---------- many facts: only the relevant ones (FR-6, FR-11) ----------
+
+
+def new_row(db, email="facts@example.com") -> Project:
+    user = User(name="F", email=email, password_hash="x")
+    db.add(user)
+    db.flush()
+    project = Project(user_id=user.user_id, title="Bench", description="")
+    db.add(project)
+    db.commit()
+    return project
+
+
+def add_facts(db, project, texts):
+    for text in texts:
+        db.add(ProjectFact(project_id=project.project_id, kind="decision", text=text))
+    db.commit()
+
+
+def word_embeddings(monkeypatch):
+    """Two directions only: about panels, or about anything else."""
+    def vector(text):
+        return [1.0, 0.0] + [0.0] * 766 if "panel" in text.lower() else [0.0, 1.0] + [0.0] * 766
+
+    calls = []
+    monkeypatch.setattr(project_context, "embed_chunks", lambda texts, s: calls.append(len(texts)) or [vector(t) for t in texts])
+    monkeypatch.setattr(project_context, "embed_query", lambda text, s: vector(text))
+    return calls
+
+
+def test_up_to_twenty_facts_are_all_listed_without_embedding(db_session, monkeypatch, test_settings):
+    calls = word_embeddings(monkeypatch)
+    row = new_row(db_session)
+    add_facts(db_session, row, [f"Fact number {n}" for n in range(20)])
+    assert len(project_context.relevant_facts(db_session, row.project_id, "panel", test_settings)) == 20
+    assert calls == []
+
+
+def test_above_twenty_only_the_closest_are_listed(db_session, monkeypatch, test_settings):
+    calls = word_embeddings(monkeypatch)
+    row, other = new_row(db_session), new_row(db_session, "other@example.com")
+    add_facts(db_session, row, ["The panel is 100 watts", "Panel angle is 30 degrees"] + [f"Fact {n}" for n in range(30)])
+    add_facts(db_session, other, ["Another project's panel secret"])
+    picked = project_context.relevant_facts(db_session, row.project_id, "Which panel?", test_settings)
+    assert len(picked) == test_settings.project_facts_top_k
+    assert {"The panel is 100 watts", "Panel angle is 30 degrees"} <= {f.text for f in picked[:2]}
+    block = project_context.build(db_session, row, 0, test_settings, "Which panel?").system
+    assert "100 watts" in block and "secret" not in block and len(block) <= test_settings.project_context_tokens * 4 + 200
+    assert calls == [32]  # embedded once, then stored
+
+
+def test_without_the_embedding_model_the_newest_are_used(db_session, monkeypatch, test_settings):
+    def broken(*args):
+        raise EmbeddingError("down")
+
+    monkeypatch.setattr(project_context, "embed_chunks", broken)
+    row = new_row(db_session)
+    add_facts(db_session, row, [f"Fact {n}" for n in range(25)])
+    picked = project_context.relevant_facts(db_session, row.project_id, "panel", test_settings)
+    assert [f.text for f in picked][:2] == ["Fact 24", "Fact 23"] and len(picked) == 10

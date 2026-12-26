@@ -16,6 +16,7 @@ from app.memory import service as memory_service
 from app.services import title_service
 from app.tracking import scheduler as tracking_scheduler
 from app.tracking import state as tracking_state
+from app.workers import monitoring as job_signals
 
 TEST_JWT_SECRET = "test-secret-that-is-long-enough-for-hs256-0123456789"
 
@@ -93,6 +94,17 @@ def no_real_tracking_queue(monkeypatch, queued_tracking_jobs, queued_states):
     monkeypatch.setattr(tracking_scheduler, "enqueue", lambda *args: queued_tracking_jobs.append(args))
     monkeypatch.setattr(tracking_state, "run_in_background", lambda job: job())
     monkeypatch.setattr(tracking_state, "enqueue", lambda *args: queued_states.append(args))
+
+
+@pytest.fixture(autouse=True)
+def no_job_log(monkeypatch):
+    """A test that runs a Celery task must not write job_runs rows into the database for real:
+    the signals get a session factory that cannot open (they only log a warning then)."""
+
+    def closed():
+        raise RuntimeError("job log is off in tests")
+
+    monkeypatch.setattr(job_signals, "get_session_factory", lambda: closed)
 
 
 @pytest.fixture

@@ -222,7 +222,7 @@ def edit_fact(db: Session, project: Project, fact_id: int, text: str, settings: 
     cleaned = guard.clean_payload(text)
     if cleaned is None:
         raise TrackingError("invalid", "Use one short sentence, without code, passwords or keys.")
-    fact.text, fact.edited = cleaned, True
+    fact.text, fact.edited, fact.embedding = cleaned, True, None  # embedded again when needed
     db.commit()
     state.request(db, project, settings)
     return fact

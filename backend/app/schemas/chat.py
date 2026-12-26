@@ -105,7 +105,7 @@ class ChatDetail(ChatOut):
 class KnowledgeScope(BaseModel):
     """Which documents an answer may use."""
 
-    mode: Literal["all", "collection", "documents"]
+    mode: Literal["all", "collection", "documents", "project"]
     collection_id: int | None = None
     document_ids: list[int] = Field(default=[], max_length=200)
 

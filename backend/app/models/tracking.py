@@ -10,6 +10,7 @@ user deletes these rows too (ON DELETE CASCADE). Every query goes through an own
 
 from datetime import datetime
 
+from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -26,6 +27,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.models.document import EMBEDDING_DIMENSIONS
 
 SUGGESTION_KINDS = ("task_done", "task_new", "decision", "tech", "solution", "note")
 FACT_KINDS = ("decision", "tech", "solution", "note")  # the kinds that become project_facts
@@ -91,6 +93,8 @@ class ProjectFact(Base):
     text: Mapped[str] = mapped_column(String(PAYLOAD_MAX))
     source_chat_id: Mapped[int | None] = mapped_column(ForeignKey("chats.chat_id", ondelete="SET NULL"))
     edited: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # made only when a project has many facts and the relevant ones have to be chosen
+    embedding: Mapped[list[float] | None] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS), deferred=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

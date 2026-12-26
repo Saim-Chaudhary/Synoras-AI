@@ -66,18 +66,22 @@ class Subtask(Base):
     """One routing decision and its result: which complexity, which model, how long, what cost."""
 
     __tablename__ = "subtasks"
-    __table_args__ = (CheckConstraint("kind IN ('reply', 'title', 'search_query')", name="kind_valid"),)
+    __table_args__ = (CheckConstraint("kind IN ('reply', 'title', 'search_query', 'report')", name="kind_valid"),)
 
     subtask_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     message_id: Mapped[int] = mapped_column(
         ForeignKey("messages.message_id", ondelete="CASCADE"), index=True
     )
-    kind: Mapped[str] = mapped_column(String(20))  # "reply", "title" or "search_query" (the web query)
+    kind: Mapped[str] = mapped_column(String(20))  # reply, title, search_query (the web query) or report
     description: Mapped[str] = mapped_column(Text)  # what the subtask had to do
     complexity: Mapped[str] = mapped_column(String(10))  # Low, Medium or High
     tier: Mapped[str] = mapped_column(String(20))  # local, small_cloud or strong_cloud (the one used)
     model_used: Mapped[str] = mapped_column(String(50))
     response_time: Mapped[float] = mapped_column(Float)  # seconds
     cost: Mapped[float | None] = mapped_column(Float)  # ESTIMATED cost in US dollars (decisions A12)
+    # Token counts, for the saving compared with the strongest model (FR-23). Empty on old rows.
+    tokens_in: Mapped[int | None] = mapped_column(Integer)
+    tokens_out: Mapped[int | None] = mapped_column(Integer)
+    tokens_estimated: Mapped[bool] = mapped_column(Boolean, server_default=false())  # guessed from text length
     note: Mapped[str | None] = mapped_column(Text)  # fallback, stop, or token-estimate remarks
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

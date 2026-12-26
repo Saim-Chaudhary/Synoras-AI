@@ -9,15 +9,21 @@ Deleting a project deletes its tasks, notes and chats (BR-13): the database does
 (ON DELETE CASCADE), so nothing can be left behind.
 """
 
+import logging
 from datetime import datetime, timezone
+from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db.locks import lock_knowledge_base
 from app.models.chat import DEFAULT_TITLE, Chat
+from app.models.document import Document
 from app.models.project import Project, ProjectNote, Task
 from app.schemas.project import ProgressOut
+
+logger = logging.getLogger(__name__)
 
 # How much of the project is sent to the model as context (FR-13). Only the name and the
 # description for now; a long description is cut so it cannot use up a small free plan.
@@ -100,10 +106,18 @@ def update_project(db: Session, user_id: int, project_id: int, changes: dict) ->
     return project
 
 
-def delete_project(db: Session, user_id: int, project_id: int) -> None:
+def delete_project(db: Session, user_id: int, project_id: int, upload_dir: Path) -> None:
+    lock_knowledge_base(db, user_id)  # not while a job is saving the graph of a project document
     project = own_project(db, user_id, project_id)
-    db.delete(project)  # its tasks, notes and chats go with it (ON DELETE CASCADE)
+    files = db.scalars(select(Document.file_path).where(Document.project_id == project_id)).all()
+    # its tasks, notes, chats and documents go with it, and with them the chunks and graph (ON DELETE CASCADE)
+    db.delete(project)
     db.commit()
+    for relative in files:
+        try:
+            (upload_dir / relative).unlink(missing_ok=True)
+        except OSError:  # Windows: the worker may still be reading it
+            logger.warning("Could not delete a file of a deleted project")
 
 
 # ---------- progress and counts ----------
