@@ -11,7 +11,8 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { PageFrame } from "@/components/page/page-frame";
 import { buttonClass } from "@/components/button";
 import ConfirmBox from "@/components/confirm-box";
-import { ArrowLeftIcon, PencilIcon, TrashIcon } from "@/components/icons";
+import { ArrowLeftIcon, ChartIcon, DownloadIcon, PencilIcon, TrashIcon } from "@/components/icons";
+import ReportDialog from "@/components/reports/report-dialog";
 import { ApiError } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 import { getProject, type Project } from "@/lib/projects";
@@ -47,6 +48,7 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -114,6 +116,7 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
     { href: base, label: "Chats" },
     { href: `${base}/tasks`, label: "Tasks" },
     { href: `${base}/notes`, label: "Notes" },
+    { href: `${base}/documents`, label: "Documents" },
     { href: `${base}/progress`, label: "Progress", badge: tracking?.enabled ? tracking.pending_count : 0 },
   ];
 
@@ -165,7 +168,15 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
                 <p className="mt-1.5 text-ink-faint">No description.</p>
               )}
             </div>
-            <div className="-ml-3 flex shrink-0 gap-1 sm:ml-0">
+            <div className="-ml-3 flex max-w-full flex-wrap gap-1 sm:ml-0">
+              <Link href={`/routing?project=${project.project_id}`} className={buttonClass("quiet")}>
+                <ChartIcon className="size-4" />
+                Routing log
+              </Link>
+              <button type="button" onClick={() => setExporting(true)} className={buttonClass("quiet")}>
+                <DownloadIcon className="size-4" />
+                Export PDF
+              </button>
               <button type="button" onClick={() => setEditing(true)} className={buttonClass("quiet")}>
                 <PencilIcon className="size-4" />
                 Edit
@@ -185,11 +196,15 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
           </div>
         )}
 
+        {exporting && (
+          <ReportDialog target={{ project_id: project.project_id }} name={project.title} onClose={() => setExporting(false)} />
+        )}
+
         {confirmingDelete && (
           <div className="mt-4 max-w-xl">
             <ConfirmBox
               title={`Delete "${project.title}"?`}
-              detail="This also deletes all of its chats, tasks and notes. It cannot be undone."
+              detail="This also deletes all of its chats, tasks, notes and documents. It cannot be undone."
               confirmLabel="Delete project"
               busy={deleting}
               error={deleteError}
@@ -228,11 +243,6 @@ function OpenProject({ projectId, children }: { projectId: number; children: Rea
               </Link>
             );
           })}
-          {/* The knowledge base arrives with the documents step: shown, but not usable yet. */}
-          <span aria-disabled="true" className={`${TAB_CLASS} cursor-not-allowed border-transparent text-ink-faint`}>
-            Documents
-            <span className="rounded-full border border-line px-2 py-0.5 text-xs font-normal">Soon</span>
-          </span>
         </nav>
 
         <div className="mt-8">{children}</div>

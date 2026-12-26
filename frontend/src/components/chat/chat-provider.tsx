@@ -703,7 +703,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       };
 
       try {
-        const body = { action, text, scope: scopeBody(readScope(chatId)), task_mode: asTask, web: asWeb };
+        const body = { action, text, scope: scopeBody(readScope(chatId, stateRef.current.project !== null)), task_mode: asTask, web: asWeb };
         await streamMessage(chatId, body, handle, controller.signal);
         if (isActive() && !finished) interrupted("The connection closed before the reply was finished.");
       } catch (error) {

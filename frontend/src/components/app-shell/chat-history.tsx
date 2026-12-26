@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
 
 import { useChat } from "@/components/chat/chat-provider";
-import { MoreIcon, PencilIcon, PinIcon, TrashIcon } from "@/components/icons";
+import { ChartIcon, DownloadIcon, MoreIcon, PencilIcon, PinIcon, TrashIcon } from "@/components/icons";
+import ReportDialog from "@/components/reports/report-dialog";
 import { buttonClass } from "@/components/button";
 import { groupChats } from "@/lib/group-chats";
 import type { ChatSummary } from "@/lib/chats";
@@ -23,6 +24,7 @@ const MENU_ITEM =
 function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: boolean; onNavigate?: () => void }) {
   const { renameChat, deleteChat, pinChat } = useChat();
   const [openUp, setOpenUp] = useState(false); // near the bottom the menu opens upwards
+  const [exporting, setExporting] = useState(false);
   const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
   const [menuOpen, setMenuOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -129,7 +131,7 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
         className={menuOpen ? OPTIONS_BUTTON : `${OPTIONS_BUTTON} ${OPTIONS_BUTTON_HIDDEN_UNTIL_HOVER}`}
         onClick={(event) => {
           const box = event.currentTarget.closest("[data-scroll]")?.getBoundingClientRect();
-          if (box) setOpenUp(box.bottom - event.currentTarget.getBoundingClientRect().bottom < 150);
+          if (box) setOpenUp(box.bottom - event.currentTarget.getBoundingClientRect().bottom < 290);
           setMenuOpen(!menuOpen);
         }}
       >
@@ -139,7 +141,7 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
         <div
           role="menu"
           aria-label={`Options for ${chat.title}`}
-          className={`menu-pop absolute right-1 z-20 w-40 rounded-card border border-line bg-raised p-1 shadow-soft ${
+          className={`menu-pop absolute right-1 z-20 w-44 rounded-card border border-line bg-raised p-1 shadow-soft ${
             openUp ? "bottom-full mb-1" : "top-full mt-1"
           }`}
         >
@@ -169,6 +171,30 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
             <PencilIcon className="size-4" />
             Rename
           </button>
+          <Link
+            href={`/routing?chat=${chat.chat_id}`}
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={() => {
+              setMenuOpen(false);
+              onNavigate?.();
+            }}
+          >
+            <ChartIcon className="size-4" />
+            Routing log
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={() => {
+              setMenuOpen(false);
+              setExporting(true);
+            }}
+          >
+            <DownloadIcon className="size-4" />
+            Export PDF
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -184,6 +210,7 @@ function ChatRow({ chat, active, onNavigate }: { chat: ChatSummary; active: bool
           </button>
         </div>
       )}
+      {exporting && <ReportDialog target={{ chat_id: chat.chat_id }} name={chat.title} onClose={() => setExporting(false)} />}
     </li>
   );
 }

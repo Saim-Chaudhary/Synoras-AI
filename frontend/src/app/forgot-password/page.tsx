@@ -1,21 +1,19 @@
 import AuthCard from "@/components/auth-card";
 
-// A placeholder for the "Forgot password?" link on the login page. Version 1.0 has no email
-// service, so a password cannot be reset yet (see docs/progress.md: password reset is an optional
-// later feature). The page says so plainly instead of leaving the link dead.
+// The "Forgot password?" link on the login page. There is no self-service reset: an administrator
+// makes a one-time link (Admin, Users) that opens /reset-password.
 export default function ForgotPasswordPage() {
   return (
     <AuthCard
       title="Reset your password"
-      subtitle="Password reset is not available yet."
+      subtitle="Ask your administrator for a reset link."
       switchPrompt="Remembered it?"
       switchLabel="Back to log in"
       switchHref="/login"
       art="memory"
     >
       <p className="text-base leading-6 text-ink-muted">
-        This version of Synoras AI has no email service, so it cannot send a reset link. If you cannot log in, create a
-        new account with a different email address.
+        Your administrator can make a link that lets you set a new password. It works once, for one hour.
       </p>
     </AuthCard>
   );

@@ -25,6 +25,7 @@ type Props = {
 function scopeLabel(scope: Scope): string {
   if (scope.mode === "off") return "Answers use no documents";
   if (scope.mode === "all") return "Answers use all your documents";
+  if (scope.mode === "project") return "Answers use this project's documents, when it has any";
   if (scope.mode === "collection") return "Answers use one collection";
   const count = scope.documentIds.length;
   return count === 0 ? "No document chosen yet" : `Answers use ${count} chosen ${count === 1 ? "document" : "documents"}`;
@@ -35,7 +36,8 @@ export default function Composer({ value, onChange, attachments }: Props) {
   const { webMode, setWebMode, suggestWeb, runWithWeb, dismissWebSuggestion } = useChat();
   const [web, setWeb] = useState<WebSettings | null>(null); // the Web chip only shows when it works
   const [agents, setAgents] = useState<AgentSettings | null>(null); // asked when Task mode is switched on
-  const [scope, setScope] = useScope(activeChatId);
+  const { project } = useChat();
+  const [scope, setScope] = useScope(activeChatId, project !== null);
   const picker = useRef<HTMLInputElement>(null);
   const streaming = phase === "streaming";
 
@@ -145,7 +147,7 @@ export default function Composer({ value, onChange, attachments }: Props) {
           >
             <PaperclipIcon />
           </button>
-          <ScopeMenu scope={scope} onScope={setScope} refreshKey={attachments.uploaded} />
+          <ScopeMenu scope={scope} onScope={setScope} refreshKey={attachments.uploaded} inProject={project !== null} />
           <button
             type="button"
             aria-pressed={taskMode}

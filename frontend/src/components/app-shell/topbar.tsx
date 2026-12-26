@@ -17,6 +17,8 @@ function pageTitle(pathname: string): string {
   if (pathname === "/knowledge") return "Knowledge Base";
   if (pathname === "/memory") return "Memory";
   if (pathname === "/account") return "Account";
+  if (pathname === "/routing") return "Routing log";
+  if (pathname.startsWith("/admin")) return "Admin";
   return "Projects";
 }
 

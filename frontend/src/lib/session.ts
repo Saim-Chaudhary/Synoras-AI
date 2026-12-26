@@ -10,7 +10,7 @@ export const TOKEN_KEY = "synoras_token";
 const KEEP_KEYS = new Set(["synoras_theme", "synoras_show_mascot", "synoras_mascot_animations", "synoras_sidebar_collapsed", "synoras_projects_open"]);
 
 const MESSAGE_KEY = "synoras_signed_out_message";
-const PUBLIC_PATHS = ["/login", "/register", "/forgot-password"];
+const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/reset-password"];
 
 // Sent before the page leaves, so a streaming reply can be stopped (the chat listens to it).
 export const SIGNING_OUT_EVENT = "synoras:signing-out";

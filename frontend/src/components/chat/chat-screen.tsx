@@ -18,11 +18,11 @@ import { useAttachments } from "./use-attachments";
 
 // The middle of the app: the messages (or the greeting, a loading text, or an error) and the message box.
 export default function ChatScreen() {
-  const { messages, phase, loadError, banner, activeChatId, retryOpen, regenerate, editLast } = useChat();
+  const { messages, phase, loadError, banner, activeChatId, project, retryOpen, regenerate, editLast } = useChat();
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const [draft, setDraft] = useState(""); // the text in the message box
-  const attachments = useAttachments(activeChatId);
+  const attachments = useAttachments(activeChatId, project?.project_id ?? null);
   const [dragging, setDragging] = useState(false);
 
   // Another page may have left a question to start with ("Ask about this").

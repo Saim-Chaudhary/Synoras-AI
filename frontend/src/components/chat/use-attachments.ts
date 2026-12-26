@@ -1,13 +1,13 @@
 "use client";
 
 // Files attached from the chat. Each upload starts at once; its status is followed until it is
-// indexed. The files join the knowledge base ("Unsorted" unless a collection is chosen), and the
-// chat's scope is widened so the next answer can use them.
+// indexed. The files join the knowledge base ("Unsorted" unless a collection is chosen), or in a
+// project chat the project's documents, and the chat's scope is widened so the next answer can use them.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "@/lib/api";
-import { getDocument, uploadDocument } from "@/lib/documents";
+import { getDocument, uploadDocument, uploadProjectDocument } from "@/lib/documents";
 
 import { readScope, writeScope } from "./use-scope";
 
@@ -23,14 +23,18 @@ const POLL_MS = 1500;
 let keys = 0;
 
 // A new attachment is part of what the chat answers from.
-function include(chatId: number | null, documentId: number, collectionId: number | null) {
+function include(chatId: number | null, documentId: number, collectionId: number | null, projectId: number | null) {
+  if (projectId !== null) {
+    if (readScope(chatId, true).mode !== "project") writeScope(chatId, { mode: "project" });
+    return;
+  }
   const scope = readScope(chatId);
   if (scope.mode === "all" || (scope.mode === "collection" && scope.collectionId === collectionId)) return;
   const others = scope.mode === "documents" ? scope.documentIds : [];
   writeScope(chatId, { mode: "documents", documentIds: [...new Set([...others, documentId])] });
 }
 
-export function useAttachments(chatId: number | null) {
+export function useAttachments(chatId: number | null, projectId: number | null) {
   const [items, setItems] = useState<(Attachment & { chat: number | null })[]>([]);
   const [uploaded, setUploaded] = useState(0); // lets the scope menu reload its list
   const [collectionId, setCollectionId] = useState<number | null>(null);
@@ -60,9 +64,9 @@ export function useAttachments(chatId: number | null) {
         const where = chat.current;
         setItems((list) => [...list, { key, chat: where, name: file.name, documentId: null, status: "uploading", note: null }]);
         try {
-          const document = await uploadDocument(file, collectionId);
+          const document = await (projectId === null ? uploadDocument(file, collectionId) : uploadProjectDocument(projectId, file));
           // the new chat may have got its number while the file was uploading
-          include(where ?? chat.current, document.document_id, collectionId);
+          include(where ?? chat.current, document.document_id, collectionId, projectId);
           setUploaded((n) => n + 1);
           change(key, { documentId: document.document_id, status: "indexing" });
         } catch (error) {
@@ -70,7 +74,7 @@ export function useAttachments(chatId: number | null) {
         }
       }
     },
-    [change, collectionId],
+    [change, collectionId, projectId],
   );
 
   const waiting = items.some((item) => item.status === "indexing");

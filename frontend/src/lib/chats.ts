@@ -66,6 +66,11 @@ export function listChats(query?: string): Promise<ChatSummary[]> {
   return authFetch<ChatSummary[]>(search ? `/chats?q=${encodeURIComponent(search)}` : "/chats");
 }
 
+// Project chats too (the sidebar list leaves them out).
+export function listAllChats(): Promise<ChatSummary[]> {
+  return authFetch<ChatSummary[]>("/chats?scope=all");
+}
+
 export function createChat(): Promise<ChatSummary> {
   return authFetch<ChatSummary>("/chats", { method: "POST" });
 }

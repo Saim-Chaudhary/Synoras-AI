@@ -19,6 +19,7 @@ type Props = {
   scope: Scope;
   onScope: (scope: Scope) => void;
   refreshKey: number; // changes when an attached file was added
+  inProject: boolean; // a chat of a project can read that project's documents
 };
 
 const ITEM = "flex min-h-10 w-full items-center gap-2 rounded-control px-2 text-left text-sm text-ink hover:bg-surface-hover";
@@ -45,7 +46,7 @@ function Row({
   );
 }
 
-export default function ScopeMenu({ scope, onScope, refreshKey }: Props) {
+export default function ScopeMenu({ scope, onScope, refreshKey, inProject }: Props) {
   const [collections, setCollections] = useState<CollectionSummary[]>([]);
   const [documents, setDocuments] = useState<KnowledgeDocument[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -82,8 +83,10 @@ export default function ScopeMenu({ scope, onScope, refreshKey }: Props) {
   const label =
     scope.mode === "off"
       ? "No documents"
-      : scope.mode === "all"
-        ? "All documents"
+      : scope.mode === "project"
+        ? "Project documents"
+        : scope.mode === "all"
+        ? inProject ? "All my documents" : "All documents"
         : scope.mode === "collection"
           ? (picked?.name ?? (missing ? "Deleted collection" : "Collection"))
           : selectedText;
@@ -162,8 +165,13 @@ export default function ScopeMenu({ scope, onScope, refreshKey }: Props) {
               <Row role="menuitemradio" checked={scope.mode === "off"} onClick={() => choose({ mode: "off" })}>
                 No documents
               </Row>
+              {inProject && (
+                <Row role="menuitemradio" checked={scope.mode === "project"} onClick={() => choose({ mode: "project" })}>
+                  This project&apos;s documents
+                </Row>
+              )}
               <Row role="menuitemradio" checked={scope.mode === "all"} onClick={() => choose({ mode: "all" })}>
-                All documents
+                {inProject ? "All my documents" : "All documents"}
               </Row>
               {(collections.length > 0 || missing) && (
                 <div role="group" aria-label="Collections">

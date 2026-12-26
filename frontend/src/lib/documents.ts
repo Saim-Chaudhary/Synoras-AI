@@ -44,6 +44,16 @@ export function uploadDocument(file: File, collectionId: number | null = null): 
   return authFetch<KnowledgeDocument>("/documents", { method: "POST", body });
 }
 
+export function listProjectDocuments(projectId: number): Promise<KnowledgeDocument[]> {
+  return authFetch<KnowledgeDocument[]>(`/projects/${projectId}/documents`);
+}
+
+export function uploadProjectDocument(projectId: number, file: File): Promise<KnowledgeDocument> {
+  const body = new FormData();
+  body.append("file", file);
+  return authFetch<KnowledgeDocument>(`/projects/${projectId}/documents`, { method: "POST", body });
+}
+
 export function reindexDocument(documentId: number): Promise<KnowledgeDocument> {
   return authFetch<KnowledgeDocument>(`/documents/${documentId}/reindex`, { method: "POST" });
 }
@@ -77,5 +87,5 @@ export function getPassage(chunkId: number): Promise<Passage> {
 }
 
 export function searchDocuments(query: string): Promise<SearchHit[]> {
-  return authFetch<SearchHit[]>("/dev/search", { method: "POST", body: { query } });
+  return authFetch<SearchHit[]>("/documents/search", { method: "POST", body: { query } });
 }

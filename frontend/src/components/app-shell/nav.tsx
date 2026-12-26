@@ -8,17 +8,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, type ReactNode } from "react";
 
-import { BookIcon, ChatIcon, FolderIcon, MemoryIcon } from "@/components/icons";
+import { BookIcon, ChartIcon, ChatIcon, FolderIcon, MemoryIcon, ShieldIcon } from "@/components/icons";
+import { useShell } from "@/components/app-shell/shell-context";
 import { useMemoryState } from "@/components/memory/memory-provider";
 import { useDuration } from "@/components/motion/safe-motion";
 
-// Reports and Admin (later steps) are added here, after Projects.
+// Admin is only listed for administrators (the server checks the role on every admin request).
 const ITEMS = [
   { href: "/chat", label: "Chats", icon: ChatIcon, soon: false },
   { href: "/knowledge", label: "Knowledge Base", icon: BookIcon, soon: false },
   { href: "/memory", label: "Memory", icon: MemoryIcon, soon: false },
   { href: "/projects", label: "Projects", icon: FolderIcon, soon: false },
+  { href: "/routing", label: "Routing log", icon: ChartIcon, soon: false },
 ];
+const ADMIN_ITEM = { href: "/admin", label: "Admin", icon: ShieldIcon, soon: false };
 
 // A label that appears beside an icon when it is pointed at or focused with the keyboard.
 export function Tooltip({ label, children }: { label: string; children: ReactNode }) {
@@ -37,6 +40,8 @@ export function Tooltip({ label, children }: { label: string; children: ReactNod
 
 export default function Nav({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { user } = useShell();
+  const items = user.role === "Administrator" ? [...ITEMS, ADMIN_ITEM] : ITEMS;
   const { attention } = useMemoryState(); // conflicts to review plus memories that need a check
   const badgeFor = (href: string) => (href === "/memory" ? attention : 0);
   const duration = useDuration(0.2);
@@ -48,7 +53,7 @@ export default function Nav({ compact = false, onNavigate }: { compact?: boolean
   return (
     <nav aria-label="Main">
       <ul className={compact ? "flex flex-col items-center gap-1" : "space-y-0.5"}>
-        {ITEMS.map(({ href, label, icon: Icon, soon }) => {
+        {items.map(({ href, label, icon: Icon, soon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           const badge = badgeFor(href);
           if (compact) {

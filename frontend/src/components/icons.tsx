@@ -28,6 +28,24 @@ export const BulbIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const ChartIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 20h16M7 20v-7M12 20V5M17 20v-10" />
+  </Icon>
+);
+
+export const DownloadIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
+  </Icon>
+);
+
+export const ShieldIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.500 7-10V6z" />
+  </Icon>
+);
+
 export const CodeIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="m8 8-4 4 4 4M16 8l4 4-4 4" />
