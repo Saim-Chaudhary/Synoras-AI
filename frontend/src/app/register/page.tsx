@@ -73,6 +73,12 @@ export default function RegisterPage() {
       document.getElementById("password")?.focus();
     } else if (error.status === 422 && Object.keys(error.fields).length > 0) {
       setServerErrors({ name: error.fields.name, email: error.fields.email, password: error.fields.password });
+    } else if (error.status === 422) {
+      // a refused password (too common) arrives as a plain sentence
+      setServerErrors({ password: error.message });
+      document.getElementById("password")?.focus();
+    } else if (error.status === 429) {
+      setFormError(error.message);
     } else if (error.status === 503) {
       setFormError(`The server is not ready: ${error.message}`);
     } else if (error.status === 0) {

@@ -65,13 +65,15 @@ def _name_is_taken(db: Session, user_id: int, title: str, ignore_project_id: int
 _DUPLICATE = "You already have a project with this name. Please use a different name."
 
 
-def create_project(db: Session, user_id: int, title: str, description: str) -> Project:
+def create_project(db: Session, user_id: int, title: str, description: str, *, commit: bool = True) -> Project:
+    """commit=False only writes the row inside the caller's transaction (its locks stay held);
+    the caller must commit."""
     if _name_is_taken(db, user_id, title):
         raise ProjectError("duplicate_name", _DUPLICATE)
     project = Project(user_id=user_id, title=title, description=description)
     db.add(project)
     try:
-        db.commit()
+        db.commit() if commit else db.flush()
     except IntegrityError:  # two requests at once: the database index has the last word
         db.rollback()
         raise ProjectError("duplicate_name", _DUPLICATE) from None

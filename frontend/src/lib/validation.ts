@@ -29,7 +29,9 @@ export function checkPasswordPresent(value: string): string | undefined {
 }
 
 export function checkNewPassword(value: string): string | undefined {
-  return value.length >= MIN_PASSWORD_LENGTH ? undefined : `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+  if (value.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+  // the server also refuses very common passwords, and says so
+  return value.trim() ? undefined : "A password cannot be only spaces.";
 }
 
 // Moves the cursor to the first field that has a mistake (so the person never has to hunt for it).

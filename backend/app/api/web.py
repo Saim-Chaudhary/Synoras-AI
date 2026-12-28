@@ -45,10 +45,12 @@ def create_project_from_plan(chat_id: int, message_id: int, body: ProjectFromPla
     if extra.plan.get("project_id") is not None:
         raise HTTPException(status_code=409, detail="A project was already created from this plan")
     try:
-        project = project_service.create_project(db, user.user_id, body.name, "Created from a plan in a chat.")
+        project = project_service.create_project(db, user.user_id, body.name, "Created from a plan in a chat.", commit=False)
     except project_service.ProjectError as error:
         raise HTTPException(status_code=409, detail=error.message) from None
-    extra.plan = {**extra.plan, "project_id": project.project_id}  # saved with the next commit
+    # Saved in the SAME commit as the project, so the row stays locked until both are stored
+    # and a second click finds the plan already used (BUG-03).
+    extra.plan = {**extra.plan, "project_id": project.project_id}
     message = db.get(Message, message_id)
     if body.move_chat:  # the query above made sure this chat is the user's own
         db.get(Chat, chat_id).project_id = project.project_id

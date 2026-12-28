@@ -1,10 +1,11 @@
 """Register, log in, log out, who am I, change name and password (SRS FR-1, FR-2)."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_session, get_current_user
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import register_attempts
 from app.core.security import TokenClaims, create_access_token, require_jwt_secret
 from app.db.session import get_db
 from app.models.user import User
@@ -53,11 +54,16 @@ def http_error(error: AuthError) -> HTTPException:
 @router.post("/register", response_model=RegisterResponse, status_code=201)
 def register(
     body: RegisterRequest,
+    request: Request,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> RegisterResponse:
     """Create an account and log in (the token comes back with the new user)."""
     require_jwt_secret(settings)  # fail BEFORE creating an account we could not log in
+    address = request.client.host if request.client else "unknown"
+    limit = settings.register_limit_per_hour
+    if limit and not register_attempts.allow(address, limit):
+        raise HTTPException(status_code=429, detail="Too many new accounts from this network. Try again in an hour.")
     try:
         user = register_user(db, body.name, body.email, body.password)
     except AuthError as error:

@@ -44,16 +44,15 @@ from fastapi.sse import ServerSentEvent
 from app.admin import monitoring
 from app.agents.suggest import suggest_task
 from app.core.config import Settings
-from app.memory.safety import secret_in
 from app.memory import service as memory_service
+from app.memory.safety import secret_in
 from app.models.chat import Chat, Message, Subtask
 from app.models.retrieval import MessageRetrieval
 from app.models.web import MessageExtra
 from app.rag import retrieval
-from app.tracking import scheduler as tracking_scheduler
 from app.rag.embeddings import EmbeddingError
 from app.routing.classifier import Rating, rate
-from app.routing.model_client import ModelResult, StreamedReply, model_name_for
+from app.routing.model_client import ModelResult, StreamedReply
 from app.routing.router import FALLBACK_KINDS, TIER_ORDER, next_tier
 from app.routing.types import TIER_FOR_COMPLEXITY, Complexity, ModelCallError, Tier
 from app.services import title_service
@@ -61,6 +60,7 @@ from app.services.chat_service import Turn, now
 from app.services.chat_stream_types import SessionFactory
 from app.services.graph_service import Scope
 from app.services.routing_note import routing_note
+from app.tracking import scheduler as tracking_scheduler
 from app.websearch import chat as web_chat
 from app.websearch import service as web_service
 
@@ -317,7 +317,8 @@ def _retrieve(turn: Turn, settings: Settings, session_factory: SessionFactory, s
     for step, values in retrieval.retrieve(turn.user_id, turn.user_text, session_factory, settings, scope):
         found.update(values)
         if step == "embed":
-            yield _event("retrieval_started", knowledge_base="project" if turn.documents_of_project else "personal", graph_ready=values["graph_ready"])
+            source = "project" if turn.documents_of_project else "personal"
+            yield _event("retrieval_started", knowledge_base=source, graph_ready=values["graph_ready"])
         elif step == "entities":
             yield _event("entities_found", entities=values["seeds"])
         elif step == "expand":

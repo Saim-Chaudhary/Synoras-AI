@@ -286,7 +286,7 @@ class _Run:
     def save(self, batch: list[Piece], extraction: Extraction) -> None:
         for number, piece in enumerate(batch, start=1):
             # With one piece, every item belongs to it, whatever number the model wrote.
-            mine = lambda item: len(batch) == 1 or item.chunk == number  # noqa: E731
+            mine = lambda item, number=number: len(batch) == 1 or item.chunk == number  # noqa: E731
             entities: list[Entity] = [e for e in extraction.entities if mine(e) and e.name.strip()]
             relations: list[Relation] = [r for r in extraction.relations if mine(r)]
             if self.rebuild:

@@ -287,3 +287,13 @@ Not done: the **Strong tier** check, because `OPENROUTER_API_KEY` is not configu
 - Still under 40 px, from before this work: the mascot button and the `[1]` source link inside an answer.
 - Not done: Strong tier (no OpenRouter key); sending a reset link by real email (no SMTP server).
 - All demo data was deleted afterwards.
+
+## Full testing and fixes (2026-12-28 to 29)
+
+- [x] Round 1: tests, penetration test, load and speed (`testing/round1-bug-report.md`)
+- [x] BUG-01 to BUG-13 fixed; 983 tests pass (`testing/final-testing-report.md`)
+- [ ] `orjson` advisories: no fixed version yet
+- [ ] Try again with real cloud models: Task mode, memory in a new chat, cloud reply speed (the free Groq limit was used up)
+- [ ] PER-1: a burst of 20 users gave 3.3 to 3.9 s for the slowest replies; not explained
+- [ ] PER-8: over 10 s when the local model has to write the report summary
+- [ ] Your own manual testing: "By hand" column of 6.1.3

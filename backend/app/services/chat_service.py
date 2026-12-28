@@ -18,9 +18,9 @@ from app.models.memory import Memory, MessageMemory
 from app.models.project import Project
 from app.models.retrieval import MessageRetrieval
 from app.models.web import MessageExtra
+from app.rag.citations import clean_citations
 from app.schemas.chat import MessageOut, RetrievalOut, RoutingOut, UsedMemoryOut
 from app.schemas.web import PlanOut, WebOut
-from app.rag.citations import clean_citations
 from app.services import project_context
 
 # How much of the conversation is sent to the model as context (FR-3). Free plans are small

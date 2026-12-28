@@ -5,7 +5,6 @@ from contextlib import nullcontext
 import pytest
 from sqlalchemy import func, select
 
-from app.services import project_context
 from app.models.chat import Chat
 from app.models.project import Project, Task
 from app.models.tracking import (
@@ -17,6 +16,7 @@ from app.models.tracking import (
 )
 from app.models.user import User
 from app.routing.types import Tier
+from app.services import project_context
 from app.tracking import guard, service, state
 from tests.chat_helpers import LOW, FakeChat, chat_settings, models, read_events, register_user, send  # noqa: F401
 from tests.project_helpers import make_project, make_task, move_task

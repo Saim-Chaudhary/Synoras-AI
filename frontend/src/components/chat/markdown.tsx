@@ -96,6 +96,14 @@ const COMPONENTS: Components = {
     }
     return <code className="md-code">{children}</code>;
   },
+  // An image in an answer is never loaded. Loading it would call the address inside it, and text
+  // in a hostile document can make the model put private data into that address (BUG-01).
+  img: ({ src, alt }) => (
+    <span className="text-ink-muted">
+      [Image not loaded{alt ? `: ${alt}` : ""}
+      {typeof src === "string" && src ? ` (${src})` : ""}]
+    </span>
+  ),
   h1: heading("h1"),
   h2: heading("h2"),
   h3: heading("h3"),

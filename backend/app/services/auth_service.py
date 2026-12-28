@@ -12,11 +12,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import clock
+from app.core.passwords import MIN_PASSWORD_LENGTH, password_problem
 from app.core.security import hash_password, spend_time_like_a_real_check, verify_password
 from app.models.admin import PasswordResetToken
 from app.models.user import LoginThrottle, RevokedToken, User
 
-MIN_PASSWORD_LENGTH = 8  # BR-10
 MAX_FAILED_ATTEMPTS = 5  # FR-2
 LOCK_DURATION = timedelta(minutes=15)  # FR-2
 
@@ -40,8 +40,9 @@ def normalize_email(email: str) -> str:
 
 
 def register_user(db: Session, name: str, email: str, password: str) -> User:
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise AuthError("weak_password", "Password is too short")
+    problem = password_problem(password)
+    if problem:
+        raise AuthError("weak_password", problem)
 
     email = normalize_email(email)
     if db.scalar(select(User).where(User.email == email)) is not None:
@@ -171,9 +172,10 @@ def change_password(db: Session, user: User, current: str, new: str, *, now: dat
     """Check the current password, save the new one and end every session (the caller then gives
     THIS device a fresh token)."""
     check_own_password(db, user, current, now=now)
-    if len(new) < MIN_PASSWORD_LENGTH:
+    problem = password_problem(new, too_short=f"Use at least {MIN_PASSWORD_LENGTH} characters")
+    if problem:
         db.rollback()
-        raise AuthError("weak_password", f"Use at least {MIN_PASSWORD_LENGTH} characters")
+        raise AuthError("weak_password", problem)
     if new == current:
         db.rollback()
         raise AuthError("weak_password", "The new password must be different from the current one")
@@ -194,8 +196,9 @@ def reset_token_hash(token: str) -> str:
 def reset_password(db: Session, token: str, new: str) -> None:
     """Set a new password with a reset link: once only, within an hour. Ends every session and
     clears the lock."""
-    if len(new) < MIN_PASSWORD_LENGTH:  # checked first, so a short password does not use up the link
-        raise AuthError("weak_password", f"Use at least {MIN_PASSWORD_LENGTH} characters")
+    problem = password_problem(new, too_short=f"Use at least {MIN_PASSWORD_LENGTH} characters")  # before the link is used up
+    if problem:
+        raise AuthError("weak_password", problem)
     now = clock.now()
     # one UPDATE claims the link, so two requests at the same moment cannot both use it
     user_id = db.scalar(

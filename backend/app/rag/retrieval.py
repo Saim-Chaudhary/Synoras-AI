@@ -18,6 +18,7 @@ update after each step, which becomes one event for the browser.
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -303,7 +304,7 @@ def retrieve(
     for name in steps:
         graph.add_node(f"{name}_step", getattr(run, name))
     graph.add_edge(START, "embed_step")
-    for before, after in zip(steps, steps[1:]):
+    for before, after in pairwise(steps):
         graph.add_edge(f"{before}_step", f"{after}_step")
     graph.add_edge("collect_step", END)
     for update in graph.compile().stream({}, stream_mode="updates"):

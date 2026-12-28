@@ -9,6 +9,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import register_attempts
 from app.db.session import engine, get_db, get_session_factory
 from app.main import app
 from app.memory import profile as memory_profile
@@ -54,6 +55,12 @@ def db_session(database_available):
         session.close()
         outer_transaction.rollback()
         connection.close()
+
+
+@pytest.fixture(autouse=True)
+def fresh_register_limit():
+    """Every test starts with no registrations counted (they all come from one address)."""
+    register_attempts.reset()
 
 
 @pytest.fixture

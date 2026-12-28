@@ -102,12 +102,17 @@ class ChatDetail(ChatOut):
     messages: list[MessageOut]
 
 
+# The largest number an id column can hold. A scope is only used once the reply is already
+# streaming, too late for a clean error, so a larger number is refused here (BUG-05).
+Id = Annotated[int, Field(ge=1, le=2_147_483_647)]
+
+
 class KnowledgeScope(BaseModel):
     """Which documents an answer may use."""
 
     mode: Literal["all", "collection", "documents", "project"]
-    collection_id: int | None = None
-    document_ids: list[int] = Field(default=[], max_length=200)
+    collection_id: Id | None = None
+    document_ids: list[Id] = Field(default=[], max_length=200)
 
     @model_validator(mode="after")
     def complete(self):

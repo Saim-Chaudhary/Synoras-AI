@@ -19,7 +19,7 @@ from app.db.session import get_db, get_session_factory
 from app.models.project import Project
 from app.models.user import User
 from app.schemas.chat import ChatCreate, ChatDetail, ChatOut, ChatUpdate, ProjectRef, SendMessage
-from app.services import document_service, chat_service
+from app.services import chat_service, document_service
 from app.services.chat_service import ChatError, Turn
 from app.services.chat_stream import SessionFactory, stream_reply
 from app.services.event_pump import pump

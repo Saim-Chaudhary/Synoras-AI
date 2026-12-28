@@ -80,7 +80,7 @@ def index_document(document_id: int, session_factory: SessionFactory, settings: 
                         text=chunk.text,
                         embedding=vector,
                     )
-                    for chunk, vector in zip(batch, vectors)
+                    for chunk, vector in zip(batch, vectors, strict=True)
                 )
                 db.commit()
         _set(session_factory, document_id, status=INDEXED)

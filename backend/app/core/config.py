@@ -2,10 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
-
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/core/config.py -> parents[2] is the backend/ folder.
@@ -29,7 +28,7 @@ class Settings(BaseSettings):
     groq_model: str = ""  # smaller cloud tier (Medium)
     openrouter_model: str = ""  # stronger cloud tier (High)
     ollama_model: str = ""  # local tier (Low); empty until Ollama is installed
-    ollama_base_url: str = "http://localhost:11434"
+    ollama_base_url: str = "http://127.0.0.1:11434"
     # A small PC loads and runs a local model slowly, so it gets longer than the cloud models.
     ollama_timeout_seconds: int = 120
     # On: every local reply prints one timing line in the server terminal (no message text).
@@ -167,6 +166,12 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr = SecretStr("")
     access_token_expire_minutes: int = 60
 
+    # The /docs page (the list of all endpoints). Set to false when the app is put online.
+    api_docs_enabled: bool = True
+
+    # New accounts from one network address in one hour. 0 = no limit.
+    register_limit_per_hour: int = Field(default=10, ge=0)
+
     # The /dev test endpoints: off (404) unless switched on, and then for administrators only.
     dev_endpoints_enabled: bool = False
 
@@ -185,6 +190,12 @@ class Settings(BaseSettings):
     smtp_password: SecretStr = SecretStr("")
     smtp_from: str = ""
 
+
+    @field_validator("ollama_base_url")
+    @classmethod
+    def use_ipv4_for_this_computer(cls, value: str) -> str:
+        """"localhost" tries IPv6 first and waits about 2 seconds before using IPv4 (BUG-06)."""
+        return value.replace("//localhost:", "//127.0.0.1:")
 
     @property
     def tracking_provider(self) -> str:

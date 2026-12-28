@@ -66,7 +66,7 @@ def save_chunk(
     """Store what one chunk contains (no commit). Returns how many relations had to be left out
     because one of their ends is not a known entity."""
     here: dict[str, GraphEntity] = {}  # the names this chunk used -> the stored entity
-    for entity, vector in zip(entities, vectors):
+    for entity, vector in zip(entities, vectors, strict=True):
         normalized = normalize_name(entity.name)
         kind = clean_type(entity.type)
         if not normalized or is_generic(entity.name, kind):

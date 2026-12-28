@@ -18,10 +18,11 @@ from pydantic import ValidationError
 from sqlalchemy import select, text
 
 from app.admin import service as admin_service
+from app.core.passwords import MIN_PASSWORD_LENGTH
 from app.db.session import get_session_factory
 from app.models.user import User
 from app.schemas.auth import RegisterRequest
-from app.services.auth_service import MIN_PASSWORD_LENGTH, AuthError, normalize_email, register_user
+from app.services.auth_service import AuthError, normalize_email, register_user
 
 
 class Refused(Exception):

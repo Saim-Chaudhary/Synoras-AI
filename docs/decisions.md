@@ -930,3 +930,17 @@ These replace the parts of A85 to A87 that say otherwise.
 
 ### A119. Admin tests do not depend on existing data
 - `uv run pytest` uses the database in `.env`. Inside the rolled back transaction the admin tests first hide existing administrators and monitoring rows.
+
+## Fixes after full testing (2026-12-29)
+
+### A120. New passwords must not be blank or very common (stricter than BR-10)
+- Besides 8 characters, a short list of the most used passwords and all-space passwords are refused when a password is set. Logging in with an older password still works (`app/core/passwords.py`).
+
+### A121. Request limits
+- At most 10 new accounts per hour from one network address (`REGISTER_LIMIT_PER_HOUR`, kept in the server's memory). A request body is at most 1 MB, or the upload limit plus 1 MB for document uploads (`app/core/http_guard.py`).
+
+### A122. Outside images are never loaded
+- An image in an AI reply is shown as text, and the website's Content-Security-Policy allows pictures only from the site itself. Text in a hostile document could otherwise send private data away in an image address.
+
+### A123. Browser headers and /docs
+- The API and website send security headers. `/docs` stays on by default; `API_DOCS_ENABLED=false` switches it off.

@@ -2,8 +2,8 @@
 
 import logging
 
-from app.core.config import get_settings
 from app.core import clock
+from app.core.config import get_settings
 from app.db.session import get_session_factory
 from app.memory import profile as memory_profile
 from app.memory import service as memory_service

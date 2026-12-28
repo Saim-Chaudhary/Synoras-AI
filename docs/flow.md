@@ -428,3 +428,7 @@ Not built yet.
 **Project documents:** Documents tab → `POST /projects/{id}/documents` → the same Celery indexing and graph jobs, stored with `project_id` → a project chat searches only those documents.
 
 **Project facts:** `project_context.build` lists every fact up to 20; above that it embeds the question and takes the 10 closest.
+
+## Every API request (A121, A123)
+
+Browser → CORS → `HttpGuard` (refuses a too large body with 413, adds security headers) → `RecordUnhandledErrors` → endpoint. A value the database cannot hold answers 422.

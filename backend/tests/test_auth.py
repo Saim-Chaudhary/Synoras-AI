@@ -93,7 +93,7 @@ def test_short_password_is_rejected(client, db_session):
 
 
 def test_password_of_exactly_8_characters_is_accepted(client):
-    assert register(client, password="12345678").status_code == 201
+    assert register(client, password="k7#mQ2xv").status_code == 201
 
 
 def test_bad_email_format_is_rejected(client):
